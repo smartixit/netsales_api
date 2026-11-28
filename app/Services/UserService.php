@@ -395,8 +395,11 @@ class UserService
         return DB::transaction(function () use ($authenticatedUser, $data): User {
             /** @var User $user */
             $user = User::query()->lockForUpdate()->findOrFail($authenticatedUser->user_id);
-            $user->status !== UserStatus::ACTIVE
-                && throw ValidationException::withMessages(['user' => ['لا يمكن تعديل الملف الشخصي لحساب غير نشط.']]);
+            if ($user->status !== UserStatus::ACTIVE) {
+                throw ValidationException::withMessages([
+                    'user' => ['لا يمكن تعديل الملف الشخصي لحساب غير نشط.'],
+                ]);
+            }
 
             $updates = [];
             if (array_key_exists('user_full_name', $data)) {
