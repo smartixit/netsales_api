@@ -113,4 +113,26 @@ class OwnProfileUpdateTest extends TestCase
 
         $this->assertNotSame($anotherUser->user_phone_number, $user->fresh()->user_phone_number);
     }
+
+    public function test_users_can_share_the_same_email_address(): void
+    {
+        [$user, , $headers] = $this->authenticatedUser();
+        $sharedEmail = 'shared-office@example.test';
+
+        $anotherUser = User::create([
+            'user_full_name' => 'مستخدم آخر',
+            'user_phone_number' => '79'.random_int(1000000, 9999999),
+            'user_email' => $sharedEmail,
+            'user_password' => Hash::make('Secret@123'),
+            'status' => UserStatus::ACTIVE->value,
+        ]);
+
+        $this->putJson('/api/v1/auth/profile', [
+            'user_email' => $sharedEmail,
+        ], $headers)->assertOk();
+
+        $this->assertSame($sharedEmail, $user->fresh()->user_email);
+        $this->assertSame($sharedEmail, $anotherUser->fresh()->user_email);
+    }
+
 }
