@@ -36,6 +36,9 @@ class UpdateOwnProfileRequest extends FormRequest
         }
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         $userId = (int) $this->user()->user_id;
