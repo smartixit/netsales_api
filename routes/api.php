@@ -86,6 +86,9 @@ Route::prefix('v1')->group(function () {
             Route::post('profile-picture', [AuthController::class, 'updateProfilePicture'])
                 ->middleware('throttle:api-upload')
                 ->name('api.v1.auth.profile_picture');
+            Route::delete('profile-picture', [AuthController::class, 'deleteProfilePicture'])
+                ->middleware('throttle:api-upload')
+                ->name('api.v1.auth.profile_picture.delete');
             Route::get('devices', [AuthController::class, 'getDevices'])->name('api.v1.auth.devices');
             Route::delete('devices/{id}', [AuthController::class, 'disconnectDevice'])->whereNumber('id')->name('api.v1.auth.devices.disconnect');
             Route::get('sessions', [AuthController::class, 'getSessions'])->name('api.v1.auth.sessions');

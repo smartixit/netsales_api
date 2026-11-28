@@ -457,4 +457,30 @@ class UserService
             return $newPath;
         });
     }
+
+    /**
+     * حذف الصورة الشخصية للمستخدم.
+     */
+    public function deleteProfilePicture(int $userId): void
+    {
+        try {
+            $user = $this->userRepository->findById($userId);
+        } catch (ModelNotFoundException) {
+            throw ValidationException::withMessages([
+                'user_id' => ['المستخدم غير موجود في النظام.'],
+            ]);
+        }
+
+        $user->ensureActive();
+
+        DB::transaction(function () use ($user) {
+            if (! empty($user->user_profile_logo)) {
+                $this->fileUploadService->deleteFile($user->user_profile_logo);
+            }
+
+            $this->userRepository->update($user->user_id, [
+                'user_profile_logo' => null,
+            ]);
+        });
+    }
 }

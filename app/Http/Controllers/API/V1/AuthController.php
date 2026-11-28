@@ -759,6 +759,29 @@ class AuthController extends BaseController
     }
 
     /**
+     * حذف الصورة الشخصية للمستخدم المصادق عليه (self-service).
+     */
+    public function deleteProfilePicture(): JsonResponse
+    {
+        $user = $this->currentUser();
+        if (! $user) {
+            return $this->errorResponse('غير مصادق عليه.', [], 401);
+        }
+
+        try {
+            $this->userService->deleteProfilePicture($user->user_id);
+
+            return $this->successResponse('تم حذف الصورة الشخصية بنجاح.', [
+                'profile_picture_path' => null,
+            ]);
+        } catch (ValidationException $e) {
+            return $this->validationErrorResponse($e);
+        } catch (Exception $e) {
+            return $this->errorResponse('فشل حذف الصورة: '.$e->getMessage(), [], 422);
+        }
+    }
+
+    /**
      * جلب أجهزة المستخدم المقترنة بالحساب.
      */
     #[OA\Get(
