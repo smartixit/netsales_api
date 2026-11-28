@@ -59,7 +59,6 @@ class UpdateOwnProfileRequest extends FormRequest
                 'string',
                 'email',
                 'max:100',
-                Rule::unique('users', 'user_email')->ignore($userId, 'user_id')->whereNull('deleted_at'),
             ],
         ];
     }
