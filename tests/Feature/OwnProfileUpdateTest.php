@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\UserStatus;
 use App\Models\User;
 use App\Models\UserSession;
+use App\Models\UserDevice;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
@@ -37,6 +38,15 @@ class OwnProfileUpdateTest extends TestCase
         $session->expires_at = now('Asia/Aden')->addHours(12);
         $session->setRawToken($token);
         $session->save();
+
+        UserDevice::create([
+            'user_id' => $user->user_id,
+            'device_uuid' => 'PROFILE-TEST-DEVICE',
+            'device_name' => 'PHPUnit Profile Device',
+            'device_type' => 'ANDROID',
+            'status' => 'ACTIVE',
+            'is_primary' => true,
+        ]);
 
         return [$user, $token, [
             'X-Session-Id' => $token,
