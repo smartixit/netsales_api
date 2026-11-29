@@ -152,4 +152,67 @@ class MultipleEntityOwnershipTest extends TestCase
             static fn (array $membership): bool => $membership['scope'] === 'POS'
         ));
     }
+    public function test_public_signup_keeps_user_phone_unique_and_guides_existing_users_to_sign_in(): void
+    {
+        $phone = '77'.random_int(1000000, 9999999);
+        $user = $this->createUserWithScope(RoleScope::NETWORK, [
+            'role_id' => null,
+            'user_full_name' => 'Existing Account Owner',
+            'user_phone_number' => $phone,
+            'user_password' => bcrypt('Secret@123'),
+            'status' => UserStatus::ACTIVE,
+        ]);
+
+        $governorate = Governorate::first()
+            ?? Governorate::create(['governorate_name' => 'Signup Guidance Governorate']);
+        $directorate = Directorate::where('governorate_id', $governorate->governorate_id)->first()
+            ?? Directorate::create([
+                'governorate_id' => $governorate->governorate_id,
+                'directorate_name' => 'Signup Guidance Directorate',
+            ]);
+
+        $commonPayload = [
+            'user_full_name' => 'Existing Account Owner',
+            'user_phone_number' => $phone,
+            'user_password' => 'Secret@123',
+            'governorate_id' => $governorate->governorate_id,
+            'directorate_id' => $directorate->directorate_id,
+            'device_uuid' => 'MULTI-ENTITY-'.bin2hex(random_bytes(6)),
+            'fcm_token' => 'multi-entity-fcm-token',
+        ];
+
+        $networkResponse = $this->postJson('/api/v1/auth/register-network', array_merge(
+            $commonPayload,
+            ['network_name' => 'Duplicate Signup Network '.bin2hex(random_bytes(4))]
+        ));
+
+        $networkResponse->assertUnprocessable()
+            ->assertJsonValidationErrors(['user_phone_number']);
+        $this->assertStringContainsString(
+            'سجّل الدخول',
+            (string) $networkResponse->json('errors.user_phone_number.0')
+        );
+
+        $posResponse = $this->postJson('/api/v1/auth/register-pos', array_merge(
+            $commonPayload,
+            ['pos_name' => 'Duplicate Signup POS '.bin2hex(random_bytes(4))]
+        ));
+
+        $posResponse->assertUnprocessable()
+            ->assertJsonValidationErrors(['user_phone_number']);
+        $this->assertStringContainsString(
+            'سجّل الدخول',
+            (string) $posResponse->json('errors.user_phone_number.0')
+        );
+
+        $this->assertSame(
+            1,
+            User::query()->where('user_phone_number', $phone)->count()
+        );
+        $this->assertSame(
+            1,
+            User::query()->whereKey($user->user_id)->count()
+        );
+    }
+
 }
