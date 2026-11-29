@@ -199,7 +199,6 @@ class OtpService
                 userId: (int) $user->user_id,
                 type: NotificationType::GENERAL_INFO,
                 sms: true,
-                push: true,
                 smsMessageType: SmsMessageType::OTP,
                 title: '🔐 رمز التحقق (OTP)',
                 message: $smsBody,

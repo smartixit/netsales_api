@@ -1016,6 +1016,7 @@ class AuthService
                 inApp: true,
                 push: true,
                 sms: true,
+                email:true,
                 smsMessageType: SmsMessageType::OTP,
             );
 
