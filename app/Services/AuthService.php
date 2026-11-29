@@ -135,7 +135,7 @@ class AuthService
             }
         }
 
-        if (! $user || ! Hash::check($password, $user->getAuthPassword())) {
+        if (!$user || !Hash::check($password, $user->getAuthPassword())) {
             if ($user) {
                 $this->userRepository->incrementLoginAttempts($user->user_id);
                 $remaining = max(0, $this->getMaxLoginAttempts() - ($user->user_login_attempts + 1));
@@ -248,7 +248,7 @@ class AuthService
         }
 
         // سيناريو ب: المستخدم مرتبط بجهاز آخر (الجهاز الحالي جديد وغير مسجل)
-        if (! $existingDevice) {
+        if (!$existingDevice) {
             $this->otpService->generateOtpForUser($user, OtpType::OTP_2FA, $incomingDeviceId);
 
             SystemLoggerService::warning('New device login attempt detected', ['device_uuid' => $incomingDeviceId], $user->user_id);
@@ -263,7 +263,7 @@ class AuthService
         }
 
         // سيناريو ج: المصادقة الثنائية 2FA مفعلة وكان الجهاز ثانوي
-        if ($user->user_2fa_enabled && ! $existingDevice->is_primary) {
+        if ($user->user_2fa_enabled && !$existingDevice->is_primary) {
             $appHash = (string) ($request->app_hash ?? request()->header('X-App-Signature') ?? request()->header('X-App-Hash') ?? '');
             $this->otpService->generateOtpForUser($user, OtpType::OTP_2FA, $incomingDeviceId, appHash: $appHash ?: null);
 
@@ -303,14 +303,14 @@ class AuthService
             $ip = request()->ip();
             $time = now()->format('Y-m-d H:i:s');
 
-            $body = "تنبيه أمني: دخول من جهاز موثوق\n".
-            "تم تسجيل الدخول إلى حسابك من جهاز معرّف مسبقاً (جهاز ثانوي).\n".
-                "تفاصيل المحاولة:\n".
-                "• الجهاز: {$deviceName}\n".
-                "• العنوان (IP): {$ip}\n".
+            $body = "تنبيه أمني: دخول من جهاز موثوق\n" .
+                "تم تسجيل الدخول إلى حسابك من جهاز معرّف مسبقاً (جهاز ثانوي).\n" .
+                "تفاصيل المحاولة:\n" .
+                "• الجهاز: {$deviceName}\n" .
+                "• العنوان (IP): {$ip}\n" .
                 "• الوقت: {$time}";
 
-            if (! $existingDevice->is_primary) {
+            if (!$existingDevice->is_primary) {
                 $this->notificationService->sendDirect(
                     userId: (int) $user->user_id,
                     type: NotificationType::SECURITY_LOGIN_ALERT,
@@ -349,6 +349,13 @@ class AuthService
         $user = $this->userRepository->findByPhone($phoneNumber, true);
 
         if ($user) {
+
+            if (!$user->role_scope === RoleScope::PLATFORM->value) {
+                throw ValidationException::withMessages([
+                    'user_phone_number' => ['عذراً، غير مسموح لك الدخول باستخدام هذا الحساب.'],
+                ]);
+            }
+
             $maxAttempts = $this->getMaxLoginAttempts();
             if ($user->user_login_attempts >= $maxAttempts) {
                 $lockoutMinutes = $this->getLockoutDurationMinutes();
@@ -363,7 +370,7 @@ class AuthService
             }
         }
 
-        if (! $user || ! Hash::check($password, $user->getAuthPassword())) {
+        if (!$user || !Hash::check($password, $user->getAuthPassword())) {
             if ($user) {
                 $this->userRepository->incrementLoginAttempts($user->user_id);
                 $remaining = max(0, $this->getMaxLoginAttempts() - ($user->user_login_attempts + 1));
@@ -482,7 +489,7 @@ class AuthService
         }
 
         // سيناريو ب: المستخدم مرتبط بجهاز آخر (الجهاز الحالي جديد وغير مسجل)
-        if (! $existingDevice) {
+        if (!$existingDevice) {
             $this->otpService->generateOtpForUser($user, OtpType::OTP_2FA, $incomingDeviceId);
 
             SystemLoggerService::warning('New device login attempt detected', ['device_uuid' => $incomingDeviceId], $user->user_id);
@@ -497,7 +504,7 @@ class AuthService
         }
 
         // سيناريو ج: المصادقة الثنائية 2FA مفعلة وكان الجهاز ثانوي
-        if ($user->user_2fa_enabled && ! $existingDevice->is_primary) {
+        if ($user->user_2fa_enabled && !$existingDevice->is_primary) {
             $appHash = (string) ($request->app_hash ?? request()->header('X-App-Signature') ?? request()->header('X-App-Hash') ?? '');
             $this->otpService->generateOtpForUser($user, OtpType::OTP_2FA, $incomingDeviceId, appHash: $appHash ?: null);
 
@@ -537,14 +544,14 @@ class AuthService
             $ip = request()->ip();
             $time = now()->format('Y-m-d H:i:s');
 
-            $body = "تنبيه أمني: دخول من جهاز موثوق\n".
-            "تم تسجيل الدخول إلى حسابك من جهاز معرّف مسبقاً (جهاز ثانوي).\n".
-                "تفاصيل المحاولة:\n".
-                "• الجهاز: {$deviceName}\n".
-                "• العنوان (IP): {$ip}\n".
+            $body = "تنبيه أمني: دخول من جهاز موثوق\n" .
+                "تم تسجيل الدخول إلى حسابك من جهاز معرّف مسبقاً (جهاز ثانوي).\n" .
+                "تفاصيل المحاولة:\n" .
+                "• الجهاز: {$deviceName}\n" .
+                "• العنوان (IP): {$ip}\n" .
                 "• الوقت: {$time}";
 
-            if (! $existingDevice->is_primary) {
+            if (!$existingDevice->is_primary) {
                 $this->notificationService->sendDirect(
                     userId: (int) $user->user_id,
                     type: NotificationType::SECURITY_LOGIN_ALERT,
@@ -585,7 +592,7 @@ class AuthService
     {
         $user = $this->userRepository->findByPhone((string) $request->user_phone_number);
 
-        if (! $user) {
+        if (!$user) {
             throw ValidationException::withMessages([
                 'user_phone_number' => ['رقم الهاتف غير مسجل.'],
             ]);
@@ -647,17 +654,17 @@ class AuthService
                 $smsMessage = "تنبيه أمني: تم ربط جهازك ({$deviceName}) بحسابك في NetSales بنجاح.";
             } elseif ($isNewDevice) {
                 $smsTitle = 'تنبيه أمني: تسجيل دخول من جهاز جديد';
-                $smsMessage = "تنبيه أمني: تم تسجيل الدخول الى حسابك من جهاز جديد\n".
-                    "تفاصيل المحاولة:\n".
-                    "• الجهاز: {$deviceName}\n".
-                    "• العنوان (IP): {$ip}\n".
+                $smsMessage = "تنبيه أمني: تم تسجيل الدخول الى حسابك من جهاز جديد\n" .
+                    "تفاصيل المحاولة:\n" .
+                    "• الجهاز: {$deviceName}\n" .
+                    "• العنوان (IP): {$ip}\n" .
                     "• الوقت: {$time}";
             } else {
                 $smsTitle = 'تنبيه أمني: تأكيد الدخول بالتحقق الثنائي';
-                $smsMessage = "تنبيه أمني: تم تأكيد الدخول بالرمز المؤقت إلى حسابك من جهازك ({$deviceName}).\n".
-                    "تفاصيل المحاولة:\n".
-                    "• الجهاز: {$deviceName}\n".
-                    "• العنوان (IP): {$ip}\n".
+                $smsMessage = "تنبيه أمني: تم تأكيد الدخول بالرمز المؤقت إلى حسابك من جهازك ({$deviceName}).\n" .
+                    "تفاصيل المحاولة:\n" .
+                    "• الجهاز: {$deviceName}\n" .
+                    "• العنوان (IP): {$ip}\n" .
                     "• الوقت: {$time}";
             }
 
@@ -704,7 +711,7 @@ class AuthService
         return DB::transaction(function () use ($request) {
             // 1. استخراج دور مدير أو مالك الشبكة عبر النطاقات المخصصة
             $role = Role::byKey(RoleKey::NETWORK_OWNER)->active()->first();
-            if (! $role) {
+            if (!$role) {
                 throw new RuntimeException('دور مدير أو مالك الشبكة غير معرف في النظام أو غير مفعّل.');
             }
 
@@ -795,7 +802,7 @@ class AuthService
         return DB::transaction(function () use ($request) {
             // 1. استخراج دور وكيل نقطة البيع عبر النطاقات المخصصة
             $role = Role::byKey(RoleKey::POS_AGENT)->active()->first();
-            if (! $role) {
+            if (!$role) {
                 throw new RuntimeException('دور وكيل نقطة البيع غير معرف في النظام أو غير مفعّل.');
             }
 
@@ -930,7 +937,7 @@ class AuthService
         $phone = $request instanceof RequestPasswordResetRequest ? (string) $request->user_phone_number : (string) $request;
         $user = $this->userRepository->findByPhone($phone);
 
-        if (! $user) {
+        if (!$user) {
             throw ValidationException::withMessages([
                 'user_phone_number' => ['رقم الهاتف المدخل غير مسجل في النظام.'],
             ]);
@@ -971,7 +978,7 @@ class AuthService
         }
 
         $user = $this->userRepository->findByPhone($phone);
-        if (! $user) {
+        if (!$user) {
             throw ValidationException::withMessages([
                 'user_phone_number' => ['رقم الهاتف غير مسجل في النظام.'],
             ]);
@@ -1038,7 +1045,7 @@ class AuthService
 
         $user = $this->userRepository->findByPhone($phone);
 
-        if (! $user) {
+        if (!$user) {
             throw ValidationException::withMessages([
                 'user_phone_number' => ['رقم الهاتف المدخل غير مسجل.'],
             ]);
@@ -1050,7 +1057,7 @@ class AuthService
         $this->otpService->verifyOtp($user->user_id, $otp, OtpType::RESET_PASSWORD, $deviceUuid);
 
         return DB::transaction(function () use ($user, $newPassword) {
-            $finalPassword = ! empty($newPassword)
+            $finalPassword = !empty($newPassword)
                 ? $newPassword
                 : Str::password(10, letters: true, numbers: true, symbols: false, spaces: false);
 
@@ -1060,7 +1067,7 @@ class AuthService
             $this->userSessionRepository->revokeAllUserSessions($user->user_id);
 
             // إشعار المستخدم بأن كلمة المرور تم تغييرها عبر SMS
-            $smsMessage = ! empty($newPassword)
+            $smsMessage = !empty($newPassword)
                 ? 'إشعار أمني: تم تغيير كلمة المرور لحسابكم في NetSales بنجاح. إذا لم تكن أنت من قام بهذا الإجراء يرجى التواصل فوراً مع الدعم.'
                 : "تمت استعادة كلمة المرور لحسابكم في NetSales بنجاح. كلمة المرور المؤقتة الجديدة هي: {$finalPassword} - يرجى تسجيل الدخول وتغييرها فوراً.";
 
@@ -1097,7 +1104,7 @@ class AuthService
             $newPassword = (string) $newPassword;
         }
 
-        if (! Hash::check($currentPassword, $user->user_password)) {
+        if (!Hash::check($currentPassword, $user->user_password)) {
             throw ValidationException::withMessages([
                 'current_password' => ['كلمة المرور الحالية غير صحيحة.'],
             ]);
@@ -1160,13 +1167,13 @@ class AuthService
         } else {
             // تعطيل المصادقة الثنائية يتطلب إعادة المصادقة بكلمة المرور الحالية أو برمز OTP
             if ($user->user_2fa_enabled) {
-                if (! empty($currentPassword)) {
-                    if (! Hash::check($currentPassword, (string) $user->user_password)) {
+                if (!empty($currentPassword)) {
+                    if (!Hash::check($currentPassword, (string) $user->user_password)) {
                         throw ValidationException::withMessages([
                             'current_password' => ['كلمة المرور الحالية غير صحيحة.'],
                         ]);
                     }
-                } elseif (! empty($otp)) {
+                } elseif (!empty($otp)) {
                     $this->otpService->verifyOtp($user->user_id, $otp, OtpType::OTP_2FA, $deviceUuid);
                 } else {
                     throw ValidationException::withMessages([
@@ -1203,11 +1210,11 @@ class AuthService
     public function disconnectDevice(User $user, int $deviceId): bool
     {
         $device = $this->userDeviceRepository->findById($deviceId);
-        if (! $device || (int) $device->user_id !== (int) $user->user_id) {
+        if (!$device || (int) $device->user_id !== (int) $user->user_id) {
             return false;
         }
 
-        if (! empty($device->device_uuid)) {
+        if (!empty($device->device_uuid)) {
             $this->userSessionRepository->revokeSessionsByDeviceUuid($device->device_uuid);
         }
 
