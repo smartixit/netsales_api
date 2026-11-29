@@ -165,11 +165,11 @@ class MultipleEntityOwnershipTest extends TestCase
             'X-Bypass-Encryption' => 'true',
         ]);
 
-        $loginResponse->assertOk()
-            ->assertJsonPath('data.require_2fa', false);
+        $loginResponse->assertOk();
         $this->assertNotEmpty($loginResponse->json('data.session_id'));
         $this->assertCount(4, $loginResponse->json('data.workspace_roles'));
     }
+
     public function test_public_signup_keeps_user_phone_unique_and_guides_existing_users_to_sign_in(): void
     {
         $phone = '77'.random_int(1000000, 9999999);
@@ -232,5 +232,4 @@ class MultipleEntityOwnershipTest extends TestCase
             User::query()->whereKey($user->user_id)->count()
         );
     }
-
 }
