@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Enums\DeviceType;
 use App\Enums\NetworkStatus;
 use App\Enums\PosStatus;
 use App\Enums\RoleKey;
 use App\Enums\RoleScope;
+use App\Enums\UserDeviceStatus;
 use App\Enums\UserStatus;
 use App\Models\Directorate;
 use App\Models\Governorate;
@@ -15,6 +17,7 @@ use App\Models\Pos;
 use App\Models\PosUser;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\UserDevice;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
@@ -151,6 +154,33 @@ class MultipleEntityOwnershipTest extends TestCase
             $workspaceRoles,
             static fn (array $membership): bool => $membership['scope'] === 'POS'
         ));
+
+        // An additional POS remains pending without disabling login to the
+        // already-approved account and its existing workspaces.
+        $deviceUuid = 'MULTI-ENTITY-LOGIN-'.bin2hex(random_bytes(6));
+        UserDevice::query()->create([
+            'user_id' => $user->user_id,
+            'device_uuid' => $deviceUuid,
+            'device_name' => 'Multi Entity Test Device',
+            'device_type' => DeviceType::ANDROID,
+            'fcm_token' => 'multi-entity-login-fcm',
+            'is_primary' => true,
+            'status' => UserDeviceStatus::ACTIVE,
+        ]);
+
+        $loginResponse = $this->postJson('/api/v1/auth/login', [
+            'user_phone_number' => $phone,
+            'user_password' => 'Secret@123',
+            'device_uuid' => $deviceUuid,
+            'fcm_token' => 'multi-entity-login-fcm',
+        ], [
+            'X-Bypass-Encryption' => 'true',
+        ]);
+
+        $loginResponse->assertOk()
+            ->assertJsonPath('data.require_2fa', false);
+        $this->assertNotEmpty($loginResponse->json('data.session_id'));
+        $this->assertCount(4, $loginResponse->json('data.workspace_roles'));
     }
     public function test_public_signup_keeps_user_phone_unique_and_guides_existing_users_to_sign_in(): void
     {
