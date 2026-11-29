@@ -422,8 +422,8 @@ class AuthService
             ]);
         }
 
-        // 3. التحقق من حالة الكيان التابع له المستخدم (شبكة / نقطة بيع / اشتراك)
-        $this->verifyUserEntityStatus($user);
+        // Entity lifecycle state is tenant-specific; account-level dashboard
+        // authentication must not depend on a single operational entity.
 
         // 4. التحقق من الجهاز
         $incomingDeviceId = (string) $request->device_uuid;
