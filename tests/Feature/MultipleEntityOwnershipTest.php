@@ -2,12 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Enums\DeviceType;
 use App\Enums\NetworkStatus;
 use App\Enums\PosStatus;
 use App\Enums\RoleKey;
 use App\Enums\RoleScope;
-use App\Enums\UserDeviceStatus;
 use App\Enums\UserStatus;
 use App\Models\Directorate;
 use App\Models\Governorate;
@@ -17,7 +15,6 @@ use App\Models\Pos;
 use App\Models\PosUser;
 use App\Models\Role;
 use App\Models\User;
-use App\Models\UserDevice;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
@@ -157,16 +154,7 @@ class MultipleEntityOwnershipTest extends TestCase
 
         // An additional POS remains pending without disabling login to the
         // already-approved account and its existing workspaces.
-        $deviceUuid = 'MULTI-ENTITY-LOGIN-'.bin2hex(random_bytes(6));
-        UserDevice::query()->create([
-            'user_id' => $user->user_id,
-            'device_uuid' => $deviceUuid,
-            'device_name' => 'Multi Entity Test Device',
-            'device_type' => DeviceType::ANDROID,
-            'fcm_token' => 'multi-entity-login-fcm',
-            'is_primary' => true,
-            'status' => UserDeviceStatus::ACTIVE,
-        ]);
+        $deviceUuid = $auth['device']->device_uuid;
 
         $loginResponse = $this->postJson('/api/v1/auth/login', [
             'user_phone_number' => $phone,
