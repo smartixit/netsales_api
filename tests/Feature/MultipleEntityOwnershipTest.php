@@ -1,22 +1,22 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Enums\\NetworkStatus;
-use App\\Enums\\PosStatus;
-use App\\Enums\\RoleKey;
-use App\\Enums\\RoleScope;
-use App\\Enums\\UserStatus;
-use App\\Models\\Directorate;
-use App\\Models\\Governorate;
-use App\\Models\\Network;
-use App\\Models\\NetworkUser;
-use App\\Models\\Pos;
-use App\\Models\\PosUser;
-use App\\Models\\Role;
-use App\\Models\\User;
-use Illuminate\\Foundation\\Testing\\DatabaseTransactions;
-use Tests\\TestCase;
+use App\Enums\NetworkStatus;
+use App\Enums\PosStatus;
+use App\Enums\RoleKey;
+use App\Enums\RoleScope;
+use App\Enums\UserStatus;
+use App\Models\Directorate;
+use App\Models\Governorate;
+use App\Models\Network;
+use App\Models\NetworkUser;
+use App\Models\Pos;
+use App\Models\PosUser;
+use App\Models\Role;
+use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Tests\TestCase;
 
 class MultipleEntityOwnershipTest extends TestCase
 {
