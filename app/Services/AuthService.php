@@ -188,8 +188,8 @@ class AuthService
             ]);
         }
 
-        // 3. التحقق من حالة الكيان التابع له المستخدم (شبكة / نقطة بيع / اشتراك)
-        $this->verifyUserEntityStatus($user);
+        // Entity lifecycle state is tenant-specific. It must not block the user's
+        // account session; access to each entity is checked in its own workspace.
 
         // 4. التحقق من الجهاز
         $incomingDeviceId = (string) $request->device_uuid;
@@ -422,8 +422,8 @@ class AuthService
             ]);
         }
 
-        // 3. التحقق من حالة الكيان التابع له المستخدم (شبكة / نقطة بيع / اشتراك)
-        $this->verifyUserEntityStatus($user);
+        // Entity lifecycle state is tenant-specific; account-level dashboard
+        // authentication must not depend on a single operational entity.
 
         // 4. التحقق من الجهاز
         $incomingDeviceId = (string) $request->device_uuid;
@@ -574,49 +574,6 @@ class AuthService
                 'workspace_roles' => $user->getWorkspaceRoles(),
             ];
         });
-    }
-
-    /**
-     * التحقق من حالة الكيان (الشبكة أو نقطة البيع أو اشتراك الشبكة) المرتبط بحساب المستخدم.
-     */
-    protected function verifyUserEntityStatus(User $user): void
-    {
-        // 1. مزود الشبكة: كل شبكة منفصلة عن الأخرى وحالة شبكة معينة لا تمنع المستخدم من تسجيل الدخول إلى حسابه.
-        // يتم التحقق من حالة الشبكة وصلاحية اشتراكها عند تنفيذ العمليات على الشبكة المحددة.
-
-        // 2. إذا كان المستخدم وكيل نقطة بيع (يمتلك نقطة بيع واحدة مرتبطة به)
-        if ($user->hasRole(RoleKey::POS_AGENT)) {
-            $pos = $user->pos;
-
-            if ($pos) {
-                $status = $pos->status instanceof PosStatus ? $pos->status : PosStatus::tryFrom((string) $pos->status);
-
-                if ($status === PosStatus::PENDING) {
-                    throw ValidationException::withMessages([
-                        'user_phone_number' => ['طلب نقطة البيع قيد المراجعة والاعتماد من قبل إدارة النظام.'],
-                    ]);
-                }
-
-                if ($status === PosStatus::REJECTED) {
-                    $reason = $pos->rejection_reason ?: 'تم رفض الطلب من قِبل إدارة النظام.';
-                    throw ValidationException::withMessages([
-                        'user_phone_number' => ["تم رفض طلب نقطة البيع. السبب: {$reason}"],
-                    ]);
-                }
-
-                if ($status === PosStatus::BANNED) {
-                    throw ValidationException::withMessages([
-                        'user_phone_number' => ['نقطة البيع محظورة من قِبل إدارة النظام.'],
-                    ]);
-                }
-
-                if ($status === PosStatus::INACTIVE) {
-                    throw ValidationException::withMessages([
-                        'user_phone_number' => ['نقطة البيع غير مفعّلة. يرجى التواصل مع إدارة النظام.'],
-                    ]);
-                }
-            }
-        }
     }
 
     /**
