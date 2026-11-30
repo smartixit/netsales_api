@@ -409,6 +409,36 @@ class StrictAsymmetricCryptoTest extends TestCase
         );
     }
 
+
+    public function test_local_debug_build_can_use_explicit_encryption_bypass(): void
+    {
+        $application = app();
+        $originalEnvironment = $application->environment();
+        $originalDebug = config('app.debug');
+        $application->detectEnvironment(fn () => 'local');
+        config(['app.debug' => true]);
+
+        try {
+            $request = Request::create('/api/v1/private-resource', 'GET');
+            $request->headers->set('X-Bypass-Encryption', 'true');
+
+            $response = (new EncryptDecryptPayload())->handle(
+                $request,
+                fn () => response()->json([
+                    'success' => true,
+                    'message' => 'ok',
+                    'data' => ['local' => true],
+                    'errors' => [],
+                ])
+            );
+
+            $this->assertSame(['local' => true], $response->getData(true)['data']);
+        } finally {
+            $application->detectEnvironment(fn () => $originalEnvironment);
+            config(['app.debug' => $originalDebug]);
+        }
+    }
+
     public function test_public_keys_endpoint_remains_available_without_client_key(): void
     {
         $request = Request::create('/api/v1/security/public-keys', 'GET');
