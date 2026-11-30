@@ -85,9 +85,13 @@ class EncryptDecryptPayload
         // Validate every non-bypassed request before entering controllers or the
         // idempotency layer. This prevents committed mutations followed by a
         // response-encryption failure, and rejects malformed keys before side effects.
+        $clientPublicKey = null;
         if (! $bypassEncryption) {
+            $headerValue = $request->header('X-Client-Public-Key');
+            $clientPublicKey = is_string($headerValue) ? $headerValue : null;
+
             app(\App\Services\Support\AsymmetricCryptoService::class)
-                ->validateClientPublicKey($request->header('X-Client-Public-Key'));
+                ->validateClientPublicKey($clientPublicKey);
         }
 
         // 2. PROCESS REQUEST
@@ -114,7 +118,7 @@ class EncryptDecryptPayload
 
                 $originalData['data'] = encryptData(
                     $jsonString,
-                    $request->header('X-Client-Public-Key')
+                    $clientPublicKey
                 );
                 $response->setData($originalData);
             }
