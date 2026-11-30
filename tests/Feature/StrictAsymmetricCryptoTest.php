@@ -322,6 +322,28 @@ class StrictAsymmetricCryptoTest extends TestCase
         $this->assertStringStartsWith('NTS_ENC_', $response->getData(true)['data']);
     }
 
+
+    public function test_empty_api_data_is_still_encrypted(): void
+    {
+        $clientKeypair = sodium_crypto_box_keypair();
+        $clientPublicKey = bin2hex(sodium_crypto_box_publickey($clientKeypair));
+        $request = Request::create('/api/v1/private-resource', 'GET');
+        $request->headers->set('X-Client-Public-Key', $clientPublicKey);
+
+        $response = (new EncryptDecryptPayload())->handle(
+            $request,
+            fn () => response()->json([
+                'success' => true,
+                'message' => 'ok',
+                'data' => [],
+                'errors' => [],
+            ])
+        );
+
+        $this->assertIsString($response->getData(true)['data']);
+        $this->assertStringStartsWith('NTS_ENC_', $response->getData(true)['data']);
+    }
+
     public function test_conflicting_embedded_and_header_public_keys_are_rejected_before_execution(): void
     {
         /** @var AsymmetricCryptoService $crypto */
