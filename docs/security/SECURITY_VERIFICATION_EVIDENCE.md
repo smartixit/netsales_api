@@ -3,7 +3,7 @@
 **Phase:** NetSales Security Verification & Adversarial Testing  
 **Baseline backend SHA:** 4312d4aba1932f330da74504f13f9ab4538da63f  
 **Baseline Flutter SHA:** 82fd871e8d5954d6730766334adf420a18b86c1e  
-**Status:** In progress — latest backend CI run `46508687878` executed against the exact PR head `d29049c927f4d56bac89323ae626998de06c952f`. PHPUnit result: **508 passed, 1 failed**. All six security-specific classes passed: encryption adversarial checks, private file gateway authorization, unauthorized financial side-effect checks, real financial replay, idempotency-before-auth/permission checks, and cross-tenant POS IDOR. Session hardening tests also passed. The sole PHPUnit failure remains the explicitly excluded `UserSeederTest` password assertion at line 36. PHP syntax, Composer audit, Pint/style, and targeted changed-file Larastan/PHPStan checks passed. The aggregate gate remains failed because full-repository PHPStan reports pre-existing findings (including five in `BillingInvoiceService.php`, plus existing enum/type/assertion diagnostics in unrelated files). Those unrelated files were not modified.
+**Status:** In progress — latest backend CI run `46511285706` executed against the exact PR head `371be67d13c7d092607545301ce1ca1d78f51dd7`. PHPUnit result: **509 passed, 1 failed**. All six security-specific classes passed: encryption adversarial checks, private file gateway authorization, unauthorized financial side-effect checks (including an actual Network Owner treasury-deposit denial with unchanged balance/ledger), real financial replay, idempotency-before-auth/permission checks, and cross-tenant POS IDOR. Session hardening tests also passed. The sole PHPUnit failure remains the explicitly excluded `UserSeederTest` password assertion at line 36. PHP syntax, Composer audit, Pint/style, and targeted changed-file Larastan/PHPStan checks passed. The aggregate gate remains failed because full-repository PHPStan reports pre-existing findings (including five in `BillingInvoiceService.php`, plus existing enum/type/assertion diagnostics in unrelated files). Those unrelated files were not modified.
 
 ## Backend source-review observations
 
@@ -28,7 +28,7 @@
 
 | Case | Automated test/evidence | Status |
 |---|---|---|
-| Header bypass in production | Existing StrictAsymmetricCryptoTest + new variant test | PASS in run 46508687878 |
+| Header bypass in production | Existing StrictAsymmetricCryptoTest + new variant test | PASS in run 46511285706 |
 | Query/body bypass | Existing query test + new body/query test | PASS in run 46508687878 |
 | Malformed/low-order key before controller | Existing malformed test + new low-order middleware test | PASS in run 46508687878 |
 | Conflicting header/envelope keys | Existing StrictAsymmetricCryptoTest | PASS in run 46508687878 |
