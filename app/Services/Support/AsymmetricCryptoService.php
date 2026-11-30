@@ -190,6 +190,17 @@ class AsymmetricCryptoService
             throw new InvalidArgumentException('المفتاح العام للعميل غير صالح.');
         }
 
+        // Length alone is not sufficient: reject low-order/invalid Curve25519
+        // points here, before a controller can perform any side effect.
+        try {
+            sodium_crypto_box_seal('', $publicKey);
+        } catch (\\SodiumException $exception) {
+            throw new InvalidArgumentException(
+                'المفتاح العام للعميل غير صالح.',
+                previous: $exception
+            );
+        }
+
         return $publicKey;
     }
 
