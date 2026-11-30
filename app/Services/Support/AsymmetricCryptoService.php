@@ -153,27 +153,62 @@ class AsymmetricCryptoService
     }
 
     /**
-     * تشفير بيانات مرسلة للعميل (Server -> Client) بالمعمارية اللامتناظرة الصارمة (Strict Asymmetric Flow).
-     * يشترط تزويد المفتاح العام للعميل (X25519) عبر الهيدر [X-Client-Public-Key] ليتمكن العميل وحده من فك التشفير بمفتاحه الخاص.
+     * Validate a client X25519 public key before request processing begins.
      *
-     * @throws InvalidArgumentException إذا لم يتم تزويد مفتاح العميل العام أو كان غير صالح
+     * @throws InvalidArgumentException
      */
-    public function encryptForClient(string $plaintext, ?string $clientPublicKey = null): string
+    public function validateClientPublicKey(?string $clientPublicKey): void
     {
-        if (empty($clientPublicKey)) {
+        $this->decodeClientPublicKey($clientPublicKey);
+    }
+
+    /**
+     * Decode and strictly validate a client X25519 public key.
+     *
+     * @throws InvalidArgumentException
+     */
+    protected function decodeClientPublicKey(?string $clientPublicKey): string
+    {
+        if ($clientPublicKey === null || trim($clientPublicKey) === '') {
             throw new InvalidArgumentException('خطأ في التشفير.');
         }
 
         $clientKeyTrimmed = trim($clientPublicKey);
-        $pubKeyBin = ctype_xdigit($clientKeyTrimmed) && strlen($clientKeyTrimmed) === 64
-            ? hex2bin($clientKeyTrimmed)
-            : base64_decode($clientKeyTrimmed);
+        if (ctype_xdigit($clientKeyTrimmed) && strlen($clientKeyTrimmed) === 64) {
+            $publicKey = hex2bin($clientKeyTrimmed);
+        } else {
+            $publicKey = base64_decode($clientKeyTrimmed, true);
+        }
 
-        if ($pubKeyBin === false || strlen($pubKeyBin) !== SODIUM_CRYPTO_BOX_PUBLICKEYBYTES) {
+        if ($publicKey === false || strlen($publicKey) !== SODIUM_CRYPTO_BOX_PUBLICKEYBYTES) {
             throw new InvalidArgumentException('المفتاح العام للعميل غير صالح.');
         }
 
-        $sealed = sodium_crypto_box_seal($plaintext, $pubKeyBin);
+        // Length alone is not sufficient: reject low-order/invalid Curve25519
+        // points here, before a controller can perform any side effect.
+        try {
+            sodium_crypto_box_seal('', $publicKey);
+        } catch (\SodiumException $exception) {
+            throw new InvalidArgumentException(
+                'المفتاح العام للعميل غير صالح.',
+                previous: $exception
+            );
+        }
+
+        return $publicKey;
+    }
+
+    /**
+     * Encrypt server data for a client using its X25519 public key.
+     *
+     * @throws InvalidArgumentException If the client public key is missing or invalid.
+     */
+    public function encryptForClient(string $plaintext, ?string $clientPublicKey = null): string
+    {
+        $sealed = sodium_crypto_box_seal(
+            $plaintext,
+            $this->decodeClientPublicKey($clientPublicKey)
+        );
 
         return 'NTS_ENC_'.$this->base64UrlEncode($sealed);
     }
