@@ -43,7 +43,7 @@ class NetworkPosService
     /**
      * جلب قائمة الارتباطات مع الفلترة والبحث والترقيم.
      */
-    public function getFiltered(array $filters = [], array $relations = ['network', 'pos']): Collection|CursorPaginator
+    public function getFiltered(array $filters = [], array $relations = ['network.governorate', 'network.directorate', 'pos.governorate', 'pos.directorate']): Collection|CursorPaginator
     {
         return $this->networkPosRepository->getFiltered($filters, $relations);
     }
@@ -138,7 +138,7 @@ class NetworkPosService
 
             $this->recordLifecycleEvent($networkPos, 'CREATED', ['status' => $status]);
 
-            return $networkPos->load(['network', 'pos']);
+            return $networkPos->load(['network.governorate', 'network.directorate', 'pos.governorate', 'pos.directorate']);
         });
     }
 
@@ -250,7 +250,7 @@ class NetworkPosService
             $link->restore();
             $this->recordLifecycleEvent($link, 'RESTORED');
 
-            return $link->load(['network', 'pos']);
+            return $link->load(['network.governorate', 'network.directorate', 'pos.governorate', 'pos.directorate']);
         }, 3);
     }
 
