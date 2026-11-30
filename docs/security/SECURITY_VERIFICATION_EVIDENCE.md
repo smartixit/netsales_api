@@ -3,7 +3,7 @@
 **Phase:** NetSales Security Verification & Adversarial Testing  
 **Baseline backend SHA:** 4312d4aba1932f330da74504f13f9ab4538da63f  
 **Baseline Flutter SHA:** 82fd871e8d5954d6730766334adf420a18b86c1e  
-**Status:** In progress — latest backend CI run `46511285706` executed against the exact PR head `371be67d13c7d092607545301ce1ca1d78f51dd7`. PHPUnit result: **509 passed, 1 failed**. All security-specific classes passed: encryption adversarial checks, private file gateway authorization, unauthorized financial side-effect checks (including an actual Network Owner treasury-deposit denial with unchanged balance/ledger), real financial replay, idempotency-before-auth/permission checks (including revoked and expired sessions), and cross-tenant POS IDOR. Session hardening tests also passed. The sole PHPUnit failure remains the explicitly excluded `UserSeederTest` password assertion at line 36. PHP syntax, Composer audit, Pint/style, and targeted changed-file Larastan/PHPStan checks passed. The aggregate gate remains failed because full-repository PHPStan reports pre-existing findings (including five in `BillingInvoiceService.php`, plus existing enum/type/assertion diagnostics in unrelated files). Those unrelated files were not modified.
+**Status:** In progress — latest completed backend CI run `46515815924` executed against PR head `f6c7bcf7c5c3930c7b5ad7d9a6edd95e2ed178e3`. PHPUnit result: **511 passed, 1 failed**. Security-specific classes passed, including encryption adversarial checks, private file gateway authorization, unauthorized financial side-effect checks, financial replay, idempotency-before-auth/permission checks (including revoked and expired sessions), and cross-tenant POS IDOR. The sole PHPUnit failure remains the explicitly excluded `UserSeederTest` password assertion at line 36. The aggregate gate remains failed because full-repository PHPStan reports pre-existing findings, including unrelated BillingInvoiceService and enum/type/assertion diagnostics. Those unrelated files were not modified. New file-gateway namespace hardening and platform-admin orphan-record regression tests were committed after that run; CI for the current PR head is pending/in progress and must be checked before treating those changes as verified.
 
 ## Backend source-review observations
 
@@ -42,6 +42,13 @@
 | Server public-key substitution | Trust-chain analysis only; controlled substitution test required | Manual evidence pending |
 | APK reverse engineering | Separate Android PR adds a production-configured release APK build, pinned JADX DEX/Java decompilation, manifest/certificate inspection, DEX/libapp.so secret-pattern scan, and short-lived artifact upload | Workflow running on Android PR head `16e342216f6acbd87d8e46ee7ca2e229be08bca1`; artifact review pending |
 | Integrity/tamper bypass | No rooted test device or instrumented APK available | Manual evidence pending |
+
+## Additional adversarial hardening in the current PR head
+
+- The signed-file gateway now rejects unknown private-storage namespaces instead of assuming that a valid signed URL makes an arbitrary path authorized.
+- Expense attachment and billing proof records must exist before any privileged-user shortcut is considered. Platform administrators no longer bypass the requirement for a persisted attachment/proof ownership record.
+- Regression tests cover an unknown signed-file namespace and a platform administrator attempting to fetch an orphaned expense attachment.
+- These latest changes are not yet counted as passing; see the current PR-head CI run before closing the evidence item.
 
 ## Important interpretation
 
