@@ -149,35 +149,41 @@ class FileGatewayService
             return;
         }
 
-        // عزل ملفات مرفقات المصروفات
+        // عزل ملفات مرفقات المصروفات — fail closed إذا غاب سجل الربط.
         if (str_starts_with($cleanPath, 'expenses/')) {
             $attachment = ExpenseAttachment::where('attachment_path', $cleanPath)->with('expense')->first();
             $expense = $attachment?->expense;
-            if ($expense instanceof Expense) {
-                $networkId = (int) $expense->getAttribute('network_id');
-                $hasAccess = $user->networks()->where('networks.network_id', $networkId)->exists()
-                    || $user->networkUsers()->where('network_id', $networkId)->exists();
 
-                if (! $hasAccess) {
-                    throw new HttpException(403, 'غير مصرح لك بالوصول إلى مرفقات مصروفات هذه الشبكة.');
-                }
+            if (! $attachment || ! ($expense instanceof Expense)) {
+                throw new HttpException(404, 'ملف مرفق المصروف غير موجود.');
+            }
+
+            $networkId = (int) $expense->getAttribute('network_id');
+            $hasAccess = $user->networks()->where('networks.network_id', $networkId)->exists()
+                || $user->networkUsers()->where('network_id', $networkId)->exists();
+
+            if (! $hasAccess) {
+                throw new HttpException(403, 'غير مصرح لك بالوصول إلى مرفقات مصروفات هذه الشبكة.');
             }
         }
 
-        // عزل ملفات إثباتات سداد الفواتير (Billing Payment Proofs)
+        // عزل ملفات إثباتات سداد الفواتير — لا يسمح بتمرير ملف بلا سجل إثبات.
         if (str_starts_with($cleanPath, 'billing/') || str_starts_with($cleanPath, 'proofs/')) {
             $proof = BillingPaymentProof::where('file_path', $cleanPath)->with('payment.invoice.billingAccount')->first();
-            if ($proof) {
-                $hasAccess = (int) $proof->uploaded_by === (int) $user->user_id;
-                if (! $hasAccess && $proof->payment?->invoice?->billingAccount) {
-                    $networkId = (int) $proof->payment->invoice->billingAccount->network_id;
-                    $hasAccess = $user->networks()->where('networks.network_id', $networkId)->exists()
-                        || $user->networkUsers()->where('network_id', $networkId)->exists();
-                }
 
-                if (! $hasAccess) {
-                    throw new HttpException(403, 'غير مصرح لك بالوصول إلى إثبات الدفع هذا.');
-                }
+            if (! $proof) {
+                throw new HttpException(404, 'إثبات الدفع غير موجود.');
+            }
+
+            $hasAccess = (int) $proof->uploaded_by === (int) $user->user_id;
+            if (! $hasAccess && $proof->payment?->invoice?->billingAccount) {
+                $networkId = (int) $proof->payment->invoice->billingAccount->network_id;
+                $hasAccess = $user->networks()->where('networks.network_id', $networkId)->exists()
+                    || $user->networkUsers()->where('network_id', $networkId)->exists();
+            }
+
+            if (! $hasAccess) {
+                throw new HttpException(403, 'غير مصرح لك بالوصول إلى إثبات الدفع هذا.');
             }
         }
 
