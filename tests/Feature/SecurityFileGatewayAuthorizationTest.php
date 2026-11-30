@@ -1,0 +1,67 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\RoleScope;
+use App\Enums\UserStatus;
+use App\Services\Support\FileGatewayService;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\URL;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use Tests\TestCase;
+
+class SecurityFileGatewayAuthorizationTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    public function test_signed_expense_file_without_attachment_record_is_denied(): void
+    {
+        $user = $this->createUserWithScope(RoleScope::NETWORK, [
+            'role_id' => null,
+            'user_full_name' => 'File Access Attacker',
+            'user_phone_number' => '77'.random_int(1000000, 9999999),
+            'user_password' => bcrypt('Secret@123'),
+            'status' => UserStatus::ACTIVE,
+        ]);
+
+        Auth::shouldReceive('user')->once()->andReturn($user);
+
+        $path = 'expenses/'.bin2hex(random_bytes(12)).'.pdf';
+        $this->assertDeniedSignedPath($path);
+    }
+
+    public function test_signed_billing_file_without_payment_proof_record_is_denied(): void
+    {
+        $user = $this->createUserWithScope(RoleScope::NETWORK, [
+            'role_id' => null,
+            'user_full_name' => 'Billing File Access Attacker',
+            'user_phone_number' => '78'.random_int(1000000, 9999999),
+            'user_password' => bcrypt('Secret@123'),
+            'status' => UserStatus::ACTIVE,
+        ]);
+
+        Auth::shouldReceive('user')->once()->andReturn($user);
+
+        $path = 'billing/'.bin2hex(random_bytes(12)).'.pdf';
+        $this->assertDeniedSignedPath($path);
+    }
+
+    private function assertDeniedSignedPath(string $path): void
+    {
+        $url = URL::temporarySignedRoute(
+            'api.v1.files.signed',
+            now()->addMinutes(5),
+            ['path' => $path]
+        );
+        $request = Request::create($url, 'GET');
+
+        try {
+            app(FileGatewayService::class)->streamSignedFile($request, $path);
+            $this->fail('A signed URL must not authorize a private file without its ownership record.');
+        } catch (HttpException $exception) {
+            $this->assertSame(404, $exception->getStatusCode());
+        }
+    }
+}
