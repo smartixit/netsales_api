@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Enums\RoleKey;
 use App\Enums\RoleScope;
 use App\Enums\UserStatus;
+use App\Models\Role;
 use App\Services\Support\FileGatewayService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Request;
@@ -45,6 +47,26 @@ class SecurityFileGatewayAuthorizationTest extends TestCase
         Auth::shouldReceive('user')->once()->andReturn($user);
 
         $path = 'billing/'.bin2hex(random_bytes(12)).'.pdf';
+        $this->assertDeniedSignedPath($path);
+    }
+
+    public function test_platform_admin_cannot_bypass_missing_expense_attachment_ownership_record(): void
+    {
+        $role = Role::query()
+            ->where('role_key', RoleKey::SUPER_ADMIN->value)
+            ->firstOrFail();
+
+        $user = $this->createUserWithScope(RoleScope::PLATFORM, [
+            'role_id' => $role->role_id,
+            'user_full_name' => 'Platform File Access Admin',
+            'user_phone_number' => '70'.random_int(1000000, 9999999),
+            'user_password' => bcrypt('Secret@123'),
+            'status' => UserStatus::ACTIVE,
+        ]);
+
+        Auth::shouldReceive('user')->once()->andReturn($user);
+
+        $path = 'expenses/'.bin2hex(random_bytes(12)).'.pdf';
         $this->assertDeniedSignedPath($path);
     }
 
