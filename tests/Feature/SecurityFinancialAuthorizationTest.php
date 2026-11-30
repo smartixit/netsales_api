@@ -93,4 +93,72 @@ class SecurityFinancialAuthorizationTest extends TestCase
             'created_by' => $attacker->user_id,
         ]);
     }
+    public function test_network_owner_cannot_deposit_into_platform_treasury_wallet(): void
+    {
+        $networkOwnerRole = Role::query()
+            ->where('role_key', RoleKey::NETWORK_OWNER->value)
+            ->where('scope', RoleScope::NETWORK->value)
+            ->where('status', true)
+            ->firstOrFail();
+
+        $networkOwner = $this->createUserWithScope(RoleScope::NETWORK, [
+            'role_id' => null,
+            'user_full_name' => 'Unauthorized Treasury Depositor',
+            'user_phone_number' => '79'.random_int(1000000, 9999999),
+            'user_password' => bcrypt('Secret@123'),
+            'status' => UserStatus::ACTIVE,
+        ]);
+
+        $governorate = Governorate::first()
+            ?? Governorate::create(['governorate_name' => 'Security Treasury Governorate']);
+        $directorate = Directorate::where('governorate_id', $governorate->governorate_id)->first()
+            ?? Directorate::create([
+                'governorate_id' => $governorate->governorate_id,
+                'directorate_name' => 'Security Treasury Directorate',
+            ]);
+
+        $network = Network::query()->create([
+            'owner_id' => $networkOwner->user_id,
+            'network_name' => 'Treasury Permission Network '.bin2hex(random_bytes(4)),
+            'network_phone_number' => $networkOwner->user_phone_number,
+            'governorate_id' => $governorate->governorate_id,
+            'directorate_id' => $directorate->directorate_id,
+            'status' => NetworkStatus::ACTIVE,
+        ]);
+
+        NetworkUser::query()->create([
+            'network_id' => $network->network_id,
+            'user_id' => $networkOwner->user_id,
+            'role_id' => $networkOwnerRole->role_id,
+            'status' => 'ACTIVE',
+            'last_event_seq' => 1,
+        ]);
+
+        $wallet = NetworkWallet::query()->create([
+            'network_id' => $network->network_id,
+            'wallet_balance' => 50000.00,
+            'status' => true,
+        ]);
+
+        $balanceBefore = (string) $wallet->wallet_balance;
+        $logsBefore = NetworkWalletLog::query()
+            ->where('wallet_id', $wallet->wallet_id)
+            ->count();
+        $auth = $this->createAuthenticatedSession($networkOwner);
+
+        $response = $this->withHeaders($auth['headers'])
+            ->postJson('/api/v1/network-wallets/'.$wallet->wallet_id.'/deposit', [
+                'amount' => 1200.00,
+                'statement' => 'Unauthorized network owner treasury deposit attempt',
+            ]);
+
+        $response->assertForbidden();
+        $this->assertSame($balanceBefore, (string) $wallet->fresh()->wallet_balance);
+        $this->assertSame(
+            $logsBefore,
+            NetworkWalletLog::query()->where('wallet_id', $wallet->wallet_id)->count(),
+            'An unauthorized network owner must not create a treasury ledger entry.'
+        );
+    }
+
 }
