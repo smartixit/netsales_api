@@ -125,7 +125,7 @@ class NetworkPosService
                 $this->ensureRelationshipWallet($networkId, $posId);
                 $this->recordLifecycleEvent($existing, 'RESTORED', ['status' => $status]);
 
-                return $existing->load(['network', 'pos']);
+                return $existing->load(['network.governorate', 'network.directorate', 'pos.governorate', 'pos.directorate']);
             }
 
             $networkPos = $this->networkPosRepository->create([
@@ -161,7 +161,7 @@ class NetworkPosService
                     $this->recordLifecycleEvent($networkPos, $status ? 'ACTIVATED' : 'DEACTIVATED', ['status' => $status]);
                 }
 
-                return $networkPos->load(['network', 'pos']);
+                return $networkPos->load(['network.governorate', 'network.directorate', 'pos.governorate', 'pos.directorate']);
             });
         } catch (ModelNotFoundException) {
             throw ValidationException::withMessages([
@@ -182,7 +182,7 @@ class NetworkPosService
                 $networkPos->update(['status' => $newStatus]);
                 $this->recordLifecycleEvent($networkPos, $newStatus ? 'ACTIVATED' : 'DEACTIVATED', ['status' => $newStatus]);
 
-                return $networkPos->load(['network', 'pos']);
+                return $networkPos->load(['network.governorate', 'network.directorate', 'pos.governorate', 'pos.directorate']);
             });
         } catch (ModelNotFoundException) {
             throw ValidationException::withMessages([
