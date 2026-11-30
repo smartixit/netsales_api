@@ -202,7 +202,9 @@ class MultipleEntityOwnershipTest extends TestCase
         $networkResponse = $this->postJson('/api/v1/auth/register-network', array_merge(
             $commonPayload,
             ['network_name' => 'Duplicate Signup Network '.bin2hex(random_bytes(4))]
-        ));
+        ), [
+            'X-Bypass-Encryption' => 'true',
+        ]);
 
         $networkResponse->assertUnprocessable()
             ->assertJsonValidationErrors(['user_phone_number']);
@@ -214,7 +216,9 @@ class MultipleEntityOwnershipTest extends TestCase
         $posResponse = $this->postJson('/api/v1/auth/register-pos', array_merge(
             $commonPayload,
             ['pos_name' => 'Duplicate Signup POS '.bin2hex(random_bytes(4))]
-        ));
+        ), [
+            'X-Bypass-Encryption' => 'true',
+        ]);
 
         $posResponse->assertUnprocessable()
             ->assertJsonValidationErrors(['user_phone_number']);
