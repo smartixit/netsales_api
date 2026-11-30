@@ -389,6 +389,26 @@ class StrictAsymmetricCryptoTest extends TestCase
         $this->assertFalse($downstreamExecuted);
     }
 
+
+    public function test_file_stream_routes_remain_accessible_without_response_encryption_key(): void
+    {
+        $request = Request::create('/api/v1/files/public/logo.png', 'GET');
+        $response = (new EncryptDecryptPayload())->handle(
+            $request,
+            fn () => response()->json([
+                'success' => true,
+                'message' => 'file metadata',
+                'data' => ['stream' => 'not-a-json-api-payload'],
+                'errors' => [],
+            ])
+        );
+
+        $this->assertSame(
+            ['stream' => 'not-a-json-api-payload'],
+            $response->getData(true)['data']
+        );
+    }
+
     public function test_public_keys_endpoint_remains_available_without_client_key(): void
     {
         $request = Request::create('/api/v1/security/public-keys', 'GET');
