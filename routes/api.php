@@ -75,7 +75,7 @@ Route::prefix('v1')->group(function () {
             Route::post('2fa/verify', [AuthController::class, 'verifyTwoFactor'])->name('api.v1.auth.2fa.verify');
         });
 
-        Route::middleware('session.auth')->group(function () {
+        Route::middleware(['session.auth', 'idempotency'])->group(function () {
             Route::post('logout', [AuthController::class, 'logout'])->name('api.v1.auth.logout');
             Route::post('logout-other-devices', [AuthController::class, 'logoutOtherDevices'])->name('api.v1.auth.logout_other_devices');
             Route::get('me', [AuthController::class, 'me'])->name('api.v1.auth.me');
@@ -130,7 +130,7 @@ Route::prefix('v1')->group(function () {
     // ==========================================
     // المسارات المحمية بالجلسة (Protected Routes - Session Auth)
     // ==========================================
-    Route::middleware('session.auth')->group(function () {
+    Route::middleware(['session.auth', 'idempotency'])->group(function () {
 
         // ==========================================
         // 0. لوحة القيادة والمؤشرات التجميعية (Executive Dashboard & Aggregations)
