@@ -166,7 +166,7 @@ class StrictAsymmetricCryptoTest extends TestCase
 
     public function test_plain_mutating_request_without_client_key_is_rejected_before_side_effects(): void
     {
-        $request = Request::create('/api/v1/private-resource', 'POST', ['name' => 'test']);
+        $request = Request::create('/api/v1/private-resource', 'POST', ['name' => 'test', 'bypass_encryption' => 'true']);
         $downstreamExecuted = false;
 
         try {
@@ -247,6 +247,44 @@ class StrictAsymmetricCryptoTest extends TestCase
         }
 
         $this->assertFalse($downstreamExecuted);
+    }
+
+
+    public function test_client_header_cannot_bypass_encryption_in_production(): void
+    {
+        $application = app();
+        $originalEnvironment = $application->environment();
+        $application->detectEnvironment(fn () => 'production');
+
+        try {
+            $request = Request::create('/api/v1/private-resource', 'GET');
+            $request->headers->set('X-Bypass-Encryption', 'true');
+            $downstreamExecuted = false;
+
+            try {
+                (new EncryptDecryptPayload())->handle(
+                    $request,
+                    function () use (&$downstreamExecuted) {
+                        $downstreamExecuted = true;
+
+                        return response()->json([
+                            'success' => true,
+                            'message' => 'ok',
+                            'data' => ['private' => true],
+                            'errors' => [],
+                        ]);
+                    }
+                );
+
+                $this->fail('A client-controlled bypass header must not disable production encryption.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertSame('خطأ في التشفير.', $exception->getMessage());
+            }
+
+            $this->assertFalse($downstreamExecuted);
+        } finally {
+            $application->detectEnvironment(fn () => $originalEnvironment);
+        }
     }
 
     public function test_public_keys_endpoint_remains_available_without_client_key(): void
