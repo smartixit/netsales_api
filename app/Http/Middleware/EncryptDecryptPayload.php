@@ -17,42 +17,77 @@ class EncryptDecryptPayload
      */
     public function handle(Request $request, Closure $next): Response
     {
-        // Allow Bypass for Swagger UI, Debugging via Header/Query/Body, or Public Key / Healthcheck Endpoints
-        $bypassHeader = $request->header('X-Bypass-Encryption')
-            ?? $request->header('bypass-encryption')
-            ?? $request->input('bypass_encryption')
-            ?? $request->query('bypass_encryption');
+        // Only fixed, intentionally public endpoints bypass the application encryption layer.
+        // A client-controlled header may disable encryption only for local debugging;
+        // request body/query parameters are never trusted as a bypass control.
+        $bypassHeader = strtolower(trim((string) $request->header('X-Bypass-Encryption', '')));
+        $isDevelopmentBypass = in_array($bypassHeader, ['true', '1', 'yes', 'on'], true)
+            && (app()->environment('testing')
+                || (app()->environment('local') && config('app.debug') === true));
 
-        $bypassEncryption = in_array(strtolower((string) $bypassHeader), ['true', '1', 'yes', 'on'])
+        $bypassEncryption = $request->isMethod('OPTIONS')
+            || $isDevelopmentBypass
             || $request->is('api/v1/security/public-keys')
             || $request->is('api/v1/system-settings/public')
             || $request->is('api/v1/auth/health-check')
             || $request->is('up');
 
         // 1. INBOUND DECRYPTION
-        if (! $bypassEncryption && in_array($request->method(), ['POST', 'PUT', 'PATCH'])) {
-            $payload = $request->input('payload');
+        if (! $bypassEncryption && in_array($request->method(), ['POST', 'PUT', 'PATCH'], true)) {
+            $input = $request->all();
 
-            // If the incoming request has a Base64 encrypted `payload` key
-            if ($payload && is_string($payload)) {
+            if (array_key_exists('payload', $input)) {
+                $payload = $input['payload'];
+
+                if (! is_string($payload) || trim($payload) === '') {
+                    throw new InvalidArgumentException('حمولة التشفير غير صالحة.');
+                }
+
                 $decrypted = decryptData($payload);
-                if ($decrypted) {
-                    $decoded = json_decode($decrypted, true);
-                    if (is_array($decoded)) {
-                        if (! empty($decoded['_client_public_key'])) {
-                            $request->headers->set('X-Client-Public-Key', (string) $decoded['_client_public_key']);
-                            unset($decoded['_client_public_key']);
-                        }
-                        // Dynamically merge the decrypted payload variables into the Request object's lifecycle
-                        $request->replace($decoded);
-                    }
+                if ($decrypted === false) {
+                    throw new InvalidArgumentException('تعذر فك تشفير حمولة الطلب.');
                 }
 
-                // إلزام العميل بتمرير مفتاحه العام في كل طلب مشفر يتطلب استجابة مشفرة (Strict Asymmetric Flow)
-                if (! $request->header('X-Client-Public-Key')) {
-                    throw new InvalidArgumentException('خطأ في التشفير.');
+                try {
+                    $decoded = json_decode($decrypted, true, 512, JSON_THROW_ON_ERROR);
+                } catch (\\JsonException) {
+                    throw new InvalidArgumentException('محتوى حمولة التشفير غير صالح.');
                 }
+
+                if (! is_array($decoded)) {
+                    throw new InvalidArgumentException('محتوى حمولة التشفير غير صالح.');
+                }
+
+                if (array_key_exists('_client_public_key', $decoded)) {
+                    $embeddedClientKey = $decoded['_client_public_key'];
+                    if (! is_string($embeddedClientKey) || trim($embeddedClientKey) === '') {
+                        throw new InvalidArgumentException('المفتاح العام للعميل غير صالح.');
+                    }
+
+                    $headerClientKey = $request->header('X-Client-Public-Key');
+                    if ($headerClientKey !== null
+                        && ! hash_equals(trim((string) $headerClientKey), trim($embeddedClientKey))) {
+                        throw new InvalidArgumentException('مفتاح العميل العام غير متطابق بين الحمولة والترويسة.');
+                    }
+
+                    if ($headerClientKey === null) {
+                        $request->headers->set('X-Client-Public-Key', trim($embeddedClientKey));
+                    }
+
+                    unset($decoded['_client_public_key']);
+                }
+
+                // Replace the encrypted envelope with its authenticated plaintext data.
+                $request->replace($decoded);
             }
+        }
+
+        // Validate every non-bypassed request before entering controllers or the
+        // idempotency layer. This prevents committed mutations followed by a
+        // response-encryption failure, and rejects malformed keys before side effects.
+        if (! $bypassEncryption) {
+            app(\\App\\Services\\Support\\AsymmetricCryptoService::class)
+                ->validateClientPublicKey($request->header('X-Client-Public-Key'));
         }
 
         // 2. PROCESS REQUEST
