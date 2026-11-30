@@ -136,6 +136,18 @@ class StrictAsymmetricCryptoTest extends TestCase
         $this->assertEquals('خطأ في التشفير.', $response->json('message'));
     }
 
+
+    public function test_low_order_curve25519_public_key_is_rejected(): void
+    {
+        /** @var AsymmetricCryptoService $crypto */
+        $crypto = app(AsymmetricCryptoService::class);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('المفتاح العام للعميل غير صالح.');
+
+        $crypto->validateClientPublicKey(str_repeat('0', 64));
+    }
+
     public function test_get_without_client_key_is_rejected_before_downstream_execution(): void
     {
         $request = Request::create('/api/v1/private-resource', 'GET');
