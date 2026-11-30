@@ -95,6 +95,7 @@ class NetworkSmsSetting extends Model
         'password',
     ];
 
+    /** @return BelongsTo<Network, $this> */
     public function network(): BelongsTo
     {
         return $this->belongsTo(Network::class, 'network_id', 'network_id');
@@ -129,6 +130,21 @@ class NetworkSmsSetting extends Model
 
     /**
      * تحويل إعدادات بوابة الشبكة إلى المصفوفة المعتمدة لدى SMSGateService.
+     *
+     * @return array{
+     *     server_type: string,
+     *     base_url: string,
+     *     auth_type: string,
+     *     api_token: string|null,
+     *     refresh_token: string|null,
+     *     token_expires_at: string|null,
+     *     username: string|null,
+     *     password: string|null,
+     *     device_id: string|null,
+     *     sim_number: int,
+     *     skip_phone_validation: bool,
+     *     device_active_within: int
+     * }
      */
     public function toGatewayConfigArray(): array
     {
@@ -148,16 +164,25 @@ class NetworkSmsSetting extends Model
         ];
     }
 
+    /** @param Builder<NetworkSmsSetting> $query
+     *  @return Builder<NetworkSmsSetting>
+     */
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_enabled', true);
     }
 
+    /** @param Builder<NetworkSmsSetting> $query
+     *  @return Builder<NetworkSmsSetting>
+     */
     public function scopeInactive(Builder $query): Builder
     {
         return $query->where('is_enabled', false);
     }
 
+    /** @param Builder<NetworkSmsSetting> $query
+     *  @return Builder<NetworkSmsSetting>
+     */
     public function scopeForNetwork(Builder $query, int $networkId): Builder
     {
         return $query->where('network_id', $networkId);

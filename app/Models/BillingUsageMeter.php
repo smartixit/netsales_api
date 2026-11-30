@@ -29,11 +29,13 @@ class BillingUsageMeter extends Model
         return ['is_active' => 'boolean'];
     }
 
+    /** @return HasMany<BillingUsageEvent, $this> */
     public function events(): HasMany
     {
         return $this->hasMany(BillingUsageEvent::class, 'meter_id', 'meter_id');
     }
 
+    /** @return HasMany<BillingUsageAggregate, $this> */
     public function aggregates(): HasMany
     {
         return $this->hasMany(BillingUsageAggregate::class, 'meter_id', 'meter_id');
