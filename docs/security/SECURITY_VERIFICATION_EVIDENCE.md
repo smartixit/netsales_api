@@ -14,7 +14,7 @@
 - File exemption currently matches GET/HEAD under `api/v1/files/*`. The API declares two matching routes: public media and signed file streaming. The file gateway service is responsible for public-media and signed-file access checks; route-level authorization still requires dedicated integration coverage.
 - Existing automated tests already cover missing/malformed/low-order keys, query bypass, production bypass header, conflicting embedded/header keys, and some file exemption behavior. New tests extend body bypass, bypass truthy variants, low-order preflight, and method/path boundary checks.
 - Existing session tests cover device mismatch and stable session rejection codes. Existing idempotency tests cover reservation/completion, replay, changed-payload key reuse, and stale-worker rejection.
-- Cross-tenant POS read, unauthorized expense creation, and their no-disclosure/no-side-effect assertions now have dedicated tests. POS update/delete/restore and wallet-specific IDOR matrices remain open.
+- Cross-tenant POS read and unauthorized expense creation now have no-disclosure/no-side-effect assertions. POS update/delete/restore and wallet-specific IDOR matrices remain open. Private file gateway authorization now rejects orphaned expense/billing paths rather than allowing an unlinked object to pass the tenant check.
 
 ## Mobile source-review observations
 
@@ -37,7 +37,7 @@
 | Financial replay | Existing IdempotencyAndOutboxIntegrityTest covers service lifecycle; route-level financial replay proof remains open | Partial |
 | Device mismatch | Existing SessionSecurityHardeningTest | Existing coverage; rerun pending |
 | Concurrent session invalidation | Not yet proven by deterministic concurrent integration test | Open |
-| File exemption boundaries | New middleware boundary test; FileGateway authorization integration still open | Added; execution pending |
+| File exemption boundaries | `SecurityAdversarialVerificationTest` verifies GET/HEAD-only route/method boundaries. `SecurityFileGatewayAuthorizationTest` verifies signed `expenses/` and `billing/` paths without their persisted attachment/proof ownership records are denied; `FileGatewayService` now fails closed on missing/orphaned records. | Added; execution pending on latest PR SHA |
 | TLS invalid certificate | Production default source check only; controlled endpoint test required | Manual evidence pending |
 | Server public-key substitution | Trust-chain analysis only; controlled substitution test required | Manual evidence pending |
 | APK reverse engineering | Build configuration reviewed; no built release APK available | Manual evidence pending |
