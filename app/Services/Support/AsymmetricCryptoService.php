@@ -158,22 +158,47 @@ class AsymmetricCryptoService
      *
      * @throws InvalidArgumentException إذا لم يتم تزويد مفتاح العميل العام أو كان غير صالح
      */
-    public function encryptForClient(string $plaintext, ?string $clientPublicKey = null): string
+    /**
+     * Validate a client X25519 public key before request processing begins.
+     *
+     * @throws InvalidArgumentException
+     */
+    public function validateClientPublicKey(?string $clientPublicKey): void
     {
-        if (empty($clientPublicKey)) {
+        $this->decodeClientPublicKey($clientPublicKey);
+    }
+
+    /**
+     * Decode and strictly validate a client X25519 public key.
+     *
+     * @throws InvalidArgumentException
+     */
+    protected function decodeClientPublicKey(?string $clientPublicKey): string
+    {
+        if ($clientPublicKey === null || trim($clientPublicKey) === '') {
             throw new InvalidArgumentException('خطأ في التشفير.');
         }
 
         $clientKeyTrimmed = trim($clientPublicKey);
-        $pubKeyBin = ctype_xdigit($clientKeyTrimmed) && strlen($clientKeyTrimmed) === 64
-            ? hex2bin($clientKeyTrimmed)
-            : base64_decode($clientKeyTrimmed);
+        if (ctype_xdigit($clientKeyTrimmed) && strlen($clientKeyTrimmed) === 64) {
+            $publicKey = hex2bin($clientKeyTrimmed);
+        } else {
+            $publicKey = base64_decode($clientKeyTrimmed, true);
+        }
 
-        if ($pubKeyBin === false || strlen($pubKeyBin) !== SODIUM_CRYPTO_BOX_PUBLICKEYBYTES) {
+        if ($publicKey === false || strlen($publicKey) !== SODIUM_CRYPTO_BOX_PUBLICKEYBYTES) {
             throw new InvalidArgumentException('المفتاح العام للعميل غير صالح.');
         }
 
-        $sealed = sodium_crypto_box_seal($plaintext, $pubKeyBin);
+        return $publicKey;
+    }
+
+    public function encryptForClient(string $plaintext, ?string $clientPublicKey = null): string
+    {
+        $sealed = sodium_crypto_box_seal(
+            $plaintext,
+            $this->decodeClientPublicKey($clientPublicKey)
+        );
 
         return 'NTS_ENC_'.$this->base64UrlEncode($sealed);
     }
