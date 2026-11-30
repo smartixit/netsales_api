@@ -84,7 +84,7 @@ class CheckLowBalanceAlerts extends Command
                 $posName = $pos?->pos_name ?? "نقطة بيع #{$wallet->pos_id}";
 
                 $message = "⚠️ تنبيه انخفاض الرصيد:\n"
-                    ."رصيد المحفظة لدى ({$posName}) في شبكة ({$network->network_name}) قد انخفض إلى: {$balanceFormatted} {$currencySymbol}.\n"
+                    ."رصيد المحفظة لدى ({$posName}) في ({$network->network_name}) قد انخفض إلى: {$balanceFormatted} {$currencySymbol}.\n"
                     .'يرجى تغذية المحفظة لضمان استمرار المبيعات.';
 
                 $smsSent = false;
