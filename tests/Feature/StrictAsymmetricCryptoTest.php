@@ -287,6 +287,74 @@ class StrictAsymmetricCryptoTest extends TestCase
         }
     }
 
+
+    public function test_valid_get_client_key_keeps_response_encryption_enabled(): void
+    {
+        $clientKeypair = sodium_crypto_box_keypair();
+        $clientPublicKey = bin2hex(sodium_crypto_box_publickey($clientKeypair));
+        $request = Request::create('/api/v1/private-resource', 'GET');
+        $request->headers->set('X-Client-Public-Key', $clientPublicKey);
+
+        $response = (new EncryptDecryptPayload())->handle(
+            $request,
+            fn () => response()->json([
+                'success' => true,
+                'message' => 'ok',
+                'data' => ['private' => true],
+                'errors' => [],
+            ])
+        );
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertIsString($response->getData(true)['data']);
+        $this->assertStringStartsWith('NTS_ENC_', $response->getData(true)['data']);
+    }
+
+    public function test_conflicting_embedded_and_header_public_keys_are_rejected_before_execution(): void
+    {
+        /** @var AsymmetricCryptoService $crypto */
+        $crypto = app(AsymmetricCryptoService::class);
+        $embeddedKeypair = sodium_crypto_box_keypair();
+        $headerKeypair = sodium_crypto_box_keypair();
+        $embeddedPublicKey = bin2hex(sodium_crypto_box_publickey($embeddedKeypair));
+        $headerPublicKey = bin2hex(sodium_crypto_box_publickey($headerKeypair));
+        $payload = $crypto->encryptForServer(json_encode([
+            '_client_public_key' => $embeddedPublicKey,
+            'name' => 'should-not-be-processed',
+        ], JSON_THROW_ON_ERROR));
+
+        $request = Request::create('/api/v1/private-resource', 'POST', [
+            'payload' => $payload,
+        ]);
+        $request->headers->set('X-Client-Public-Key', $headerPublicKey);
+        $downstreamExecuted = false;
+
+        try {
+            (new EncryptDecryptPayload())->handle(
+                $request,
+                function () use (&$downstreamExecuted) {
+                    $downstreamExecuted = true;
+
+                    return response()->json([
+                        'success' => true,
+                        'message' => 'created',
+                        'data' => ['id' => 1],
+                        'errors' => [],
+                    ]);
+                }
+            );
+
+            $this->fail('Conflicting public keys must be rejected before downstream execution.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertSame(
+                'مفتاح العميل العام غير متطابق بين الحمولة والترويسة.',
+                $exception->getMessage()
+            );
+        }
+
+        $this->assertFalse($downstreamExecuted);
+    }
+
     public function test_public_keys_endpoint_remains_available_without_client_key(): void
     {
         $request = Request::create('/api/v1/security/public-keys', 'GET');
