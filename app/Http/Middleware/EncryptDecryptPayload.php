@@ -25,8 +25,12 @@ class EncryptDecryptPayload
             && (app()->environment('testing')
                 || (app()->environment('local') && config('app.debug') === true));
 
+        $isFileStreamRequest = $request->isMethod('GET')
+            && $request->is('api/v1/files/*');
+
         $bypassEncryption = $request->isMethod('OPTIONS')
             || $isDevelopmentBypass
+            || $isFileStreamRequest
             || $request->is('api/v1/security/public-keys')
             || $request->is('api/v1/system-settings/public')
             || $request->is('api/v1/auth/health-check')
