@@ -20,19 +20,19 @@ class SecurityFinancialReplayTest extends TestCase
 
     public function test_replaying_completed_network_wallet_deposit_does_not_duplicate_balance_or_ledger_entry(): void
     {
-        $owner = $this->createUserWithScope(RoleScope::NETWORK, [
-            'role_id' => null,
+        $superAdminRole = Role::query()
+            ->where('role_key', RoleKey::SUPER_ADMIN->value)
+            ->where('scope', RoleScope::PLATFORM->value)
+            ->where('status', true)
+            ->firstOrFail();
+
+        $owner = $this->createUserWithScope(RoleScope::PLATFORM, [
+            'role_id' => $superAdminRole->role_id,
             'user_full_name' => 'Financial Replay Network Owner',
             'user_phone_number' => '77'.random_int(1000000, 9999999),
             'user_password' => bcrypt('Secret@123'),
             'status' => UserStatus::ACTIVE,
         ]);
-
-        $ownerRole = Role::query()
-            ->where('role_key', RoleKey::NETWORK_OWNER->value)
-            ->where('scope', RoleScope::NETWORK->value)
-            ->where('status', true)
-            ->firstOrFail();
 
         $network = Network::query()->create([
             'owner_id' => $owner->user_id,
@@ -43,24 +43,19 @@ class SecurityFinancialReplayTest extends TestCase
             'status' => NetworkStatus::ACTIVE,
         ]);
 
-        NetworkUser::query()->create([
-            'network_id' => $network->network_id,
-            'user_id' => $owner->user_id,
-            'role_id' => $ownerRole->role_id,
-            'status' => 'ACTIVE',
-            'last_event_seq' => 1,
-        ]);
-
         $wallet = NetworkWallet::query()->create([
             'network_id' => $network->network_id,
             'wallet_balance' => 1000.00,
             'status' => true,
         ]);
 
+        $owner->refresh();
         $auth = $this->createAuthenticatedSession($owner);
         $idempotencyKey = 'financial-replay-'.bin2hex(random_bytes(12));
         $headers = array_merge($auth['headers'], [
             'X-Idempotency-Key' => $idempotencyKey,
+            'X-Tenant-Type' => 'NETWORK',
+            'X-Tenant-Id' => (string) $network->network_id,
         ]);
 
         $initialLogCount = NetworkWalletLog::query()
