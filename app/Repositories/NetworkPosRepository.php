@@ -22,7 +22,7 @@ class NetworkPosRepository extends BaseRepository implements NetworkPosRepositor
     /**
      * جلب قائمة الارتباطات مع الفلترة والترقيم بالمؤشر.
      */
-    public function getFiltered(array $filters = [], array $relations = ['network', 'pos']): Collection|CursorPaginator
+    public function getFiltered(array $filters = [], array $relations = ['network.governorate', 'network.directorate', 'pos.governorate', 'pos.directorate']): Collection|CursorPaginator
     {
         $query = $this->model->newQuery()->with($relations);
 
@@ -114,7 +114,7 @@ class NetworkPosRepository extends BaseRepository implements NetworkPosRepositor
 
     public function getTrashedForNetwork(int $networkId, array $filters = []): Collection|CursorPaginator
     {
-        $query = $this->model->newQuery()->onlyTrashed()->with(['network', 'pos'])
+        $query = $this->model->newQuery()->onlyTrashed()->with(['network.governorate', 'network.directorate', 'pos.governorate', 'pos.directorate'])
             ->where('network_id', $networkId)
             ->orderByDesc('network_pos_id');
         $perPage = min(max(1, (int) ($filters['per_page'] ?? 15)), 50);
@@ -136,7 +136,7 @@ class NetworkPosRepository extends BaseRepository implements NetworkPosRepositor
     {
         $filters['network_id'] = $networkId;
 
-        return $this->getFiltered($filters, ['pos']);
+        return $this->getFiltered($filters, ['pos.governorate', 'pos.directorate']);
     }
 
     /**
@@ -146,7 +146,7 @@ class NetworkPosRepository extends BaseRepository implements NetworkPosRepositor
     {
         $filters['pos_id'] = $posId;
 
-        return $this->getFiltered($filters, ['network']);
+        return $this->getFiltered($filters, ['network.governorate', 'network.directorate']);
     }
 
     /**
