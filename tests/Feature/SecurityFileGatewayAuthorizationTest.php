@@ -48,6 +48,22 @@ class SecurityFileGatewayAuthorizationTest extends TestCase
         $this->assertDeniedSignedPath($path);
     }
 
+    public function test_signed_file_in_unknown_storage_namespace_is_denied(): void
+    {
+        $user = $this->createUserWithScope(RoleScope::NETWORK, [
+            'role_id' => null,
+            'user_full_name' => 'Unknown Namespace File Attacker',
+            'user_phone_number' => '79'.random_int(1000000, 9999999),
+            'user_password' => bcrypt('Secret@123'),
+            'status' => UserStatus::ACTIVE,
+        ]);
+
+        Auth::shouldReceive('user')->once()->andReturn($user);
+
+        $path = 'private-exports/'.bin2hex(random_bytes(12)).'.pdf';
+        $this->assertDeniedSignedPath($path);
+    }
+
     private function assertDeniedSignedPath(string $path): void
     {
         $url = URL::temporarySignedRoute(
