@@ -50,7 +50,7 @@ class EncryptDecryptPayload
 
                 try {
                     $decoded = json_decode($decrypted, true, 512, JSON_THROW_ON_ERROR);
-                } catch (\\JsonException) {
+                } catch (\JsonException) {
                     throw new InvalidArgumentException('محتوى حمولة التشفير غير صالح.');
                 }
 
