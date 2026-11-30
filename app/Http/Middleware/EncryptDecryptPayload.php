@@ -27,7 +27,7 @@ class EncryptDecryptPayload
         $isDevelopmentBypass = in_array($bypassHeader, ['true', '1', 'yes', 'on'], true)
             && ($isTestingBypass || $isLocalDebugBypass);
 
-        $isFileStreamRequest = $request->isMethod('GET')
+        $isFileStreamRequest = in_array($request->method(), ['GET', 'HEAD'], true)
             && $request->is('api/v1/files/*');
 
         $bypassEncryption = $request->isMethod('OPTIONS')
