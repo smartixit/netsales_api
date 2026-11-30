@@ -3,14 +3,17 @@
 namespace Tests\Feature;
 
 use App\Enums\NetworkStatus;
+use App\Enums\RoleKey;
 use App\Enums\RoleScope;
 use App\Enums\UserStatus;
 use App\Models\Directorate;
 use App\Models\Expense;
 use App\Models\Governorate;
 use App\Models\Network;
+use App\Models\NetworkUser;
 use App\Models\NetworkWallet;
 use App\Models\NetworkWalletLog;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
@@ -93,6 +96,7 @@ class SecurityFinancialAuthorizationTest extends TestCase
             'created_by' => $attacker->user_id,
         ]);
     }
+
     public function test_network_owner_cannot_deposit_into_platform_treasury_wallet(): void
     {
         $networkOwnerRole = Role::query()
@@ -160,5 +164,4 @@ class SecurityFinancialAuthorizationTest extends TestCase
             'An unauthorized network owner must not create a treasury ledger entry.'
         );
     }
-
 }
