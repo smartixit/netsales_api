@@ -21,9 +21,11 @@ class EncryptDecryptPayload
         // A client-controlled header may disable encryption only for local debugging;
         // request body/query parameters are never trusted as a bypass control.
         $bypassHeader = strtolower(trim((string) $request->header('X-Bypass-Encryption', '')));
+        $isTestingBypass = app()->environment('testing') && app()->runningUnitTests();
+        $isLocalDebugBypass = app()->environment('local') && config('app.debug') === true;
+
         $isDevelopmentBypass = in_array($bypassHeader, ['true', '1', 'yes', 'on'], true)
-            && (app()->environment('testing')
-                || (app()->environment('local') && config('app.debug') === true));
+            && ($isTestingBypass || $isLocalDebugBypass);
 
         $isFileStreamRequest = $request->isMethod('GET')
             && $request->is('api/v1/files/*');
