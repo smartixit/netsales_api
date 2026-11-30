@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\EncryptDecryptPayload;
 use App\Services\Support\AsymmetricCryptoService;
+use Illuminate\Http\Request;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use InvalidArgumentException;
 use Tests\TestCase;
