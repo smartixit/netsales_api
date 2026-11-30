@@ -97,14 +97,26 @@ class EncryptDecryptPayload
         if (! $bypassEncryption && $response instanceof JsonResponse) {
             $originalData = $response->getData(true);
 
-            // Strictly target our standard ApiResponseTrait format: {success: bool, message: string, data: array|object, errors: array}
-            if (isset($originalData['success'], $originalData['data']) && ! empty($originalData['data'])) {
-                $jsonString = json_encode($originalData['data']);
-
-                if ($jsonString) {
-                    $originalData['data'] = encryptData($jsonString, $request->header('X-Client-Public-Key'));
-                    $response->setData($originalData);
+            // Encrypt every non-null data value, including empty arrays, false,
+            // and zero. Truthiness checks can accidentally leak plaintext data.
+            if (is_array($originalData)
+                && isset($originalData['success'])
+                && array_key_exists('data', $originalData)
+                && $originalData['data'] !== null) {
+                try {
+                    $jsonString = json_encode($originalData['data'], JSON_THROW_ON_ERROR);
+                } catch (\\JsonException $exception) {
+                    throw new \\RuntimeException(
+                        'تعذر تجهيز استجابة API للتشفير الآمن.',
+                        previous: $exception
+                    );
                 }
+
+                $originalData['data'] = encryptData(
+                    $jsonString,
+                    $request->header('X-Client-Public-Key')
+                );
+                $response->setData($originalData);
             }
         }
 
