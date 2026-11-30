@@ -86,7 +86,7 @@ class EncryptDecryptPayload
         // idempotency layer. This prevents committed mutations followed by a
         // response-encryption failure, and rejects malformed keys before side effects.
         if (! $bypassEncryption) {
-            app(\\App\\Services\\Support\\AsymmetricCryptoService::class)
+            app(\App\Services\Support\AsymmetricCryptoService::class)
                 ->validateClientPublicKey($request->header('X-Client-Public-Key'));
         }
 
