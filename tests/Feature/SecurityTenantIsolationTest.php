@@ -89,7 +89,7 @@ class SecurityTenantIsolationTest extends TestCase
             $victimPos->pos_name,
             $response->getContent()
         );
-        $this->assertSame(
+        $this->assertEquals(
             $victimPosSnapshot,
             DB::table('pos')->where('pos_id', $victimPos->pos_id)->first(),
             'A denied cross-tenant read must not mutate the victim POS record.'
