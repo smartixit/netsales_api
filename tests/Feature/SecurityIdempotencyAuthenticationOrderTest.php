@@ -66,4 +66,48 @@ class SecurityIdempotencyAuthenticationOrderTest extends TestCase
             $response->getContent()
         );
     }
+    public function test_completed_idempotency_replay_cannot_bypass_tenant_permission(): void
+    {
+        $user = $this->createUserWithScope(RoleScope::NETWORK, [
+            'role_id' => null,
+            'user_full_name' => 'Permission Replay Attacker',
+            'user_phone_number' => '78'.random_int(1000000, 9999999),
+            'user_password' => bcrypt('Secret@123'),
+            'status' => UserStatus::ACTIVE,
+        ]);
+
+        $auth = $this->createAuthenticatedSession($user);
+        $idempotencyKey = 'permission-replay-'.bin2hex(random_bytes(12));
+        $sessionId = $auth['headers']['X-Session-Id'];
+        $cacheKey = 'idempotency:'.sha1(
+            $sessionId.':POST:api/v1/expenses:'.$idempotencyKey
+        );
+
+        Cache::put($cacheKey, [
+            'status' => 'completed',
+            'status_code' => 201,
+            'content' => json_encode([
+                'success' => true,
+                'data' => ['private_replay_marker' => 'must-not-be-returned'],
+            ], JSON_THROW_ON_ERROR),
+            'headers' => ['Content-Type' => 'application/json'],
+        ], 120);
+
+        $response = $this->postJson('/api/v1/expenses', [
+            'network_id' => 987654321,
+            'items' => [
+                ['item_statement' => 'Unauthorized permission replay', 'item_amount' => 1],
+            ],
+        ], [
+            'X-Session-Id' => $sessionId,
+            'X-Device-Uuid' => $auth['headers']['X-Device-Uuid'],
+            'X-Idempotency-Key' => $idempotencyKey,
+            'X-Bypass-Encryption' => 'true',
+        ]);
+
+        $response->assertForbidden();
+        $this->assertNull($response->headers->get('X-Idempotency-Hit'));
+        $this->assertStringNotContainsString('must-not-be-returned', $response->getContent());
+    }
+
 }
