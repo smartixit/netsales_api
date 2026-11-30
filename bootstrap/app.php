@@ -89,7 +89,11 @@ return Application::configure(basePath: dirname(__DIR__))
             EnsurePermissionMiddleware::class
         );
         $middleware->appendToPriorityList(
-            EnsurePermissionMiddleware::class,
+            [
+                EnsurePermissionMiddleware::class,
+                \Illuminate\Routing\Middleware\SubstituteBindings::class,
+                \Illuminate\Auth\Middleware\Authorize::class,
+            ],
             IdempotencyMiddleware::class
         );
 
