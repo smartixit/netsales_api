@@ -29,18 +29,18 @@
 | Case | Automated test/evidence | Status |
 |---|---|---|
 | Header bypass in production | Existing StrictAsymmetricCryptoTest + new variant test | PASS in run 46511285706 |
-| Query/body bypass | Existing query test + new body/query test | PASS in run 46508687878 |
-| Malformed/low-order key before controller | Existing malformed test + new low-order middleware test | PASS in run 46508687878 |
-| Conflicting header/envelope keys | Existing StrictAsymmetricCryptoTest | PASS in run 46508687878 |
-| POS cross-tenant access | `SecurityTenantIsolationTest::test_changing_pos_id_cannot_read_another_tenants_pos` attacks `GET /api/v1/pos/{victimId}` using a different authenticated tenant; asserts 403, no victim name disclosure, and unchanged victim row | Added; execution pending on latest PR SHA; update/delete/wallet/network nested-route matrix remains open |
-| Unauthorized financial mutation | `SecurityFinancialAuthorizationTest::test_user_without_network_permission_cannot_create_expense_or_change_financial_state` attempts a real expense POST against another owner's network; asserts 403 and unchanged expense count, network wallet balance, and wallet-log count | PASS in run 46508687878 |
-| Financial replay | `SecurityFinancialReplayTest` sends the real network-wallet deposit twice with the same idempotency key and asserts the second call is a replay hit with no second balance increase or ledger row. `SecurityIdempotencyAuthenticationOrderTest` also rejects replay before device and tenant permission checks. Middleware is now after session, scope, permission, binding, and policy authorization. | PASS in run 46508687878 |
-| Device mismatch | Existing SessionSecurityHardeningTest plus `SecurityIdempotencyAuthenticationOrderTest` cache-replay attempt using the same session ID from an unbound device | PASS in run 46508687878 |
+| Query/body bypass | Existing query test + new body/query test | PASS in run 46512243220 |
+| Malformed/low-order key before controller | Existing malformed test + new low-order middleware test | PASS in run 46512243220 |
+| Conflicting header/envelope keys | Existing StrictAsymmetricCryptoTest | PASS in run 46512243220 |
+| POS cross-tenant access | `SecurityTenantIsolationTest::test_changing_pos_id_cannot_read_another_tenants_pos` attacks `GET /api/v1/pos/{victimId}` using a different authenticated tenant; asserts 403, no victim name disclosure, and unchanged victim row | PASS in run 46512243220; update/delete/wallet/network nested-route matrix remains open |
+| Unauthorized financial mutation | `SecurityFinancialAuthorizationTest::test_user_without_network_permission_cannot_create_expense_or_change_financial_state` attempts a real expense POST against another owner's network; asserts 403 and unchanged expense count, network wallet balance, and wallet-log count | PASS in run 46512243220 |
+| Financial replay | `SecurityFinancialReplayTest` sends the real network-wallet deposit twice with the same idempotency key and asserts the second call is a replay hit with no second balance increase or ledger row. `SecurityIdempotencyAuthenticationOrderTest` also rejects replay before device and tenant permission checks. Middleware is now after session, scope, permission, binding, and policy authorization. | PASS in run 46512243220 |
+| Device mismatch | Existing SessionSecurityHardeningTest plus `SecurityIdempotencyAuthenticationOrderTest` cache-replay attempt using the same session ID from an unbound device | PASS in run 46512243220 |
 | Concurrent session invalidation | Existing device-binding test plus new completed-cache replay with mismatched device; true simultaneous expiry/revocation race still requires deterministic concurrent integration test | Partial |
-| File exemption boundaries | `SecurityAdversarialVerificationTest` verifies GET/HEAD-only route/method boundaries. `SecurityFileGatewayAuthorizationTest` verifies signed `expenses/` and `billing/` paths without persisted attachment/proof ownership records are denied; `FileGatewayService` now fails closed on missing/orphaned records. | PASS in run 46508687878 |
+| File exemption boundaries | `SecurityAdversarialVerificationTest` verifies GET/HEAD-only route/method boundaries. `SecurityFileGatewayAuthorizationTest` verifies signed `expenses/` and `billing/` paths without persisted attachment/proof ownership records are denied; `FileGatewayService` now fails closed on missing/orphaned records. | PASS in run 46512243220 |
 | TLS invalid certificate | Production default source check and `app_environment_security_test.dart` | Flutter source-level test passed in CI; controlled endpoint test pending |
 | Server public-key substitution | Trust-chain analysis only; controlled substitution test required | Manual evidence pending |
-| APK reverse engineering | Separate Android PR adds a production-configured release APK build, pinned JADX DEX/Java decompilation, manifest/certificate inspection, DEX/libapp.so secret-pattern scan, and short-lived artifact upload | Workflow running; artifact review pending |
+| APK reverse engineering | Separate Android PR adds a production-configured release APK build, pinned JADX DEX/Java decompilation, manifest/certificate inspection, DEX/libapp.so secret-pattern scan, and short-lived artifact upload | Workflow running on Android PR head `16e342216f6acbd87d8e46ee7ca2e229be08bca1`; artifact review pending |
 | Integrity/tamper bypass | No rooted test device or instrumented APK available | Manual evidence pending |
 
 ## Important interpretation
