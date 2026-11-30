@@ -77,7 +77,7 @@ class SecurityTenantIsolationTest extends TestCase
             'status' => PosStatus::ACTIVE,
         ]);
 
-        $victimPosSnapshot = $victimPos->getRawOriginal();
+        $victimPosSnapshot = DB::table('pos')->where('pos_id', $victimPos->pos_id)->first();
         $auth = $this->createAuthenticatedSession($attacker);
 
         $response = $this->withHeaders($auth['headers'])
