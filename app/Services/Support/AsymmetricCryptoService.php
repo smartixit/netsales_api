@@ -194,7 +194,7 @@ class AsymmetricCryptoService
         // points here, before a controller can perform any side effect.
         try {
             sodium_crypto_box_seal('', $publicKey);
-        } catch (\\SodiumException $exception) {
+        } catch (\SodiumException $exception) {
             throw new InvalidArgumentException(
                 'المفتاح العام للعميل غير صالح.',
                 previous: $exception
