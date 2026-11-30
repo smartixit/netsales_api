@@ -133,4 +133,135 @@ class StrictAsymmetricCryptoTest extends TestCase
 
         $this->assertEquals('خطأ في التشفير.', $response->json('message'));
     }
+
+    public function test_get_without_client_key_is_rejected_before_downstream_execution(): void
+    {
+        $request = Request::create('/api/v1/private-resource', 'GET');
+        $downstreamExecuted = false;
+
+        try {
+            (new EncryptDecryptPayload())->handle(
+                $request,
+                function () use (&$downstreamExecuted) {
+                    $downstreamExecuted = true;
+
+                    return response()->json([
+                        'success' => true,
+                        'message' => 'ok',
+                        'data' => ['private' => true],
+                        'errors' => [],
+                    ]);
+                }
+            );
+
+            $this->fail('A non-bypassed GET without a client public key must be rejected.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertSame('خطأ في التشفير.', $exception->getMessage());
+        }
+
+        $this->assertFalse($downstreamExecuted);
+    }
+
+    public function test_plain_mutating_request_without_client_key_is_rejected_before_side_effects(): void
+    {
+        $request = Request::create('/api/v1/private-resource', 'POST', ['name' => 'test']);
+        $downstreamExecuted = false;
+
+        try {
+            (new EncryptDecryptPayload())->handle(
+                $request,
+                function () use (&$downstreamExecuted) {
+                    $downstreamExecuted = true;
+
+                    return response()->json([
+                        'success' => true,
+                        'message' => 'created',
+                        'data' => ['id' => 1],
+                        'errors' => [],
+                    ]);
+                }
+            );
+
+            $this->fail('A non-bypassed mutation without a client public key must be rejected.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertSame('خطأ في التشفير.', $exception->getMessage());
+        }
+
+        $this->assertFalse($downstreamExecuted);
+    }
+
+    public function test_malformed_client_public_key_is_rejected_before_downstream_execution(): void
+    {
+        $request = Request::create('/api/v1/private-resource', 'GET');
+        $request->headers->set('X-Client-Public-Key', 'not-a-valid-public-key');
+        $downstreamExecuted = false;
+
+        try {
+            (new EncryptDecryptPayload())->handle(
+                $request,
+                function () use (&$downstreamExecuted) {
+                    $downstreamExecuted = true;
+
+                    return response()->json([
+                        'success' => true,
+                        'message' => 'ok',
+                        'data' => ['private' => true],
+                        'errors' => [],
+                    ]);
+                }
+            );
+
+            $this->fail('Malformed client public keys must be rejected before downstream execution.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertSame('المفتاح العام للعميل غير صالح.', $exception->getMessage());
+        }
+
+        $this->assertFalse($downstreamExecuted);
+    }
+
+    public function test_query_parameter_cannot_bypass_encryption(): void
+    {
+        $request = Request::create('/api/v1/private-resource?bypass_encryption=true', 'GET');
+        $downstreamExecuted = false;
+
+        try {
+            (new EncryptDecryptPayload())->handle(
+                $request,
+                function () use (&$downstreamExecuted) {
+                    $downstreamExecuted = true;
+
+                    return response()->json([
+                        'success' => true,
+                        'message' => 'ok',
+                        'data' => ['private' => true],
+                        'errors' => [],
+                    ]);
+                }
+            );
+
+            $this->fail('A query parameter must never bypass encryption.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertSame('خطأ في التشفير.', $exception->getMessage());
+        }
+
+        $this->assertFalse($downstreamExecuted);
+    }
+
+    public function test_public_keys_endpoint_remains_available_without_client_key(): void
+    {
+        $request = Request::create('/api/v1/security/public-keys', 'GET');
+        $response = (new EncryptDecryptPayload())->handle(
+            $request,
+            fn () => response()->json([
+                'success' => true,
+                'message' => 'ok',
+                'data' => ['keys' => []],
+                'errors' => [],
+            ])
+        );
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(['keys' => []], $response->getData(true)['data']);
+    }
+
 }
