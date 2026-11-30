@@ -36,7 +36,7 @@
 | Unauthorized financial mutation | `SecurityFinancialAuthorizationTest::test_user_without_network_permission_cannot_create_expense_or_change_financial_state` attempts a real expense POST against another owner's network; asserts 403 and unchanged expense count, network wallet balance, and wallet-log count | Added; execution pending on latest PR SHA |
 | Financial replay | Existing IdempotencyAndOutboxIntegrityTest covers service lifecycle; route-level financial replay proof remains open | Partial |
 | Device mismatch | Existing SessionSecurityHardeningTest | Existing coverage; rerun pending |
-| Concurrent session invalidation | Not yet proven by deterministic concurrent integration test | Open |
+| Concurrent session invalidation | Existing device-binding test plus new completed-cache replay with mismatched device; true simultaneous expiry/revocation race still requires deterministic concurrent integration test | Partial |
 | File exemption boundaries | `SecurityAdversarialVerificationTest` verifies GET/HEAD-only route/method boundaries. `SecurityFileGatewayAuthorizationTest` verifies signed `expenses/` and `billing/` paths without their persisted attachment/proof ownership records are denied; `FileGatewayService` now fails closed on missing/orphaned records. | Added; execution pending on latest PR SHA |
 | TLS invalid certificate | Production default source check only; controlled endpoint test required | Manual evidence pending |
 | Server public-key substitution | Trust-chain analysis only; controlled substitution test required | Manual evidence pending |
