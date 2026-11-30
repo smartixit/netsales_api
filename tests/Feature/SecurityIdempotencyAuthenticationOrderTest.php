@@ -110,4 +110,96 @@ class SecurityIdempotencyAuthenticationOrderTest extends TestCase
         $this->assertStringNotContainsString('must-not-be-returned', $response->getContent());
     }
 
+    public function test_completed_idempotency_replay_cannot_bypass_a_revoked_session(): void
+    {
+        $user = $this->createUserWithScope(RoleScope::NETWORK, [
+            'role_id' => null,
+            'user_full_name' => 'Revoked Session Replay Attacker',
+            'user_phone_number' => '79'.random_int(1000000, 9999999),
+            'user_password' => bcrypt('Secret@123'),
+            'status' => UserStatus::ACTIVE,
+        ]);
+
+        $auth = $this->createAuthenticatedSession($user);
+        $auth['session']->revoke();
+
+        $idempotencyKey = 'revoked-session-replay-'.bin2hex(random_bytes(12));
+        $sessionId = $auth['headers']['X-Session-Id'];
+        $cacheKey = 'idempotency:'.sha1(
+            $sessionId.':POST:api/v1/expenses:'.$idempotencyKey
+        );
+
+        Cache::put($cacheKey, [
+            'status' => 'completed',
+            'status_code' => 201,
+            'content' => json_encode([
+                'success' => true,
+                'data' => ['private_replay_marker' => 'must-not-be-returned'],
+            ], JSON_THROW_ON_ERROR),
+            'headers' => ['Content-Type' => 'application/json'],
+        ], 120);
+
+        $response = $this->postJson('/api/v1/expenses', [
+            'network_id' => 987654321,
+            'items' => [
+                ['item_statement' => 'Revoked session replay attempt', 'item_amount' => 1],
+            ],
+        ], array_merge($auth['headers'], [
+            'X-Idempotency-Key' => $idempotencyKey,
+        ]));
+
+        $response->assertUnauthorized()
+            ->assertJsonPath('code', 'SESSION_INVALID');
+
+        $this->assertNull($response->headers->get('X-Idempotency-Hit'));
+        $this->assertStringNotContainsString('must-not-be-returned', $response->getContent());
+    }
+
+    public function test_completed_idempotency_replay_cannot_bypass_an_expired_session(): void
+    {
+        $user = $this->createUserWithScope(RoleScope::NETWORK, [
+            'role_id' => null,
+            'user_full_name' => 'Expired Session Replay Attacker',
+            'user_phone_number' => '70'.random_int(1000000, 9999999),
+            'user_password' => bcrypt('Secret@123'),
+            'status' => UserStatus::ACTIVE,
+        ]);
+
+        $auth = $this->createAuthenticatedSession($user);
+        $auth['session']->update([
+            'expires_at' => now('Asia/Aden')->subMinute(),
+        ]);
+
+        $idempotencyKey = 'expired-session-replay-'.bin2hex(random_bytes(12));
+        $sessionId = $auth['headers']['X-Session-Id'];
+        $cacheKey = 'idempotency:'.sha1(
+            $sessionId.':POST:api/v1/expenses:'.$idempotencyKey
+        );
+
+        Cache::put($cacheKey, [
+            'status' => 'completed',
+            'status_code' => 201,
+            'content' => json_encode([
+                'success' => true,
+                'data' => ['private_replay_marker' => 'must-not-be-returned'],
+            ], JSON_THROW_ON_ERROR),
+            'headers' => ['Content-Type' => 'application/json'],
+        ], 120);
+
+        $response = $this->postJson('/api/v1/expenses', [
+            'network_id' => 987654321,
+            'items' => [
+                ['item_statement' => 'Expired session replay attempt', 'item_amount' => 1],
+            ],
+        ], array_merge($auth['headers'], [
+            'X-Idempotency-Key' => $idempotencyKey,
+        ]));
+
+        $response->assertUnauthorized()
+            ->assertJsonPath('code', 'SESSION_INVALID');
+
+        $this->assertNull($response->headers->get('X-Idempotency-Hit'));
+        $this->assertStringNotContainsString('must-not-be-returned', $response->getContent());
+    }
+
 }
