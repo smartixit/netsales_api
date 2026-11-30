@@ -105,8 +105,8 @@ class EncryptDecryptPayload
                 && $originalData['data'] !== null) {
                 try {
                     $jsonString = json_encode($originalData['data'], JSON_THROW_ON_ERROR);
-                } catch (\\JsonException $exception) {
-                    throw new \\RuntimeException(
+                } catch (\JsonException $exception) {
+                    throw new \RuntimeException(
                         'تعذر تجهيز استجابة API للتشفير الآمن.',
                         previous: $exception
                     );
