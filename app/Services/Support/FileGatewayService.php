@@ -157,11 +157,7 @@ class FileGatewayService
             return;
         }
 
-        if ($user->isSuperAdmin()) {
-            return;
-        }
-
-        // عزل ملفات مرفقات المصروفات — fail closed إذا غاب سجل الربط.
+        // عزل ملفات مرفقات المصروفات — وجود سجل الربط إلزامي حتى لمدير المنصة.
         if ($isExpenseAttachment) {
             $attachment = ExpenseAttachment::where('attachment_path', $cleanPath)->with('expense')->first();
             $expense = $attachment?->expense;
@@ -171,7 +167,8 @@ class FileGatewayService
             }
 
             $networkId = (int) $expense->getAttribute('network_id');
-            $hasAccess = $user->networks()->where('networks.network_id', $networkId)->exists()
+            $hasAccess = $user->isSuperAdmin()
+                || $user->networks()->where('networks.network_id', $networkId)->exists()
                 || $user->networkUsers()->where('network_id', $networkId)->exists();
 
             if (! $hasAccess) {
@@ -179,7 +176,8 @@ class FileGatewayService
             }
         }
 
-        // عزل ملفات إثباتات سداد الفواتير — لا يسمح بتمرير ملف بلا سجل إثبات.
+        // عزل ملفات إثباتات سداد الفواتير — لا يسمح بتمرير ملف بلا سجل إثبات،
+        // حتى إذا كان المستخدم مدير المنصة.
         if ($isBillingProof) {
             $proof = BillingPaymentProof::where('file_path', $cleanPath)->with('payment.invoice.billingAccount')->first();
 
@@ -187,7 +185,8 @@ class FileGatewayService
                 throw new HttpException(404, 'إثبات الدفع غير موجود.');
             }
 
-            $hasAccess = (int) $proof->uploaded_by === (int) $user->user_id;
+            $hasAccess = $user->isSuperAdmin()
+                || (int) $proof->uploaded_by === (int) $user->user_id;
             if (! $hasAccess && $proof->payment?->invoice?->billingAccount) {
                 $networkId = (int) $proof->payment->invoice->billingAccount->network_id;
                 $hasAccess = $user->networks()->where('networks.network_id', $networkId)->exists()
