@@ -55,9 +55,43 @@ return Application::configure(basePath: dirname(__DIR__))
             CheckMaintenanceMode::class,
             EncryptDecryptPayload::class,
             InputSanitization::class,
-            IdempotencyMiddleware::class,
             RunSchedulerCatchupOnActivity::class,
         ]);
+
+        // Idempotency replay must run only after session/device authentication,
+        // tenant scope, and permission middleware. It is therefore route middleware,
+        // not a global API middleware.
+        $middleware->appendToPriorityList(
+            \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class,
+            SessionAuthMiddleware::class
+        );
+        $middleware->appendToPriorityList(
+            [
+                \Illuminate\Routing\Middleware\ThrottleRequests::class,
+                \Illuminate\Routing\Middleware\ThrottleRequestsWithRedis::class,
+            ],
+            EnsureOperationalWorkspaceScope::class
+        );
+        $middleware->appendToPriorityList(
+            EnsureOperationalWorkspaceScope::class,
+            EnsurePlatformUserScope::class
+        );
+        $middleware->appendToPriorityList(
+            EnsurePlatformUserScope::class,
+            EnsureAppAdmin::class
+        );
+        $middleware->appendToPriorityList(
+            [
+                EnsureOperationalWorkspaceScope::class,
+                EnsurePlatformUserScope::class,
+                EnsureAppAdmin::class,
+            ],
+            EnsurePermissionMiddleware::class
+        );
+        $middleware->appendToPriorityList(
+            EnsurePermissionMiddleware::class,
+            IdempotencyMiddleware::class
+        );
 
         $middleware->alias([
             'maintenance' => CheckMaintenanceMode::class,
