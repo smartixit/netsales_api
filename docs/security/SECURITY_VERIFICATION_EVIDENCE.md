@@ -14,7 +14,7 @@
 - File exemption currently matches GET/HEAD under `api/v1/files/*`. The API declares two matching routes: public media and signed file streaming. The file gateway service is responsible for public-media and signed-file access checks; route-level authorization still requires dedicated integration coverage.
 - Existing automated tests already cover missing/malformed/low-order keys, query bypass, production bypass header, conflicting embedded/header keys, and some file exemption behavior. New tests extend body bypass, bypass truthy variants, low-order preflight, and method/path boundary checks.
 - Existing session tests cover device mismatch and stable session rejection codes. Existing idempotency tests cover reservation/completion, replay, changed-payload key reuse, and stale-worker rejection.
-- Cross-tenant POS read/update/delete matrix and unauthorized financial-mutation side-effect assertions have not yet been demonstrated by this phase's new tests.
+- Cross-tenant POS read, unauthorized expense creation, and their no-disclosure/no-side-effect assertions now have dedicated tests. POS update/delete/restore and wallet-specific IDOR matrices remain open.
 
 ## Mobile source-review observations
 
@@ -33,7 +33,7 @@
 | Malformed/low-order key before controller | Existing malformed test + new low-order middleware test | Added; execution pending |
 | Conflicting header/envelope keys | Existing StrictAsymmetricCryptoTest | Existing coverage; rerun pending |
 | POS cross-tenant access | `SecurityTenantIsolationTest::test_changing_pos_id_cannot_read_another_tenants_pos` attacks `GET /api/v1/pos/{victimId}` using a different authenticated tenant; asserts 403, no victim name disclosure, and unchanged victim row | Added; execution pending on latest PR SHA; update/delete/wallet/network nested-route matrix remains open |
-| Unauthorized financial mutation | No complete state-diff proof established yet | Open |
+| Unauthorized financial mutation | `SecurityFinancialAuthorizationTest::test_user_without_network_permission_cannot_create_expense_or_change_financial_state` attempts a real expense POST against another owner's network; asserts 403 and unchanged expense count, network wallet balance, and wallet-log count | Added; execution pending on latest PR SHA |
 | Financial replay | Existing IdempotencyAndOutboxIntegrityTest covers service lifecycle; route-level financial replay proof remains open | Partial |
 | Device mismatch | Existing SessionSecurityHardeningTest | Existing coverage; rerun pending |
 | Concurrent session invalidation | Not yet proven by deterministic concurrent integration test | Open |
