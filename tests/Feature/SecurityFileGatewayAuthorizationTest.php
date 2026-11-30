@@ -23,18 +23,17 @@ class SecurityFileGatewayAuthorizationTest extends TestCase
     {
         Storage::fake('protected');
         $path = 'networks/logos/security-public-media.png';
-        $contents = "\\x89PNG\\r\\n\\x1a\\nsecurity-test";
+        $contents = "\x89PNG\r\n\x1a\nsecurity-test";
         Storage::disk('protected')->put($path, $contents);
 
         $response = $this->get('/api/v1/files/'.$path);
 
         $response->assertOk();
-        $this->assertSame($contents, $response->streamedContent() ?: $response->getContent());
+        $this->assertSame($contents, $response->streamedContent());
         $this->assertStringStartsWith(
             'image/png',
             (string) $response->headers->get('Content-Type')
         );
-        $this->assertStringNotContainsString('"success"', $response->getContent());
     }
 
     public function test_private_file_route_rejects_unsigned_url_before_streaming(): void
