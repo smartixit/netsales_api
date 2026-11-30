@@ -126,10 +126,22 @@ class FileGatewayService
             throw new HttpException(401, 'يجب تسجيل الدخول للوصول إلى هذا الملف المحمي.');
         }
 
+        // Signed URLs are not an authorization substitute. Only explicitly supported
+        // private storage namespaces may be streamed through this gateway. Unknown
+        // namespaces fail closed, including for platform administrators.
+        $isReportArtifact = str_starts_with($cleanPath, 'report-artifacts/');
+        $isExpenseAttachment = str_starts_with($cleanPath, 'expenses/');
+        $isBillingProof = str_starts_with($cleanPath, 'billing/')
+            || str_starts_with($cleanPath, 'proofs/');
+
+        if (! $isReportArtifact && ! $isExpenseAttachment && ! $isBillingProof) {
+            throw new HttpException(404, 'الملف المحمي غير موجود.');
+        }
+
         // Report artifacts require the exact persisted tenant and permission scope,
         // including for platform super-admin accounts. Never let the generic admin
         // bypass grant cross-scope access to immutable report files.
-        if (str_starts_with($cleanPath, 'report-artifacts/')) {
+        if ($isReportArtifact) {
             $reportRun = ReportRun::query()
                 ->where('artifact_path', $cleanPath)
                 ->where('status', 'COMPLETED')
@@ -150,7 +162,7 @@ class FileGatewayService
         }
 
         // عزل ملفات مرفقات المصروفات — fail closed إذا غاب سجل الربط.
-        if (str_starts_with($cleanPath, 'expenses/')) {
+        if ($isExpenseAttachment) {
             $attachment = ExpenseAttachment::where('attachment_path', $cleanPath)->with('expense')->first();
             $expense = $attachment?->expense;
 
@@ -168,7 +180,7 @@ class FileGatewayService
         }
 
         // عزل ملفات إثباتات سداد الفواتير — لا يسمح بتمرير ملف بلا سجل إثبات.
-        if (str_starts_with($cleanPath, 'billing/') || str_starts_with($cleanPath, 'proofs/')) {
+        if ($isBillingProof) {
             $proof = BillingPaymentProof::where('file_path', $cleanPath)->with('payment.invoice.billingAccount')->first();
 
             if (! $proof) {
