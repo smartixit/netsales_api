@@ -11,12 +11,41 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 class SecurityFileGatewayAuthorizationTest extends TestCase
 {
     use DatabaseTransactions;
+
+    public function test_public_media_file_route_returns_binary_content_without_json_encryption(): void
+    {
+        Storage::fake('protected');
+        $path = 'networks/logos/security-public-media.png';
+        $contents = "\\x89PNG\\r\\n\\x1a\\nsecurity-test";
+        Storage::disk('protected')->put($path, $contents);
+
+        $response = $this->get('/api/v1/files/'.$path);
+
+        $response->assertOk();
+        $this->assertSame($contents, $response->streamedContent() ?: $response->getContent());
+        $this->assertStringStartsWith(
+            'image/png',
+            (string) $response->headers->get('Content-Type')
+        );
+        $this->assertStringNotContainsString('"success"', $response->getContent());
+    }
+
+    public function test_private_file_route_rejects_unsigned_url_before_streaming(): void
+    {
+        $path = 'expenses/'.bin2hex(random_bytes(12)).'.pdf';
+
+        $response = $this->get('/api/v1/files/signed/'.$path);
+
+        $response->assertForbidden();
+        $this->assertStringNotContainsString('application/pdf', (string) $response->headers->get('Content-Type'));
+    }
 
     public function test_signed_expense_file_without_attachment_record_is_denied(): void
     {
