@@ -13,6 +13,7 @@ use App\Models\PosUser;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class SecurityTenantIsolationTest extends TestCase
@@ -90,7 +91,7 @@ class SecurityTenantIsolationTest extends TestCase
         );
         $this->assertSame(
             $victimPosSnapshot,
-            $victimPos->fresh()->getRawOriginal(),
+            DB::table('pos')->where('pos_id', $victimPos->pos_id)->first(),
             'A denied cross-tenant read must not mutate the victim POS record.'
         );
     }
