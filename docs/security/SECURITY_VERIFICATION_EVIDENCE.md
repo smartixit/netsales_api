@@ -3,7 +3,7 @@
 **Phase:** NetSales Security Verification & Adversarial Testing  
 **Baseline backend SHA:** 4312d4aba1932f330da74504f13f9ab4538da63f  
 **Baseline Flutter SHA:** 82fd871e8d5954d6730766334adf420a18b86c1e  
-**Status:** In progress — source review and adversarial tests added. Run 46505556853 (SHA `e276186dc99b3e77eb05e4a5874644b2cf576374`) executed the new encryption, file-gateway, and unauthorized-financial tests successfully; `SecurityTenantIsolationTest` failed only because its initial model snapshot omitted database-default columns, and that test fixture was corrected to compare complete persisted DB rows. The same run's aggregate gate also failed on the pre-existing `UserSeederTest` assertion and unrelated BillingInvoiceService/global PHPStan errors. Run 46506731835 was cancelled when later commits superseded it. Latest PR head is being verified by run 46507199659; no latest-SHA pass is claimed.
+**Status:** In progress — latest backend CI run `46508687878` executed against the exact PR head `d29049c927f4d56bac89323ae626998de06c952f`. PHPUnit result: **508 passed, 1 failed**. All six security-specific classes passed: encryption adversarial checks, private file gateway authorization, unauthorized financial side-effect checks, real financial replay, idempotency-before-auth/permission checks, and cross-tenant POS IDOR. Session hardening tests also passed. The sole PHPUnit failure remains the explicitly excluded `UserSeederTest` password assertion at line 36. PHP syntax, Composer audit, Pint/style, and targeted changed-file Larastan/PHPStan checks passed. The aggregate gate remains failed because full-repository PHPStan reports pre-existing findings (including five in `BillingInvoiceService.php`, plus existing enum/type/assertion diagnostics in unrelated files). Those unrelated files were not modified.
 
 ## Backend source-review observations
 
@@ -28,19 +28,19 @@
 
 | Case | Automated test/evidence | Status |
 |---|---|---|
-| Header bypass in production | Existing StrictAsymmetricCryptoTest + new variant test | Added; execution pending |
-| Query/body bypass | Existing query test + new body/query test | Added; execution pending |
-| Malformed/low-order key before controller | Existing malformed test + new low-order middleware test | Added; execution pending |
-| Conflicting header/envelope keys | Existing StrictAsymmetricCryptoTest | Existing coverage; rerun pending |
+| Header bypass in production | Existing StrictAsymmetricCryptoTest + new variant test | PASS in run 46508687878 |
+| Query/body bypass | Existing query test + new body/query test | PASS in run 46508687878 |
+| Malformed/low-order key before controller | Existing malformed test + new low-order middleware test | PASS in run 46508687878 |
+| Conflicting header/envelope keys | Existing StrictAsymmetricCryptoTest | PASS in run 46508687878 |
 | POS cross-tenant access | `SecurityTenantIsolationTest::test_changing_pos_id_cannot_read_another_tenants_pos` attacks `GET /api/v1/pos/{victimId}` using a different authenticated tenant; asserts 403, no victim name disclosure, and unchanged victim row | Added; execution pending on latest PR SHA; update/delete/wallet/network nested-route matrix remains open |
-| Unauthorized financial mutation | `SecurityFinancialAuthorizationTest::test_user_without_network_permission_cannot_create_expense_or_change_financial_state` attempts a real expense POST against another owner's network; asserts 403 and unchanged expense count, network wallet balance, and wallet-log count | Added; execution pending on latest PR SHA |
-| Financial replay | New `SecurityIdempotencyAuthenticationOrderTest` seeds completed replay entries and requires denial for a session/device mismatch and for a valid device lacking tenant permission; IdempotencyMiddleware moved from global API stack to authenticated route middleware after session, scope, permission, binding, and policy authorization. Actual duplicate financial endpoint replay with wallet/invoice/ledger state-diff remains open | Added; latest-SHA execution pending |
-| Device mismatch | Existing SessionSecurityHardeningTest plus `SecurityIdempotencyAuthenticationOrderTest` cache-replay attempt using the same session ID from an unbound device | Existing + new test; latest-SHA execution pending |
+| Unauthorized financial mutation | `SecurityFinancialAuthorizationTest::test_user_without_network_permission_cannot_create_expense_or_change_financial_state` attempts a real expense POST against another owner's network; asserts 403 and unchanged expense count, network wallet balance, and wallet-log count | PASS in run 46508687878 |
+| Financial replay | `SecurityFinancialReplayTest` sends the real network-wallet deposit twice with the same idempotency key and asserts the second call is a replay hit with no second balance increase or ledger row. `SecurityIdempotencyAuthenticationOrderTest` also rejects replay before device and tenant permission checks. Middleware is now after session, scope, permission, binding, and policy authorization. | PASS in run 46508687878 |
+| Device mismatch | Existing SessionSecurityHardeningTest plus `SecurityIdempotencyAuthenticationOrderTest` cache-replay attempt using the same session ID from an unbound device | PASS in run 46508687878 |
 | Concurrent session invalidation | Existing device-binding test plus new completed-cache replay with mismatched device; true simultaneous expiry/revocation race still requires deterministic concurrent integration test | Partial |
-| File exemption boundaries | `SecurityAdversarialVerificationTest` verifies GET/HEAD-only route/method boundaries. `SecurityFileGatewayAuthorizationTest` verifies signed `expenses/` and `billing/` paths without their persisted attachment/proof ownership records are denied; `FileGatewayService` now fails closed on missing/orphaned records. | Added; execution pending on latest PR SHA |
+| File exemption boundaries | `SecurityAdversarialVerificationTest` verifies GET/HEAD-only route/method boundaries. `SecurityFileGatewayAuthorizationTest` verifies signed `expenses/` and `billing/` paths without persisted attachment/proof ownership records are denied; `FileGatewayService` now fails closed on missing/orphaned records. | PASS in run 46508687878 |
 | TLS invalid certificate | Production default source check and `app_environment_security_test.dart` | Flutter source-level test passed in CI; controlled endpoint test pending |
 | Server public-key substitution | Trust-chain analysis only; controlled substitution test required | Manual evidence pending |
-| APK reverse engineering | Build configuration reviewed; no built release APK available | Manual evidence pending |
+| APK reverse engineering | Separate Android PR adds a production-configured release APK build, pinned JADX DEX/Java decompilation, manifest/certificate inspection, DEX/libapp.so secret-pattern scan, and short-lived artifact upload | Workflow running; artifact review pending |
 | Integrity/tamper bypass | No rooted test device or instrumented APK available | Manual evidence pending |
 
 ## Important interpretation
