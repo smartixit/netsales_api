@@ -32,16 +32,19 @@ class BillingUsageAggregate extends Model
         return ['period_start' => 'date', 'period_end' => 'date', 'quantity' => 'decimal:6', 'amount_minor' => 'integer', 'last_event_at' => 'datetime'];
     }
 
+    /** @return BelongsTo<BillingSubscription, $this> */
     public function subscription(): BelongsTo
     {
         return $this->belongsTo(BillingSubscription::class, 'billing_subscription_id', 'billing_subscription_id');
     }
 
+    /** @return BelongsTo<BillingUsageMeter, $this> */
     public function meter(): BelongsTo
     {
         return $this->belongsTo(BillingUsageMeter::class, 'meter_id', 'meter_id');
     }
 
+    /** @return BelongsTo<Currency, $this> */
     public function currency(): BelongsTo
     {
         return $this->belongsTo(Currency::class, 'currency_id', 'currency_id');
