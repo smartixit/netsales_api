@@ -153,12 +153,6 @@ class AsymmetricCryptoService
     }
 
     /**
-     * تشفير بيانات مرسلة للعميل (Server -> Client) بالمعمارية اللامتناظرة الصارمة (Strict Asymmetric Flow).
-     * يشترط تزويد المفتاح العام للعميل (X25519) عبر الهيدر [X-Client-Public-Key] ليتمكن العميل وحده من فك التشفير بمفتاحه الخاص.
-     *
-     * @throws InvalidArgumentException إذا لم يتم تزويد مفتاح العميل العام أو كان غير صالح
-     */
-    /**
      * Validate a client X25519 public key before request processing begins.
      *
      * @throws InvalidArgumentException
@@ -204,6 +198,11 @@ class AsymmetricCryptoService
         return $publicKey;
     }
 
+    /**
+     * Encrypt server data for a client using its X25519 public key.
+     *
+     * @throws InvalidArgumentException If the client public key is missing or invalid.
+     */
     public function encryptForClient(string $plaintext, ?string $clientPublicKey = null): string
     {
         $sealed = sodium_crypto_box_seal(
