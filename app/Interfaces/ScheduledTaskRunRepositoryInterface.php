@@ -31,15 +31,7 @@ interface ScheduledTaskRunRepositoryInterface extends BaseRepositoryInterface
         string $scheduleSlot = 'default'
     ): ScheduledTaskRun;
 
-    public function getLatestScheduledSlot(ScheduledTaskType $taskType): ?ScheduledTaskRun
-    {
-        return $this->model->newQuery()
-            ->where('task_type', $taskType->value)
-            ->where('scope_key', 'global')
-            ->where('schedule_slot', 'like', '____-__-__ __:__:__')
-            ->orderByDesc('schedule_slot')
-            ->first();
-    }
+    public function getLatestScheduledSlot(ScheduledTaskType $taskType): ?ScheduledTaskRun;
 
     /**
      * Atomically claims one global scheduled occurrence using the durable database ledger.

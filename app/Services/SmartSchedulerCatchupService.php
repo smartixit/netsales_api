@@ -39,6 +39,7 @@ class SmartSchedulerCatchupService
                 'name' => $type->label(),
                 'command' => $type->command(),
                 'schedule' => $type->schedule(),
+                'catch_up_mode' => $type->catchUpMode(),
             ];
         }
 
@@ -46,7 +47,7 @@ class SmartSchedulerCatchupService
     }
 
     /**
-     * نقطة تشغيل خفيفة لطلبات التطبيق: تعالج أقدم دورتين مستحقتين ثم محاولة Queue واحدة.
+     * HTTP activity fallback is deliberately bounded and never starts queue workers.
      */
     public function runActivityTick(): array
     {
@@ -208,6 +209,7 @@ class SmartSchedulerCatchupService
                     'scheduled_for' => $scheduledAt->toDateTimeString(),
                     'executed_at' => Carbon::now('Asia/Aden')->toDateTimeString(),
                 ];
+                $blockedTypes[$type->value] = true;
             }
         }
 
@@ -254,7 +256,7 @@ class SmartSchedulerCatchupService
             'daily_at' => $this->atTime($previous->copy()->startOfDay()->addDay(), (string) ($schedule['time'] ?? $this->backupSettings->scheduleTime())),
             'weekly_on' => $this->nextWeekly($schedule, $previous),
             'monthly_on' => $this->nextMonthly($schedule, $previous),
-            default => throw new \\InvalidArgumentException('Unsupported scheduled task kind.'),
+            default => throw new \InvalidArgumentException('Unsupported scheduled task kind.'),
         };
     }
 
@@ -269,7 +271,7 @@ class SmartSchedulerCatchupService
                 if ($candidate->gt($previous)) return $candidate;
             }
         }
-        throw new \\LogicException('No next twice-daily occurrence found.');
+        throw new \LogicException('No next twice-daily occurrence found.');
     }
 
     private function nextWeekly(array $schedule, Carbon $previous): Carbon
