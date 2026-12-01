@@ -56,9 +56,23 @@ class SendFcmNotificationJob implements ShouldQueue
     /**
      * Execute the job.
      */
+    private function legacyDeliveryKey(): string
+    {
+        $jobId = $this->getJobId();
+        if ($jobId === null) {
+            return (string) Str::uuid();
+        }
+
+        return 'legacy:'.hash('sha256', implode('|', [
+            (string) $this->getConnectionName(),
+            (string) $this->getQueue(),
+            (string) $jobId,
+        ]));
+    }
+
     public function handle(FcmService $fcmService, NotificationDeliveryService $deliveries): void
     {
-        $key = (string) $this->deliveryKey;
+        $key = $this->deliveryKey ?? $this->legacyDeliveryKey();
         $token = $deliveries->claim($key, 'fcm');
         if ($token === null) {
             return;

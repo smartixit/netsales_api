@@ -26,9 +26,23 @@ class SendEmailNotificationJob implements ShouldQueue
         $this->deliveryKey ??= (string) Str::uuid();
     }
 
+    private function legacyDeliveryKey(): string
+    {
+        $jobId = $this->getJobId();
+        if ($jobId === null) {
+            return (string) Str::uuid();
+        }
+
+        return 'legacy:'.hash('sha256', implode('|', [
+            (string) $this->getConnectionName(),
+            (string) $this->getQueue(),
+            (string) $jobId,
+        ]));
+    }
+
     public function handle(EmailNotificationService $emailService, NotificationDeliveryService $deliveries): void
     {
-        $key = (string) $this->deliveryKey;
+        $key = $this->deliveryKey ?? $this->legacyDeliveryKey();
         $token = $deliveries->claim($key, 'email');
         if ($token === null) {
             return;

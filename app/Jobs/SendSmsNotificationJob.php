@@ -36,9 +36,23 @@ class SendSmsNotificationJob implements ShouldQueue
     /**
      * Execute the job.
      */
+    private function legacyDeliveryKey(): string
+    {
+        $jobId = $this->getJobId();
+        if ($jobId === null) {
+            return (string) Str::uuid();
+        }
+
+        return 'legacy:'.hash('sha256', implode('|', [
+            (string) $this->getConnectionName(),
+            (string) $this->getQueue(),
+            (string) $jobId,
+        ]));
+    }
+
     public function handle(SMSGateService $smsGateService, NotificationDeliveryService $deliveries): void
     {
-        $key = (string) $this->deliveryKey;
+        $key = $this->deliveryKey ?? $this->legacyDeliveryKey();
         $token = $deliveries->claim($key, 'sms');
         if ($token === null) {
             return;

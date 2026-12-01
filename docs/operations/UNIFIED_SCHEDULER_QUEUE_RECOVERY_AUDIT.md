@@ -61,6 +61,8 @@ sync, database, beanstalkd, sqs, redis, deferred, background, and failover.
 - Added `notification_deliveries`, a durable per-channel delivery ledger for
   queued SMS, Email, and FCM jobs. The job key is generated before dispatch (or
   derived from the in-app notification ID), so Laravel retries retain it.
+  Pre-deployment queued payloads without this field derive a stable fallback key
+  from their queue connection, queue name, and broker job ID.
   Successful deliveries and explicit policy skips are terminal. A worker lease
   that expires while sending becomes `uncertain`, never auto-replayed.
 - Daily/monthly summary SMS and low-balance alerts now reserve their
