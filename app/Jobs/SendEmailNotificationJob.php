@@ -15,6 +15,17 @@ class SendEmailNotificationJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
+    /**
+     * Retry transient failures that occur before the email provider is invoked.
+     * After dispatch begins, the durable delivery ledger prevents duplicate sends.
+     */
+    public int $tries = 3;
+
+    /** @var array<int, int> */
+    public array $backoff = [10, 30];
+
+    public int $timeout = 60;
+
     public function __construct(
         public string $toEmail,
         public string $subject,

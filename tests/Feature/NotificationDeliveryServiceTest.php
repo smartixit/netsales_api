@@ -96,6 +96,19 @@ class NotificationDeliveryServiceTest extends TestCase
         ]);
     }
 
+    public function test_sms_and_email_jobs_retry_only_through_their_stable_delivery_keys(): void
+    {
+        $sms = new SendSmsNotificationJob('777000000', 'retry policy');
+        $email = new SendEmailNotificationJob('user@example.com', 'retry policy');
+
+        foreach ([$sms, $email] as $job) {
+            $this->assertSame(3, $job->tries);
+            $this->assertSame([10, 30], $job->backoff);
+            $this->assertSame(60, $job->timeout);
+            $this->assertNotEmpty($job->deliveryKey);
+        }
+    }
+
     public function test_a_pre_provider_failure_can_be_reclaimed_without_replaying_a_provider_call(): void
     {
         $service = app(NotificationDeliveryService::class);
