@@ -1,0 +1,211 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
+use Throwable;
+
+/**
+ * تصريف محدود للطوابير الدائمة المعرفة فعلياً في queue.connections.
+ *
+ * This is a scheduler fallback, not a replacement for supervised long-running
+ * queue workers. Failed jobs are deliberately not replayed automatically.
+ */
+class QueueRecoveryService
+{
+    private const NON_DURABLE_DRIVERS = ['sync', 'null', 'deferred', 'background'];
+
+    /**
+     * Run at most one job per configured durable connection/queue.
+     *
+     * @return array{processed:array<int,array<string,mixed>>,skipped:array<int,array<string,mixed>>,failed:array<int,array<string,mixed>>}
+     */
+    public function drainConfiguredConnections(): array
+    {
+        $connections = (array) config('queue.connections', []);
+        $defaultConnection = (string) config('queue.default', '');
+        $summary = ['processed' => [], 'skipped' => [], 'failed' => []];
+
+        foreach ($connections as $connectionName => $connectionConfig) {
+            if (! is_array($connectionConfig)) {
+                continue;
+            }
+
+            $driver = (string) ($connectionConfig['driver'] ?? '');
+            if (in_array($driver, self::NON_DURABLE_DRIVERS, true)) {
+                $summary['skipped'][] = [
+                    'connection' => $connectionName,
+                    'reason' => 'non_durable_driver',
+                ];
+
+                continue;
+            }
+
+            if (! $this->isConfiguredConnection(
+                (string) $connectionName,
+                $connectionConfig,
+                $defaultConnection
+            )) {
+                $summary['skipped'][] = [
+                    'connection' => $connectionName,
+                    'reason' => 'connection_not_configured',
+                ];
+
+                continue;
+            }
+
+            $queues = array_values(array_filter(array_map(
+                'trim',
+                explode(',', (string) ($connectionConfig['queue'] ?? 'default'))
+            )));
+
+            foreach ($queues as $queueName) {
+                $this->drainOne(
+                    (string) $connectionName,
+                    $queueName,
+                    $connectionConfig,
+                    $summary
+                );
+            }
+        }
+
+        return $summary;
+    }
+
+    /**
+     * @param  array<string,mixed>  $connectionConfig
+     * @param  array{processed:array<int,array<string,mixed>>,skipped:array<int,array<string,mixed>>,failed:array<int,array<string,mixed>>}  $summary
+     */
+    private function drainOne(
+        string $connectionName,
+        string $queueName,
+        array $connectionConfig,
+        array &$summary
+    ): void {
+        try {
+            $size = Queue::connection($connectionName)->size($queueName);
+        } catch (Throwable $exception) {
+            $summary['failed'][] = [
+                'connection' => $connectionName,
+                'queue' => $queueName,
+                'reason' => 'queue_size_unavailable',
+            ];
+            Log::warning('تعذر فحص حجم طابور NetSales.', [
+                'connection' => $connectionName,
+                'queue' => $queueName,
+                'exception' => $exception->getMessage(),
+            ]);
+
+            return;
+        }
+
+        if ($size < 1) {
+            $summary['skipped'][] = [
+                'connection' => $connectionName,
+                'queue' => $queueName,
+                'reason' => 'no_pending_jobs',
+            ];
+
+            return;
+        }
+
+        $leaseSeconds = max(
+            420,
+            (int) ($connectionConfig['retry_after'] ?? $connectionConfig['visibility_timeout'] ?? 360) + 60
+        );
+
+        try {
+            $lock = Cache::lock(
+                'netsales:queue-recovery:'.$connectionName.':'.$queueName,
+                $leaseSeconds
+            );
+        } catch (Throwable $exception) {
+            $summary['failed'][] = [
+                'connection' => $connectionName,
+                'queue' => $queueName,
+                'reason' => 'worker_lock_unavailable',
+            ];
+            Log::warning('تعذر إنشاء قفل عامل الطابور.', [
+                'connection' => $connectionName,
+                'queue' => $queueName,
+                'exception' => $exception->getMessage(),
+            ]);
+
+            return;
+        }
+
+        if (! $lock->get()) {
+            $summary['skipped'][] = [
+                'connection' => $connectionName,
+                'queue' => $queueName,
+                'reason' => 'worker_already_running',
+            ];
+
+            return;
+        }
+
+        try {
+            $exitCode = Artisan::call('queue:work', [
+                'connection' => $connectionName,
+                '--queue' => $queueName,
+                '--once' => true,
+                '--sleep' => 0,
+            ]);
+
+            $item = [
+                'connection' => $connectionName,
+                'queue' => $queueName,
+                'exit_code' => $exitCode,
+                'output' => trim(Artisan::output()),
+            ];
+
+            if ($exitCode === 0) {
+                $summary['processed'][] = $item;
+            } else {
+                $summary['failed'][] = $item;
+            }
+        } catch (Throwable $exception) {
+            $summary['failed'][] = [
+                'connection' => $connectionName,
+                'queue' => $queueName,
+                'reason' => 'worker_execution_failed',
+            ];
+            Log::warning('تعذر تشغيل عامل طابور NetSales.', [
+                'connection' => $connectionName,
+                'queue' => $queueName,
+                'exception' => $exception->getMessage(),
+            ]);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * Avoid attempting Laravel's sample placeholder integrations unless they
+     * are the selected default or contain real connection settings.
+     *
+     * @param  array<string,mixed>  $connectionConfig
+     */
+    private function isConfiguredConnection(
+        string $connectionName,
+        array $connectionConfig,
+        string $defaultConnection
+    ): bool {
+        if ($connectionName === $defaultConnection) {
+            return true;
+        }
+
+        return match ((string) ($connectionConfig['driver'] ?? '')) {
+            'database', 'redis' => true,
+            'beanstalkd' => (string) ($connectionConfig['host'] ?? 'localhost') !== 'localhost',
+            'sqs' => ! empty($connectionConfig['key'])
+                && ! empty($connectionConfig['secret'])
+                && ! str_contains((string) ($connectionConfig['prefix'] ?? ''), 'your-account-id'),
+            'failover' => ! empty($connectionConfig['connections']),
+            default => true,
+        };
+    }
+}

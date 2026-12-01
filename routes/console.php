@@ -22,7 +22,7 @@ Artisan::command('billing:process-dunning', function (BillingDunningService $dun
 
 // تعريف دوري واحد فقط. جميع المهام الفعلية ومواعيدها موجودة في ScheduledTaskType.
 // يعمل هذا المشغل مع Cron عند توفره، ويعمل محرك النشاط من Middleware عند غيابه.
-Schedule::command('schedule:catchup')
+Schedule::command('schedule:catchup --max-slots=100')
     ->everyMinute()
     ->timezone('Asia/Aden')
     ->withoutOverlapping(35);

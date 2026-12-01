@@ -3,7 +3,7 @@
 namespace App\Enums;
 
 /**
- * أنواع المهام المجدولة في نظام NetSales، مع تعريف جدولها الزمني المركزي.
+ * أنواع المهام المجدولة في نظام NetSales، مع تعريف جدولها الزمني وسياسة التعويض.
  */
 enum ScheduledTaskType: string
 {
@@ -69,6 +69,30 @@ enum ScheduledTaskType: string
             self::SYSTEM_PRUNE_LOGS => 'system:prune-logs',
             self::REPORTS_PURGE_EXPIRED_ARTIFACTS => 'reports:purge-expired-artifacts',
             self::NETWORK_POS_EXPIRE_AGREEMENTS => 'network-pos:expire-agreements',
+        };
+    }
+
+    /**
+     * replay: execute every missed occurrence with its original scheduled timestamp.
+     * coalesce: execute one current sweep because the command scans all overdue records.
+     */
+    public function catchUpMode(): string
+    {
+        return match ($this) {
+            self::OUTBOX_PROCESS,
+            self::BILLING_PROCESS_RENEWALS,
+            self::BILLING_PROCESS_DUNNING,
+            self::BILLING_RECOGNIZE_REVENUE,
+            self::REPORTS_DAILY_SMS,
+            self::REPORTS_MONTHLY_SMS,
+            self::ALERTS_LOW_BALANCE,
+            self::BACKUP_AUTO,
+            self::NETWORK_POS_EXPIRE_AGREEMENTS => 'replay',
+            self::CLEANUP_USER_SESSIONS,
+            self::CLEANUP_EXPIRED_OTP,
+            self::SECURITY_LIFT_BANS,
+            self::SYSTEM_PRUNE_LOGS,
+            self::REPORTS_PURGE_EXPIRED_ARTIFACTS => 'coalesce',
         };
     }
 
