@@ -435,6 +435,8 @@ class BillingSelfServiceApiTest extends TestCase
             ->assertJsonPath('data.trial.reason_code', null)
             ->assertJsonPath('data.trial.policy.duration_unit', 'DAY')
             ->assertJsonPath('data.trial.policy.start_trigger', 'FIRST_ACTIVATION')
+            ->assertJsonPath('data.trial.policy.eligibility_mode', 'NEW_NETWORK')
+            ->assertJsonPath('data.trial.policy.redemption_scope', 'NETWORK')
             ->assertJsonPath('data.dunning.ready', false)
             ->assertJsonPath('data.purchase_ready', false)
             ->assertJsonPath('data.purchase_blockers.0', 'DUNNING_POLICY_UNAVAILABLE')
