@@ -38,14 +38,14 @@ class SendSmsNotificationJob implements ShouldQueue
      */
     private function legacyDeliveryKey(): string
     {
-        $jobId = $this->getJobId();
+        $jobId = $this->job?->getJobId();
         if ($jobId === null) {
             return (string) Str::uuid();
         }
 
         return 'legacy:'.hash('sha256', implode('|', [
-            (string) $this->getConnectionName(),
-            (string) $this->getQueue(),
+            (string) $this->job?->getConnectionName(),
+            (string) $this->job?->getQueue(),
             (string) $jobId,
         ]));
     }

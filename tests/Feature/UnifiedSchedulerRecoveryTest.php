@@ -74,7 +74,7 @@ class UnifiedSchedulerRecoveryTest extends TestCase
         Carbon::setTestNow(Carbon::parse('2026-12-01 12:00:00', 'Asia/Aden'));
         ScheduledTaskRun::query()->create([
             'task_type' => ScheduledTaskType::REPORTS_DAILY_SMS,
-            'network_id' => 55,
+            'network_id' => null,
             'scope_key' => 'network:55',
             'target_date' => '2026-12-01',
             'schedule_slot' => 'daily-summary',
