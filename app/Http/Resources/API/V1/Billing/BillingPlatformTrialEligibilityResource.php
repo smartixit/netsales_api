@@ -29,7 +29,7 @@ final class BillingPlatformTrialEligibilityResource extends JsonResource
             'network' => [
                 'network_id' => (int) $account->network_id,
                 'network_name' => (string) $network->network_name,
-                'status' => $network->status,
+                'status' => $network->status->value,
             ],
             'plan' => [
                 'plan_id' => (int) $planVersion->plan_id,
