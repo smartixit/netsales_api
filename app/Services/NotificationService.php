@@ -472,7 +472,7 @@ class NotificationService
             return new Collection;
         }
 
-        $users = collect();
+        $users = new Collection;
         if ($network->owner && $network->owner->isActive()) {
             $users->push($network->owner);
         }
