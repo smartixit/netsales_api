@@ -35,9 +35,7 @@ sync, database, beanstalkd, sqs, redis, deferred, background, and failover.
 
 - The scheduler derives missed occurrences after the last durable successful
   slot and processes a bounded chronological batch (default 100, configurable
-  up to 1000). It reserves a fair per-task share before global chronological
-  ordering so a high-frequency backlog cannot starve daily/monthly tasks; later
-  ticks continue from each task's last committed slot. A first-time
+  up to 1000); later ticks continue from the last committed slot. A first-time
   task intentionally bootstraps at its latest due occurrence rather than
   manufacturing historical work before its ledger existed.
 - Every task declares either `replay` (period-specific work) or `coalesce`
@@ -49,7 +47,10 @@ sync, database, beanstalkd, sqs, redis, deferred, background, and failover.
   Artisan runner starts one bounded worker per configured durable connection
   and queue, capped at 60 seconds or 1,000 jobs. A job may finish its own
   configured timeout before the worker exits; the queue lease is sized for that
-  bound. Non-durable drivers are explicitly skipped.
+  bound. The selected default connection is always included; additional local
+  Redis/Beanstalkd connections can be explicitly enabled with
+  `QUEUE_RECOVERY_CONNECTIONS`. Failover aliases are not drained separately;
+  their concrete durable child connections are considered instead.
 - Durable queue connections now defer dispatch until the surrounding database
   transaction commits, preventing jobs from escaping a transaction that later
   rolls back. Queue recovery is a bounded fallback, not a substitute for

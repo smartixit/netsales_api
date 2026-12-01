@@ -121,6 +121,11 @@ return [
     |
     */
 
+    'recovery_connections' => array_values(array_filter(array_map(
+        'trim',
+        explode(',', (string) env('QUEUE_RECOVERY_CONNECTIONS', ''))
+    ))),
+
     'failed' => [
         'driver' => env('QUEUE_FAILED_DRIVER', 'database-uuids'),
         'database' => env('DB_CONNECTION', 'sqlite'),

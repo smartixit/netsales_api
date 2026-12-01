@@ -199,18 +199,34 @@ class QueueRecoveryService
         array $connectionConfig,
         string $defaultConnection
     ): bool {
-        if ($connectionName === $defaultConnection) {
+        $driver = (string) ($connectionConfig['driver'] ?? '');
+        if ($driver === 'failover') {
+            return false;
+        }
+
+        if ($connectionName === $defaultConnection
+            || in_array($connectionName, (array) config('queue.recovery_connections', []), true)) {
             return true;
         }
 
-        return match ((string) ($connectionConfig['driver'] ?? '')) {
-            'database', 'redis' => true,
+        return match ($driver) {
+            'database' => true,
+            'redis' => $this->isRedisConfigured($connectionConfig),
             'beanstalkd' => (string) ($connectionConfig['host'] ?? 'localhost') !== 'localhost',
-            'sqs' => ! empty($connectionConfig['key'])
-                && ! empty($connectionConfig['secret'])
-                && ! str_contains((string) ($connectionConfig['prefix'] ?? ''), 'your-account-id'),
-            'failover' => ! empty($connectionConfig['connections']),
-            default => true,
+            'sqs' => ! str_contains((string) ($connectionConfig['prefix'] ?? ''), 'your-account-id')
+                && ! empty($connectionConfig['region']),
+                default => false,
         };
+    }
+
+    private function isRedisConfigured(array $connectionConfig): bool
+    {
+        $redisConnection = (string) ($connectionConfig['connection'] ?? 'default');
+        $redis = (array) config('database.redis.'.$redisConnection, []);
+        $host = strtolower((string) ($redis['host'] ?? ''));
+
+        return ! in_array($host, ['', 'localhost', '127.0.0.1'], true)
+            || ! empty(config('database.redis.clusters', []));
+
     }
 }

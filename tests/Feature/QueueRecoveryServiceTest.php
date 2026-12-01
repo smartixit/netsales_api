@@ -24,6 +24,7 @@ class QueueRecoveryServiceTest extends TestCase
     {
         config([
             'queue.default' => 'database',
+            'queue.recovery_connections' => ['redis', 'beanstalkd', 'sqs'],
             'queue.connections' => [
                 'sync' => ['driver' => 'sync'],
                 'database' => ['driver' => 'database', 'queue' => 'default', 'retry_after' => 360],
