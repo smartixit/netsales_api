@@ -96,6 +96,65 @@ class NotificationDeliveryServiceTest extends TestCase
         ]);
     }
 
+    public function test_a_pre_provider_failure_can_be_reclaimed_without_replaying_a_provider_call(): void
+    {
+        $service = app(NotificationDeliveryService::class);
+        $firstToken = $service->claim('notification:preflight:sms:12', 'sms');
+
+        $this->assertSame(1, $firstToken);
+        $this->assertTrue($service->finish(
+            'notification:preflight:sms:12',
+            'sms',
+            (int) $firstToken,
+            'failed',
+            ['retryable_before_provider' => true]
+        ));
+
+        $secondToken = $service->claim('notification:preflight:sms:12', 'sms');
+
+        $this->assertSame(2, $secondToken);
+        $this->assertDatabaseHas('notification_deliveries', [
+            'delivery_key' => 'notification:preflight:sms:12',
+            'channel' => 'sms',
+            'status' => 'processing',
+            'lease_token' => 2,
+        ]);
+    }
+
+    public function test_sms_job_retries_a_policy_lookup_failure_before_the_provider_is_called(): void
+    {
+        $job = new SendSmsNotificationJob('777000000', 'retryable message', deliveryKey: 'notification:preflight-job:sms:12');
+        $calls = 0;
+        $sms = \\Mockery::mock(SMSGateService::class);
+        $sms->shouldReceive('smsAllowedFor')->twice()->andReturnUsing(function () use (&$calls): bool {
+            $calls++;
+            if ($calls === 1) {
+                throw new \\RuntimeException('Policy service temporarily unavailable.');
+            }
+
+            return true;
+        });
+        $sms->shouldReceive('sendSms')->once()->andReturn(true);
+
+        $deliveries = app(NotificationDeliveryService::class);
+
+        try {
+            $job->handle($sms, $deliveries);
+            $this->fail('The first pre-provider policy failure must be rethrown for the queue retry.');
+        } catch (\\RuntimeException $exception) {
+            $this->assertSame('Policy service temporarily unavailable.', $exception->getMessage());
+        }
+
+        $job->handle($sms, $deliveries);
+
+        $this->assertDatabaseHas('notification_deliveries', [
+            'delivery_key' => 'notification:preflight-job:sms:12',
+            'channel' => 'sms',
+            'status' => 'sent',
+            'lease_token' => 2,
+        ]);
+    }
+
     public function test_a_successful_external_delivery_cannot_be_claimed_or_sent_again(): void
     {
         $service = app(NotificationDeliveryService::class);
