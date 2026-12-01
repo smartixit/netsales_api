@@ -71,14 +71,6 @@ class NotificationDeliveryService
                 return null;
             }
 
-            if (
-                $delivery->status === 'failed'
-                && $delivery->locked_until !== null
-                && now('Asia/Aden')->lt(Carbon::parse((string) $delivery->locked_until, 'Asia/Aden'))
-            ) {
-                return null;
-            }
-
             $token = (int) $delivery->lease_token + 1;
             DB::table('notification_deliveries')
                 ->where('id', $delivery->id)

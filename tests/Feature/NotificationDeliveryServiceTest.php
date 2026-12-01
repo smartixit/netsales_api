@@ -125,13 +125,13 @@ class NotificationDeliveryServiceTest extends TestCase
         ));
         $this->assertNull($service->claim($key, 'sms'));
 
-        \\Carbon\\Carbon::setTestNow(now('Asia/Aden')->addSeconds(31));
+        Carbon::setTestNow(now('Asia/Aden')->addSeconds(31));
 
         try {
             $secondToken = $service->claim($key, 'sms');
             $this->assertSame(2, $secondToken);
         } finally {
-            \\Carbon\\Carbon::setTestNow();
+            Carbon::setTestNow();
         }
 
         $this->assertDatabaseHas('notification_deliveries', [
