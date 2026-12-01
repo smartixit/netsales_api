@@ -117,7 +117,7 @@ class QueueRecoveryServiceTest extends TestCase
         $lock = Mockery::mock(Lock::class);
         $lock->shouldReceive('get')->once()->andReturn(false);
         Cache::shouldReceive('lock')->once()->andReturn($lock);
-        Artisan::shouldNotReceive('call');
+        Artisan::shouldReceive('call')->never();
 
         $result = app(QueueRecoveryService::class)->drainConfiguredConnections();
 

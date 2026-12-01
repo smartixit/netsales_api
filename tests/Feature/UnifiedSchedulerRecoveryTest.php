@@ -11,7 +11,6 @@ use App\Services\SmartSchedulerCatchupService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Artisan;
-use Mockery;
 use Tests\TestCase;
 
 class UnifiedSchedulerRecoveryTest extends TestCase
@@ -43,7 +42,7 @@ class UnifiedSchedulerRecoveryTest extends TestCase
         Artisan::shouldReceive('call')->times(108)->andReturn(0);
         Artisan::shouldReceive('output')->times(108)->andReturn('');
 
-        $queueRecovery = Mockery::mock(QueueRecoveryService::class);
+        $queueRecovery = new QueueRecoveryService();
         $service = new SmartSchedulerCatchupService(
             app(\App\Interfaces\ScheduledTaskRunRepositoryInterface::class),
             app(BackupSettingsService::class),
