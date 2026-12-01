@@ -54,7 +54,7 @@ class NetworkRepository extends BaseRepository implements NetworkRepositoryInter
     /**
      * جلب قائمة مزودي الشبكات مع تطبيق الفلاتر والبحث والترقيم.
      */
-    public function getFiltered(array $filters = [], array $relations = ['governorate', 'directorate']): Collection|CursorPaginator
+    public function getFiltered(array $filters = [], array $relations = ['owner', 'governorate', 'directorate']): Collection|CursorPaginator
     {
         return parent::getFiltered($filters, $relations);
     }
