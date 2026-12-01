@@ -185,7 +185,7 @@ class NetworkRequestReviewAndApprovalTest extends TestCase
 
     public function test_network_review_list_eager_loads_owner_and_geography_relations(): void
     {
-        $networks = app(\\App\\Services\\NetworkService::class)->getFiltered([
+        $networks = app(\App\Services\NetworkService::class)->getFiltered([
             'status' => NetworkStatus::ACTIVE->value,
             'all' => true,
         ]);
