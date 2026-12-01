@@ -173,6 +173,30 @@ class Network extends Model
     }
 
     // Scopes
+    public function scopeSearch(Builder $query, string $term): Builder
+    {
+        $pattern = '%'.trim($term).'%';
+
+        if ($pattern === '%%') {
+            return $query;
+        }
+
+        return $query->where(function (Builder $search) use ($pattern): void {
+            $search
+                ->where('network_name', 'like', $pattern)
+                ->orWhere('network_phone_number', 'like', $pattern)
+                ->orWhere('network_email', 'like', $pattern)
+                ->orWhere('network_uuid', 'like', $pattern)
+                ->orWhere('network_address', 'like', $pattern)
+                ->orWhereHas('owner', function (Builder $owner) use ($pattern): void {
+                    $owner
+                        ->where('user_full_name', 'like', $pattern)
+                        ->orWhere('user_phone_number', 'like', $pattern)
+                        ->orWhere('user_email', 'like', $pattern);
+                });
+        });
+    }
+
     public function scopeApproved(Builder $query): Builder
     {
         return $query->where('status', NetworkStatus::ACTIVE);
