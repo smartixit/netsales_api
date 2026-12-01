@@ -71,6 +71,7 @@ class Pos extends Model
     }
 
     // Relationships
+    /** @return BelongsTo<User, $this> */
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_id', 'user_id');
