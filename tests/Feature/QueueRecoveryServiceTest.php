@@ -28,7 +28,7 @@ class QueueRecoveryServiceTest extends TestCase
             'queue.recovery_connections' => ['redis', 'beanstalkd', 'sqs'],
             'queue.connections' => [
                 'sync' => ['driver' => 'sync'],
-                'database' => ['driver' => 'database', 'queue' => 'default', 'retry_after' => 360],
+                'database' => ['driver' => 'database', 'queue' => 'critical,default', 'retry_after' => 360],
                 'redis' => ['driver' => 'redis', 'queue' => 'high', 'retry_after' => 360],
                 'beanstalkd' => ['driver' => 'beanstalkd', 'host' => 'queue.internal', 'queue' => 'alerts', 'retry_after' => 360],
                 'sqs' => [
@@ -44,23 +44,23 @@ class QueueRecoveryServiceTest extends TestCase
             ],
         ]);
 
-        foreach (['database' => 'default', 'redis' => 'high', 'beanstalkd' => 'alerts', 'sqs' => 'mail'] as $connection => $queueName) {
+        foreach ([['database', 'critical'], ['database', 'default'], ['redis', 'high'], ['beanstalkd', 'alerts'], ['sqs', 'mail']] as [$connection, $queueName]) {
             $queue = Mockery::mock();
             $queue->shouldReceive('size')->once()->with($queueName)->andReturn(5);
             Queue::shouldReceive('connection')->once()->with($connection)->andReturn($queue);
         }
 
         $lock = Mockery::mock(Lock::class);
-        $lock->shouldReceive('get')->times(4)->andReturn(true);
-        $lock->shouldReceive('release')->times(4)->andReturn(true);
-        Cache::shouldReceive('lock')->times(4)->andReturn($lock);
+        $lock->shouldReceive('get')->times(5)->andReturn(true);
+        $lock->shouldReceive('release')->times(5)->andReturn(true);
+        Cache::shouldReceive('lock')->times(5)->andReturn($lock);
 
-        Artisan::shouldReceive('call')->times(4)->andReturn(0);
-        Artisan::shouldReceive('output')->times(4)->andReturn('');
+        Artisan::shouldReceive('call')->times(5)->andReturn(0);
+        Artisan::shouldReceive('output')->times(5)->andReturn('');
 
         $result = app(QueueRecoveryService::class)->drainConfiguredConnections();
 
-        $this->assertCount(4, $result['workers_started']);
+        $this->assertCount(5, $result['workers_started']);
         $this->assertCount(3, $result['skipped']);
         $this->assertSame([], $result['failed']);
         $this->assertEqualsCanonicalizing(
@@ -137,6 +137,25 @@ class QueueRecoveryServiceTest extends TestCase
         $this->assertCount(1, $result['workers_started']);
         $this->assertSame(1, QueueRecoveryProbeJob::$handled);
         $this->assertSame(0, $connection->size('default'));
+    }
+
+    public function test_it_does_not_start_a_worker_when_the_configured_queue_visibility_timeout_is_unsafe(): void
+    {
+        config([
+            'queue.default' => 'database',
+            'queue.connections' => [
+                'database' => ['driver' => 'database', 'queue' => 'default', 'retry_after' => 120],
+            ],
+        ]);
+
+        Queue::shouldReceive('connection')->never();
+        Artisan::shouldReceive('call')->never();
+
+        $result = app(QueueRecoveryService::class)->drainConfiguredConnections();
+
+        $this->assertSame([], $result['workers_started']);
+        $this->assertSame([], $result['skipped']);
+        $this->assertSame('visibility_timeout_below_max_job_timeout', $result['failed'][0]['reason']);
     }
 
     public function test_it_does_not_start_a_second_worker_when_the_connection_queue_lock_is_held(): void

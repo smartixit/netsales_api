@@ -85,6 +85,27 @@ class QueueRecoveryService
         array $connectionConfig,
         array &$summary
     ): void {
+        $visibilityTimeout = (int) ($connectionConfig['retry_after'] ?? $connectionConfig['visibility_timeout'] ?? 0);
+        $requiredVisibilityTimeout = 360; // Longest declared job timeout (300s) plus 60s safety margin.
+
+        if ($visibilityTimeout < $requiredVisibilityTimeout) {
+            $summary['failed'][] = [
+                'connection' => $connectionName,
+                'queue' => $queueName,
+                'reason' => 'visibility_timeout_below_max_job_timeout',
+                'configured_seconds' => $visibilityTimeout,
+                'required_seconds' => $requiredVisibilityTimeout,
+            ];
+            Log::warning('تم تجاوز طابور لأن visibility timeout لا يغطي أطول مهلة وظيفة.', [
+                'connection' => $connectionName,
+                'queue' => $queueName,
+                'configured_seconds' => $visibilityTimeout,
+                'required_seconds' => $requiredVisibilityTimeout,
+            ]);
+
+            return;
+        }
+
         try {
             $size = Queue::connection($connectionName)->size($queueName);
         } catch (Throwable $exception) {
@@ -114,7 +135,7 @@ class QueueRecoveryService
 
         $leaseSeconds = max(
             420,
-            (int) ($connectionConfig['retry_after'] ?? $connectionConfig['visibility_timeout'] ?? 360) + 60
+            $visibilityTimeout + 60
         );
 
         try {
