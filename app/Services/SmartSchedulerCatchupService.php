@@ -70,8 +70,13 @@ class SmartSchedulerCatchupService
         $executedTasks = [];
         $skippedTasks = [];
         $dueTasks = [];
+        $tasks = $this->getTasks();
+        $selectedTasks = $singleTask === null
+            ? $tasks
+            : array_filter($tasks, fn (array $config, string $key): bool => $key === $singleTask || $config['command'] === $singleTask, ARRAY_FILTER_USE_BOTH);
+        $perTaskLimit = max(1, (int) ceil($maxTasks / max(1, count($selectedTasks))));
 
-        foreach ($this->getTasks() as $key => $config) {
+        foreach ($selectedTasks as $key => $config) {
             if ($singleTask !== null && $key !== $singleTask && $config['command'] !== $singleTask) {
                 continue;
             }
@@ -86,7 +91,7 @@ class SmartSchedulerCatchupService
             }
 
             $schedule = $config['schedule'];
-            $scheduledOccurrences = $force ? [$now->copy()] : $this->scheduledOccurrences($config['type'], $schedule, $now, $maxTasks);
+            $scheduledOccurrences = $force ? [$now->copy()] : $this->scheduledOccurrences($config['type'], $schedule, $now, $perTaskLimit);
 
             foreach ($scheduledOccurrences as $scheduledAt) {
                 $dueTasks[] = [

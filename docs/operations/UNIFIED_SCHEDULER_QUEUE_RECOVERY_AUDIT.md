@@ -35,7 +35,9 @@ sync, database, beanstalkd, sqs, redis, deferred, background, and failover.
 
 - The scheduler derives missed occurrences after the last durable successful
   slot and processes a bounded chronological batch (default 100, configurable
-  up to 1000); later ticks continue from the last committed slot. A first-time
+  up to 1000). It reserves a fair per-task share before global chronological
+  ordering so a high-frequency backlog cannot starve daily/monthly tasks; later
+  ticks continue from each task's last committed slot. A first-time
   task intentionally bootstraps at its latest due occurrence rather than
   manufacturing historical work before its ledger existed.
 - Every task declares either `replay` (period-specific work) or `coalesce`
