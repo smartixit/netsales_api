@@ -183,6 +183,36 @@ class NetworkRequestReviewAndApprovalTest extends TestCase
         );
     }
 
+    public function test_network_review_list_eager_loads_owner_and_geography_relations(): void
+    {
+        $networks = app(\\App\\Services\\NetworkService::class)->getFiltered([
+            'status' => NetworkStatus::ACTIVE->value,
+            'all' => true,
+        ]);
+
+        $reviewNetwork = $networks->firstWhere(
+            'network_id',
+            $this->network->network_id,
+        );
+
+        $this->assertNotNull($reviewNetwork);
+        $this->assertTrue($reviewNetwork->relationLoaded('owner'));
+        $this->assertTrue($reviewNetwork->relationLoaded('governorate'));
+        $this->assertTrue($reviewNetwork->relationLoaded('directorate'));
+        $this->assertSame(
+            $this->user->user_full_name,
+            $reviewNetwork->owner->user_full_name,
+        );
+        $this->assertSame(
+            $reviewNetwork->governorate_id,
+            $reviewNetwork->governorate->governorate_id,
+        );
+        $this->assertSame(
+            $reviewNetwork->directorate_id,
+            $reviewNetwork->directorate->directorate_id,
+        );
+    }
+
     public function test_network_search_matches_network_and_owner_contact_fields(): void
     {
         $suffix = uniqid();
