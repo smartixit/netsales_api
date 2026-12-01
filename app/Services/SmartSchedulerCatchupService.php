@@ -215,7 +215,7 @@ class SmartSchedulerCatchupService
 
         $queueRecovery = $drainQueue
             ? $this->queueRecovery->drainConfiguredConnections()
-            : ['processed' => [], 'skipped' => [], 'failed' => []];
+            : ['workers_started' => [], 'skipped' => [], 'failed' => []];
 
         return [
             'executed' => $executedTasks,

@@ -50,12 +50,12 @@ class QueueRecoveryServiceTest extends TestCase
 
         $result = app(QueueRecoveryService::class)->drainConfiguredConnections();
 
-        $this->assertCount(4, $result['processed']);
+        $this->assertCount(4, $result['workers_started']);
         $this->assertCount(3, $result['skipped']);
         $this->assertSame([], $result['failed']);
         $this->assertEqualsCanonicalizing(
             ['database', 'redis', 'beanstalkd', 'sqs'],
-            array_column($result['processed'], 'connection')
+            array_column($result['workers_started'], 'connection')
         );
     }
 
@@ -79,7 +79,7 @@ class QueueRecoveryServiceTest extends TestCase
 
         $result = app(QueueRecoveryService::class)->drainConfiguredConnections();
 
-        $this->assertSame([], $result['processed']);
+        $this->assertSame([], $result['workers_started']);
         $this->assertSame([], $result['failed']);
         $this->assertSame('worker_already_running', $result['skipped'][0]['reason']);
     }

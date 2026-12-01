@@ -44,8 +44,10 @@ sync, database, beanstalkd, sqs, redis, deferred, background, and failover.
   fencing token. Competing workers cannot take a live lease, and an expired
   lease takeover invalidates the previous worker's ability to mark completion.
 - API activity ticks remain small and do not start queue workers. The scheduled
-  Artisan runner may drain at most one item per configured durable connection
-  and configured queue per tick. Non-durable drivers are explicitly skipped.
+  Artisan runner starts one bounded worker per configured durable connection
+  and queue, capped at 60 seconds or 1,000 jobs. A job may finish its own
+  configured timeout before the worker exits; the queue lease is sized for that
+  bound. Non-durable drivers are explicitly skipped.
 - Queue recovery is a bounded fallback, not a substitute for supervised
   long-running workers. Backend-specific failed-job stores still require their
   own operational retry policy; this phase does not silently replay terminal
@@ -61,9 +63,22 @@ sync, database, beanstalkd, sqs, redis, deferred, background, and failover.
 - Billing renewal and dunning paths use database transactions, row locks, and
   durable invoice/attempt/outbox state. Their recovery correctness still needs
   integration tests for duplicate and concurrent execution.
-- The global scheduler ledger records command slots. Per-network notification
-  commands maintain their own `scheduled_task_runs` keys. They need combined
-  tests before asserting exactly-once multi-tenant notification delivery.
+- The global scheduler ledger records command slots. Per-network daily/monthly
+  summary SMS and low-balance alerts currently perform `wasExecuted` followed
+  by external send and `recordRun`; this is not an atomic claim. Concurrent
+  runners or a crash after provider acceptance but before `recordRun` can
+  duplicate a notification. These commands still need a per-scope durable
+  delivery state machine.
+- `SendEmailNotificationJob` and `SendSmsNotificationJob` currently ignore a
+  `false` result from their delivery services and have no explicit retry policy.
+  `SendFcmNotificationJob` has three tries, but `FcmService` returns failure
+  results instead of throwing and the job ignores partial-failure counts.
+  Blindly retrying an entire FCM job can duplicate pushes to tokens already
+  accepted by the provider. Per-recipient/channel delivery receipts and an
+  explicit ambiguous-outcome policy remain required.
+- Billing outbox notification creation is deduplicated by `message_uuid` in
+  `outbox_notification_deliveries`; that protects the in-app record, but the
+  separately queued FCM delivery still needs channel-level delivery receipts.
 - The default `failover` connection can delegate to configured backends.
   Operators must supervise workers for the selected production backend; the
   bounded catch-up worker is only a fallback.

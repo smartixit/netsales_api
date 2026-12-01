@@ -44,7 +44,7 @@ class RunScheduleCatchup extends Command
         }
 
         $queue = $result['queue_recovery'];
-        $this->line(sprintf('Queue recovery: %d processed, %d skipped, %d failed.', count($queue['processed']), count($queue['skipped']), count($queue['failed'])));
+        $this->line(sprintf('Queue recovery: %d bounded workers started, %d skipped, %d failed.', count($queue['workers_started']), count($queue['skipped']), count($queue['failed'])));
 
         return empty($queue['failed']) ? self::SUCCESS : self::FAILURE;
     }

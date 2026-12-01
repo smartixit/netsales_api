@@ -19,15 +19,15 @@ class QueueRecoveryService
     private const NON_DURABLE_DRIVERS = ['sync', 'null', 'deferred', 'background'];
 
     /**
-     * Run at most one job per configured durable connection/queue.
+     * Start a bounded worker for each configured durable connection/queue.
      *
-     * @return array{processed:array<int,array<string,mixed>>,skipped:array<int,array<string,mixed>>,failed:array<int,array<string,mixed>>}
+     * @return array{workers_started:array<int,array<string,mixed>>,skipped:array<int,array<string,mixed>>,failed:array<int,array<string,mixed>>}
      */
     public function drainConfiguredConnections(): array
     {
         $connections = (array) config('queue.connections', []);
         $defaultConnection = (string) config('queue.default', '');
-        $summary = ['processed' => [], 'skipped' => [], 'failed' => []];
+        $summary = ['workers_started' => [], 'skipped' => [], 'failed' => []];
 
         foreach ($connections as $connectionName => $connectionConfig) {
             if (! is_array($connectionConfig)) {
@@ -151,7 +151,10 @@ class QueueRecoveryService
             $exitCode = Artisan::call('queue:work', [
                 'connection' => $connectionName,
                 '--queue' => $queueName,
-                '--once' => true,
+                '--stop-when-empty' => true,
+                '--max-time' => 60,
+                '--max-jobs' => 1000,
+                '--timeout' => 300,
                 '--sleep' => 0,
             ]);
 
@@ -160,10 +163,12 @@ class QueueRecoveryService
                 'queue' => $queueName,
                 'exit_code' => $exitCode,
                 'output' => trim(Artisan::output()),
+                'max_jobs' => 1000,
+                'max_time_seconds' => 60,
             ];
 
             if ($exitCode === 0) {
-                $summary['processed'][] = $item;
+                $summary['workers_started'][] = $item;
             } else {
                 $summary['failed'][] = $item;
             }
