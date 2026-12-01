@@ -93,7 +93,7 @@ class NotificationDeliveryService
             ->where('locked_until', '<=', $now)
             ->update([
                 'status' => 'uncertain',
-                'locked_until' => null,
+                'locked_until' => $status === 'failed' ? $now->copy()->addSeconds(30) : null,
                 'finished_at' => $now,
                 'result' => json_encode([
                     'reason' => 'delivery_lease_expired',
@@ -110,7 +110,7 @@ class NotificationDeliveryService
         string $status,
         array $result = []
     ): bool {
-        if (! in_array($status, ['sent', 'skipped', 'uncertain'], true)) {
+        if (! in_array($status, ['sent', 'skipped', 'uncertain', 'failed'], true)) {
             throw new \InvalidArgumentException('Notification delivery must finish in a terminal state.');
         }
 
