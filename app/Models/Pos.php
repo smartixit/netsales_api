@@ -15,6 +15,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * @property int $pos_id
+ * @property-read User|null $owner
  * @property string $pos_name
  * @method static Builder<Pos> active()
  */
