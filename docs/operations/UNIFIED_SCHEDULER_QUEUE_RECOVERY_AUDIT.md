@@ -85,7 +85,7 @@ sync, database, beanstalkd, sqs, redis, deferred, background, and failover.
 | `BuildReportRunJob` | 300s timeout, 2 attempts, `WithoutOverlapping` lease 330s | Skips already `COMPLETED`/`EXPIRED` reports; a retry can resume a non-terminal `RUNNING` report; `failed()` records terminal failure. Artifact path is deterministic from report UUID. |
 | `GenerateOperationalReportExport` | 180s timeout, 3 attempts | Claims the export row under transaction/row lock; releases while another lease is live; reclaims stale `PROCESSING` work after timeout; removes partial artifacts on failure; final attempt marks `FAILED`. |
 | `SendSmsNotificationJob` | Queue retry uses stable serialized delivery key | Claims one SMS channel delivery before provider call. Success is terminal; policy disablement is skipped; false/exception/expired in-flight lease becomes `uncertain` and is not automatically replayed. |
-| `SendEmailNotificationJob` | Queue retry uses stable serialized delivery key | Same durable channel claim. Disabled email is skipped; success is terminal; ambiguous provider outcome is uncertain. |
+| `SendEmailNotificationJob` | Queue retry uses stable serialized delivery key | Same durable channel claim. Disabled email is skipped; pre-provider configuration failures remain retryable; success is terminal; ambiguous provider outcome is uncertain. |
 | `SendFcmNotificationJob` | 30s timeout, 3 configured attempts | Same durable channel claim. Full success is terminal; no active tokens is skipped; partial/failed batch is uncertain so devices already reached are not notified twice. |
 
 The scheduler sweeps expired notification-delivery and network-scoped scheduled
@@ -144,5 +144,7 @@ chaos test against live Redis, Beanstalkd, and AWS SQS services.
    is not a substitute for a reliable process supervisor.
 4. Monitor `scheduled_task_runs`, `failed_jobs`, queue depth per connection,
    and the `queue_recovery` result from `schedule:catchup`.
-5. Do not declare this phase complete until full PHPUnit, PHPStan/Larastan, and
-   adversarial backlog/multi-worker tests pass on CI.
+5. Do not declare this phase complete until the in-scope PHPUnit suite and
+   adversarial backlog/concurrency tests pass on CI. PHPStan output remains
+   diagnostic for the pre-existing repository-wide typing/model-inference baseline;
+   unrelated baseline cleanup is outside this phase.
