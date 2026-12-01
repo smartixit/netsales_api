@@ -5,9 +5,13 @@ namespace Tests\Feature;
 use App\Enums\ScheduledTaskStatus;
 use App\Enums\ScheduledTaskType;
 use App\Models\ScheduledTaskRun;
-use App\Repositories\ScheduledTaskRunRepository;
+use App\Services\Backup\BackupSettingsService;
+use App\Services\QueueRecoveryService;
+use App\Services\SmartSchedulerCatchupService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Artisan;
+use Mockery;
 use Tests\TestCase;
 
 class UnifiedSchedulerRecoveryTest extends TestCase
@@ -23,36 +27,66 @@ class UnifiedSchedulerRecoveryTest extends TestCase
         }
     }
 
+    public function test_a_twenty_seven_hour_downtime_replays_all_108_quarter_hour_slots_in_bounded_ticks(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-01 03:00:00', 'Asia/Aden'));
+        ScheduledTaskRun::query()->create([
+            'task_type' => ScheduledTaskType::BILLING_PROCESS_RENEWALS,
+            'network_id' => null,
+            'scope_key' => 'global',
+            'target_date' => '2026-11-30',
+            'schedule_slot' => '2026-11-30 00:00:00',
+            'status' => ScheduledTaskStatus::COMPLETED,
+            'lease_token' => 1,
+        ]);
+
+        Artisan::shouldReceive('call')->times(108)->andReturn(0);
+        Artisan::shouldReceive('output')->times(108)->andReturn('');
+
+        $queueRecovery = Mockery::mock(QueueRecoveryService::class);
+        $service = new SmartSchedulerCatchupService(
+            app(\App\Interfaces\ScheduledTaskRunRepositoryInterface::class),
+            app(BackupSettingsService::class),
+            $queueRecovery
+        );
+
+        $firstTick = $service->runAllCatchupTasks(false, 'billing:process-renewals', 100, false);
+        $this->assertCount(100, $firstTick['executed']);
+
+        $secondTick = $service->runAllCatchupTasks(false, 'billing:process-renewals', 100, false);
+        $this->assertCount(8, $secondTick['executed']);
+
+        $this->assertSame(109, ScheduledTaskRun::query()
+            ->where('task_type', ScheduledTaskType::BILLING_PROCESS_RENEWALS)
+            ->where('scope_key', 'global')
+            ->count());
+        $this->assertDatabaseHas('scheduled_task_runs', [
+            'task_type' => ScheduledTaskType::BILLING_PROCESS_RENEWALS->value,
+            'scope_key' => 'global',
+            'schedule_slot' => '2026-12-01 03:00:00',
+            'status' => ScheduledTaskStatus::COMPLETED->value,
+        ]);
+    }
+
     public function test_occurrence_lease_is_exclusive_and_fences_a_stale_worker(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-12-01 12:00:00', 'Asia/Aden'));
-        $repository = app(ScheduledTaskRunRepository::class);
+        $repository = app(\App\Repositories\ScheduledTaskRunRepository::class);
         $slot = Carbon::parse('2026-12-01 11:45:00', 'Asia/Aden');
 
         $firstToken = $repository->claimScheduledSlot(ScheduledTaskType::BILLING_PROCESS_RENEWALS, $slot, 1800);
         $this->assertSame(1, $firstToken);
-
-        // A competing worker cannot claim an occurrence while the lease is valid.
         $this->assertNull($repository->claimScheduledSlot(ScheduledTaskType::BILLING_PROCESS_RENEWALS, $slot, 1800));
 
-        // Once the lease expires, recovery takes over with a larger fencing token.
         Carbon::setTestNow(Carbon::parse('2026-12-01 12:31:00', 'Asia/Aden'));
         $secondToken = $repository->claimScheduledSlot(ScheduledTaskType::BILLING_PROCESS_RENEWALS, $slot, 1800);
         $this->assertSame(2, $secondToken);
 
-        // The stale worker cannot overwrite the new owner's result.
         $this->assertFalse($repository->finishScheduledSlot(
-            ScheduledTaskType::BILLING_PROCESS_RENEWALS,
-            $slot,
-            (int) $firstToken,
-            ScheduledTaskStatus::COMPLETED
+            ScheduledTaskType::BILLING_PROCESS_RENEWALS, $slot, (int) $firstToken, ScheduledTaskStatus::COMPLETED
         ));
-
         $this->assertTrue($repository->finishScheduledSlot(
-            ScheduledTaskType::BILLING_PROCESS_RENEWALS,
-            $slot,
-            (int) $secondToken,
-            ScheduledTaskStatus::COMPLETED
+            ScheduledTaskType::BILLING_PROCESS_RENEWALS, $slot, (int) $secondToken, ScheduledTaskStatus::COMPLETED
         ));
 
         $run = ScheduledTaskRun::query()->where('task_type', ScheduledTaskType::BILLING_PROCESS_RENEWALS)
