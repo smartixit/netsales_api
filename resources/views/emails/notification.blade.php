@@ -235,7 +235,7 @@
                                             </tr>
 
                                             {{-- CTA Button --}}
-                                            @if($CTA_Link)
+                                            @if($CTA_Link!=null)
                                             <tr>
                                                 <td align="right" style="padding-bottom:32px;" class="stack">
                                                     <table border="0" cellpadding="0" cellspacing="0" class="cta-wrap">
