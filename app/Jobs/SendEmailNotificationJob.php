@@ -28,14 +28,14 @@ class SendEmailNotificationJob implements ShouldQueue
 
     private function legacyDeliveryKey(): string
     {
-        $jobId = $this->job?->getJobId();
+        $jobId = $this->job->getJobId();
         if ($jobId === null) {
             return (string) Str::uuid();
         }
 
         return 'legacy:'.hash('sha256', implode('|', [
-            (string) $this->job?->getConnectionName(),
-            (string) $this->job?->getQueue(),
+            (string) $this->job->getConnectionName(),
+            (string) $this->job->getQueue(),
             (string) $jobId,
         ]));
     }

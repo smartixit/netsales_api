@@ -258,6 +258,28 @@ jobs:
           app/Http/Requests/API/V1/Membership/UpdateMembershipStatusRequest.php
           app/Http/Resources/API/V1/Membership/WorkspaceMembershipResource.php
           tests/Feature/OperationalSecurityAndScopedMembershipTest.php
+          app/Services/SmartSchedulerCatchupService.php
+          app/Services/QueueRecoveryService.php
+          app/Services/NotificationDeliveryService.php
+          app/Console/Commands/CheckLowBalanceAlerts.php
+          app/Jobs/SendSmsNotificationJob.php
+          app/Jobs/SendFcmNotificationJob.php
+          app/Jobs/SendEmailNotificationJob.php
+          app/Services/NotificationService.php
+          app/Services/Billing/BillingOutboxNotificationDispatcher.php
+          app/Services/Billing/BillingRenewalService.php
+          app/Services/Billing/BillingDunningService.php
+          app/Models/PosWallet.php
+          app/Models/Network.php
+          app/Models/Pos.php
+          app/Models/NetworkSmsSetting.php
+          app/Models/BillingUsageEvent.php
+          tests/Feature/UnifiedSchedulerRecoveryTest.php
+          tests/Feature/QueueRecoveryServiceTest.php
+          tests/Feature/NotificationDeliveryServiceTest.php
+          tests/Feature/NotificationDeliveryConcurrentClaimTest.php
+          tests/Feature/ScheduledTaskConcurrentClaimTest.php
+          tests/Feature/BillingSchedulerRecoveryTest.php
           --no-progress --memory-limit=1G --error-format=table
         continue-on-error: true
 

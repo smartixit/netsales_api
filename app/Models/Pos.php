@@ -13,6 +13,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * @property int $pos_id
+ * @property string $pos_name
+ * @method static Builder active()
+ */
 class Pos extends Model
 {
     use ExactDateSerialization;

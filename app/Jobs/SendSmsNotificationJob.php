@@ -19,6 +19,7 @@ class SendSmsNotificationJob implements ShouldQueue
     /**
      * Create a new job instance.
      *
+     * @param  string|array<int, string>  $phoneNumbers  One or more destination phone numbers.
      * @param  int|null  $recipientId  معرف الشبكة صاحبة الرسالة لتطبيق سياساتها وبوابتها الخاصة.
      */
     public function __construct(
@@ -38,14 +39,14 @@ class SendSmsNotificationJob implements ShouldQueue
      */
     private function legacyDeliveryKey(): string
     {
-        $jobId = $this->job?->getJobId();
+        $jobId = $this->job->getJobId();
         if ($jobId === null) {
             return (string) Str::uuid();
         }
 
         return 'legacy:'.hash('sha256', implode('|', [
-            (string) $this->job?->getConnectionName(),
-            (string) $this->job?->getQueue(),
+            (string) $this->job->getConnectionName(),
+            (string) $this->job->getQueue(),
             (string) $jobId,
         ]));
     }
