@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
  * @property int $billing_subscription_id
  * @property string $alert_type
  * @property string $status
+ * @property Carbon $period_end
  * @property Carbon $scheduled_at
  * @property Carbon|null $sent_at
  */
