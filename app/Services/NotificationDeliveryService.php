@@ -71,6 +71,14 @@ class NotificationDeliveryService
                 return null;
             }
 
+            if (
+                $delivery->status === 'failed'
+                && $delivery->locked_until !== null
+                && now('Asia/Aden')->lt(Carbon::parse((string) $delivery->locked_until, 'Asia/Aden'))
+            ) {
+                return null;
+            }
+
             $token = (int) $delivery->lease_token + 1;
             DB::table('notification_deliveries')
                 ->where('id', $delivery->id)
@@ -101,7 +109,7 @@ class NotificationDeliveryService
             ->where('locked_until', '<=', $now)
             ->update([
                 'status' => 'uncertain',
-                'locked_until' => $status === 'failed' ? $now->copy()->addSeconds(30) : null,
+                'locked_until' => null,
                 'finished_at' => $now,
                 'result' => json_encode([
                     'reason' => 'delivery_lease_expired',
@@ -131,7 +139,7 @@ class NotificationDeliveryService
             ->where('status', 'processing')
             ->update([
                 'status' => $status,
-                'locked_until' => null,
+                'locked_until' => $status === 'failed' ? $now->copy()->addSeconds(30) : null,
                 'finished_at' => $now,
                 'result' => json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
                 'updated_at' => $now,
