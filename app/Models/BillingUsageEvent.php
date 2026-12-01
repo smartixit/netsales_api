@@ -9,6 +9,7 @@ use LogicException;
 
 /**
  * @property int $amount_minor
+ * @property-read BillingUsageMeter|null $meter
  */
 class BillingUsageEvent extends Model
 {
