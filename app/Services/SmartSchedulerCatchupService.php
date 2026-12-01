@@ -251,6 +251,12 @@ class SmartSchedulerCatchupService
         $lastAt = Carbon::parse((string) $latestRun->schedule_slot, 'Asia/Aden');
         $status = $latestRun->status instanceof ScheduledTaskStatus ? $latestRun->status : ScheduledTaskStatus::tryFrom((string) $latestRun->status);
         if ($lastAt->gt($now)) return [];
+        if ($type === ScheduledTaskType::BACKUP_AUTO && $status === ScheduledTaskStatus::FAILED) {
+            $retryAt = $this->backupSettings->runtime()['next_run_at'] ?? null;
+            if (is_string($retryAt) && $retryAt !== '' && Carbon::parse($retryAt, 'Asia/Aden')->gt($now)) {
+                return [];
+            }
+        }
         if ($status !== null && ! $status->isTerminal()) return [$lastAt];
         $next = $this->nextScheduledOccurrence($schedule, $lastAt);
         if ($next->gt($latestDue)) return [];

@@ -74,6 +74,8 @@ sync, database, beanstalkd, sqs, redis, deferred, background, and failover.
   network/date/slot atomically before side effects. A provider rejection or
   transport exception after reservation is marked `uncertain` to avoid
   duplicate sends; `--force` intentionally does not bypass this protection.
+  Backup retries also honor the persisted `next_run_at` backoff instead of
+  retrying a failed daily slot on every scheduler minute.
 
 
 ## Queue job-by-job recovery contract

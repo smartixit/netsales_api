@@ -11,6 +11,7 @@ use App\Services\SmartSchedulerCatchupService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Artisan;
+use Mockery;
 use Tests\TestCase;
 
 class UnifiedSchedulerRecoveryTest extends TestCase
@@ -68,6 +69,57 @@ class UnifiedSchedulerRecoveryTest extends TestCase
     }
 
 
+
+
+    public function test_backup_retry_backoff_is_respected_after_a_failed_scheduled_slot(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-01 12:00:00', 'Asia/Aden'));
+        $slot = Carbon::parse('2026-12-01 03:00:00', 'Asia/Aden');
+        ScheduledTaskRun::query()->create([
+            'task_type' => ScheduledTaskType::BACKUP_AUTO,
+            'network_id' => null,
+            'scope_key' => 'global',
+            'target_date' => '2026-12-01',
+            'schedule_slot' => $slot->toDateTimeString(),
+            'status' => ScheduledTaskStatus::FAILED,
+            'lease_token' => 1,
+            'locked_until' => now('Asia/Aden')->subMinute(),
+        ]);
+
+        $backupSettings = Mockery::mock(BackupSettingsService::class);
+        $backupSettings->shouldReceive('enabled')->twice()->andReturn(true);
+        $backupSettings->shouldReceive('scheduleTime')->twice()->andReturn('03:00');
+        $backupSettings->shouldReceive('runtime')->twice()->andReturn([
+            'next_run_at' => '2026-12-01 12:15:00',
+        ]);
+
+        Artisan::shouldReceive('call')
+            ->once()
+            ->with('backup:auto', ['--date' => '2026-12-01'])
+            ->andReturn(0);
+        Artisan::shouldReceive('output')->once()->andReturn('');
+
+        $service = new SmartSchedulerCatchupService(
+            app(\App\Interfaces\ScheduledTaskRunRepositoryInterface::class),
+            $backupSettings,
+            new QueueRecoveryService()
+        );
+
+        $early = $service->runAllCatchupTasks(false, 'backup:auto', 100, false);
+        $this->assertSame([], $early['executed']);
+
+        Carbon::setTestNow(Carbon::parse('2026-12-01 12:16:00', 'Asia/Aden'));
+        $due = $service->runAllCatchupTasks(false, 'backup:auto', 100, false);
+
+        $this->assertCount(1, $due['executed']);
+        $this->assertDatabaseHas('scheduled_task_runs', [
+            'task_type' => ScheduledTaskType::BACKUP_AUTO->value,
+            'scope_key' => 'global',
+            'schedule_slot' => '2026-12-01 03:00:00',
+            'status' => ScheduledTaskStatus::COMPLETED->value,
+            'lease_token' => 2,
+        ]);
+    }
 
     public function test_expired_network_scoped_delivery_leases_are_reconciled_as_uncertain(): void
     {

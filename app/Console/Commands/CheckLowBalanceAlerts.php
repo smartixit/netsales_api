@@ -80,6 +80,7 @@ class CheckLowBalanceAlerts extends Command
 
             $smsSetting = $network->smsSetting;
             $alertedWallets = [];
+            $networkDeliveryUncertain = false;
 
             foreach ($wallets as $wallet) {
                 $pos = $wallet->pos;
@@ -100,7 +101,11 @@ class CheckLowBalanceAlerts extends Command
                             recipientId: $network->network_id,
                             messageType: SmsMessageType::LOW_BALANCE->value
                         );
+                        if (! $smsSent) {
+                            $networkDeliveryUncertain = true;
+                        }
                     } catch (\Throwable $e) {
+                        $networkDeliveryUncertain = true;
                         $this->warn("تعذر إرسال SMS لشبكة {$network->network_name}: ".$e->getMessage());
                     }
                 }
@@ -130,12 +135,12 @@ class CheckLowBalanceAlerts extends Command
                 targetDate: $targetDate,
                 scheduleSlot: $scheduleSlot,
                 leaseToken: $leaseToken,
-                status: ScheduledTaskStatus::SENT,
+                status: $networkDeliveryUncertain ? ScheduledTaskStatus::UNCERTAIN : ScheduledTaskStatus::SENT,
                 extra: [
+                    'reconciliation_required' => $networkDeliveryUncertain,
                     'wallets_count' => count($alertedWallets),
                     'wallets' => $alertedWallets,
-                ],
-                scheduleSlot: $scheduleSlot
+                ]
             );
         }
 
