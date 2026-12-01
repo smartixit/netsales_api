@@ -363,6 +363,79 @@ class BillingSelfServiceApiTest extends TestCase
         );
     }
 
+    public function test_platform_trial_eligibility_preview_does_not_reserve_or_start_a_trial(): void
+    {
+        $platformActor = User::query()
+            ->whereHas('role', fn ($query) => $query->where('role_key', RoleKey::SUPER_ADMIN->value))
+            ->firstOrFail();
+
+        $dunningVersion = BillingDunningPolicyVersion::query()
+            ->where('status', 'DRAFT')
+            ->whereHas('policy', fn ($query) => $query->where('policy_key', 'platform-default'))
+            ->firstOrFail();
+
+        app(BillingPolicyManagementService::class)->publishDunningVersion(
+            (int) $dunningVersion->dunning_policy_version_id,
+            $platformActor,
+        );
+
+        $planVersion = BillingPlanVersion::query()
+            ->where('status', 'DRAFT')
+            ->whereHas('plan', fn ($query) => $query->where('plan_key', 'starter'))
+            ->firstOrFail();
+        $planVersion->dunning_policy_version_id = $dunningVersion->dunning_policy_version_id;
+        $planVersion->trial_policy_version_id = null;
+        $planVersion->save();
+
+        BillingTrialPolicy::query()
+            ->where('policy_key', 'platform-default')
+            ->update(['is_active' => false]);
+
+        app(BillingCatalogService::class)->publishVersion(
+            (int) $planVersion->plan_version_id,
+            (int) $platformActor->user_id,
+        );
+
+        $price = BillingPrice::query()
+            ->where('plan_version_id', $planVersion->plan_version_id)
+            ->where('currency_id', $this->currency->currency_id)
+            ->where('is_active', true)
+            ->firstOrFail();
+
+        $headers = $this->createAuthenticatedSession($platformActor)['headers'];
+        $eligibilityChecksBefore = \DB::table('billing_trial_eligibility_checks')
+            ->where('network_id', $this->network->network_id)
+            ->count();
+        $subscriptionsBefore = \DB::table('billing_subscriptions')
+            ->where('billing_account_id', $this->account->billing_account_id)
+            ->count();
+
+        $response = $this->withHeaders($headers)->getJson(
+            '/api/v1/platform/billing/accounts/'.$this->account->billing_account_id
+                .'/prices/'.$price->price_id.'/trial-eligibility',
+        );
+
+        $response->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.network.network_id', $this->network->network_id)
+            ->assertJsonPath('data.plan.plan_version_id', $planVersion->plan_version_id)
+            ->assertJsonPath('data.purchase_ready', true)
+            ->assertJsonPath('data.existing_subscription', null);
+
+        $this->assertSame(
+            $eligibilityChecksBefore,
+            \DB::table('billing_trial_eligibility_checks')
+                ->where('network_id', $this->network->network_id)
+                ->count(),
+        );
+        $this->assertSame(
+            $subscriptionsBefore,
+            \DB::table('billing_subscriptions')
+                ->where('billing_account_id', $this->account->billing_account_id)
+                ->count(),
+        );
+    }
+
     public function test_network_owner_can_purchase_subscription_and_cancel_it_through_api(): void
     {
         $platformActor = User::query()
