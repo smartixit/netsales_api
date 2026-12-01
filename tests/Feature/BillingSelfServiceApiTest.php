@@ -370,6 +370,7 @@ class BillingSelfServiceApiTest extends TestCase
             ->firstOrFail();
 
         $dunningVersion = $this->createBillingDunningPolicyDraft($platformActor);
+        $dunningVersion->policy()->update(['is_active' => true]);
         app(BillingPolicyManagementService::class)->publishDunningVersion(
             (int) $dunningVersion->dunning_policy_version_id,
             $platformActor,
@@ -402,20 +403,20 @@ class BillingSelfServiceApiTest extends TestCase
         $planVersion->trial_policy_version_id = $trialVersion->trial_policy_version_id;
         $planVersion->save();
 
-        app(BillingCatalogService::class)->publishVersion(
-            (int) $planVersion->plan_version_id,
-            (int) $platformActor->user_id,
-        );
-
+        // Price-level overrides are mutable only while the plan version is a draft.
         $price = BillingPrice::query()
             ->where('plan_version_id', $planVersion->plan_version_id)
             ->where('currency_id', $this->currency->currency_id)
             ->where('is_active', true)
             ->firstOrFail();
-
-        $dunningVersion->policy()->update(['is_active' => true]);
         $price->dunning_policy_version_id = $dunningVersion->dunning_policy_version_id;
+        $price->trial_policy_version_id = $trialVersion->trial_policy_version_id;
         $price->save();
+
+        app(BillingCatalogService::class)->publishVersion(
+            (int) $planVersion->plan_version_id,
+            (int) $platformActor->user_id,
+        );
 
         $headers = $this->createAuthenticatedSession($platformActor)['headers'];
         $redemptionsBefore = \DB::table('billing_trial_redemptions')
