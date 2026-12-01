@@ -67,8 +67,9 @@ sync, database, beanstalkd, sqs, redis, deferred, background, and failover.
   derived from the in-app notification ID), so Laravel retries retain it.
   Pre-deployment queued payloads without this field derive a stable fallback key
   from their queue connection, queue name, and broker job ID.
-  Successful deliveries and explicit policy skips are terminal. A worker lease
-  that expires while sending becomes `uncertain`, never auto-replayed.
+  Successful deliveries and explicit policy skips are terminal. The 360-second
+  delivery lease covers the maximum 300-second queue worker timeout plus margin.
+  A worker lease that expires while sending becomes `uncertain`, never auto-replayed.
 - Daily/monthly summary SMS and low-balance alerts now reserve their
   network/date/slot atomically before side effects. A provider rejection or
   transport exception after reservation is marked `uncertain` to avoid

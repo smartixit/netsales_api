@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
  */
 class NotificationDeliveryService
 {
-    public function claim(string $deliveryKey, string $channel, int $leaseSeconds = 120): ?int
+    public function claim(string $deliveryKey, string $channel, int $leaseSeconds = 360): ?int
     {
         return DB::transaction(function () use ($deliveryKey, $channel, $leaseSeconds): ?int {
             $now = now('Asia/Aden');
