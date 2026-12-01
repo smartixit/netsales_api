@@ -119,6 +119,16 @@ class BillingSubscriptionPurchaseTest extends TestCase
         $subscription = $purchase['subscription'];
         $invoice = $purchase['invoice'];
 
+        $platformSubscription = app(BillingPlatformReadService::class)
+            ->subscriptions([
+                'network_id' => $network->network_id,
+                'all' => true,
+            ])
+            ->first();
+
+        $this->assertNotNull($platformSubscription);
+        $this->assertTrue($platformSubscription->relationLoaded('trialRedemption'));
+
         $this->assertNotNull($invoice);
         $this->assertSame(BillingSubscriptionStatus::INCOMPLETE, $subscription->status);
         $this->assertNotNull($subscription->current_period_start);
