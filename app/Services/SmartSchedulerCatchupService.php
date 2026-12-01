@@ -240,7 +240,7 @@ class SmartSchedulerCatchupService
         $lastAt = Carbon::parse((string) $latestRun->schedule_slot, 'Asia/Aden');
         $status = $latestRun->status instanceof ScheduledTaskStatus ? $latestRun->status : ScheduledTaskStatus::tryFrom((string) $latestRun->status);
         if ($lastAt->gt($now)) return [];
-        if (! $status?->isSuccess()) return [$lastAt];
+        if ($status !== null && ! $status->isTerminal()) return [$lastAt];
         $next = $this->nextScheduledOccurrence($schedule, $lastAt);
         if ($next->gt($latestDue)) return [];
         if ($type->catchUpMode() === 'coalesce') return [$latestDue];

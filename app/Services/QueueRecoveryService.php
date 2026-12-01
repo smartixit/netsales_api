@@ -240,6 +240,7 @@ class QueueRecoveryService
         };
     }
 
+    /** @param array<string, mixed> $connectionConfig */
     private function isRedisConfigured(array $connectionConfig): bool
     {
         $redisConnection = (string) ($connectionConfig['connection'] ?? 'default');

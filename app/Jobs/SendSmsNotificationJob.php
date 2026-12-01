@@ -3,7 +3,9 @@
 namespace App\Jobs;
 
 use App\Enums\SmsMessageType;
+use App\Services\NotificationDeliveryService;
 use App\Services\Support\SMSGateService;
+use Illuminate\Support\Str;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -26,20 +28,52 @@ class SendSmsNotificationJob implements ShouldQueue
         public int $ttl = 1440,
         public ?int $recipientId = null,
         public SmsMessageType|string|null $messageType = null,
-    ) {}
+        public ?string $deliveryKey = null,
+    ) {
+        $this->deliveryKey ??= (string) Str::uuid();
+    }
 
     /**
      * Execute the job.
      */
-    public function handle(SMSGateService $smsGateService): void
+    public function handle(SMSGateService $smsGateService, NotificationDeliveryService $deliveries): void
     {
-        $smsGateService->sendSms(
-            $this->phoneNumbers,
-            $this->message,
-            $this->priority,
-            $this->ttl,
-            recipientId: $this->recipientId,
-            messageType: $this->messageType,
-        );
+        $key = (string) $this->deliveryKey;
+        $token = $deliveries->claim($key, 'sms');
+        if ($token === null) {
+            return;
+        }
+
+        if (! $smsGateService->smsAllowedFor($this->recipientId, $this->messageType)) {
+            $deliveries->finish($key, 'sms', $token, 'skipped', ['reason' => 'sms_policy_disabled']);
+
+            return;
+        }
+
+        try {
+            $sent = $smsGateService->sendSms(
+                $this->phoneNumbers,
+                $this->message,
+                $this->priority,
+                $this->ttl,
+                recipientId: $this->recipientId,
+                messageType: $this->messageType,
+            );
+
+            $deliveries->finish(
+                $key,
+                'sms',
+                $token,
+                $sent ? 'sent' : 'uncertain',
+                ['provider_accepted' => $sent, 'reconciliation_required' => ! $sent]
+            );
+        } catch (\Throwable $exception) {
+            $deliveries->finish($key, 'sms', $token, 'uncertain', [
+                'error' => $exception->getMessage(),
+                'reconciliation_required' => true,
+            ]);
+
+            throw $exception;
+        }
     }
 }

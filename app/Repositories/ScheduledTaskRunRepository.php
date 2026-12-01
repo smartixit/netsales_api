@@ -171,7 +171,7 @@ class ScheduledTaskRunRepository extends BaseRepository implements ScheduledTask
                 ? $run->status
                 : ScheduledTaskStatus::tryFrom((string) $run->status);
 
-            if ($status?->isSuccess()) {
+            if ($status?->isTerminal()) {
                 return null;
             }
 

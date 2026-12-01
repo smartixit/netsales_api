@@ -31,6 +31,28 @@ interface ScheduledTaskRunRepositoryInterface extends BaseRepositoryInterface
         string $scheduleSlot = 'default'
     ): ScheduledTaskRun;
 
+    /**
+     * Claim a tenant-scoped external-delivery slot. Expired in-flight deliveries
+     * are closed as UNCERTAIN instead of being replayed automatically.
+     */
+    public function claimDeliverySlot(
+        ScheduledTaskType $taskType,
+        int $networkId,
+        string $targetDate,
+        string $scheduleSlot,
+        int $leaseSeconds = 1800
+    ): ?int;
+
+    public function finishDeliverySlot(
+        ScheduledTaskType $taskType,
+        int $networkId,
+        string $targetDate,
+        string $scheduleSlot,
+        int $leaseToken,
+        ScheduledTaskStatus $status,
+        ?array $extra = null
+    ): bool;
+
     public function getLatestScheduledSlot(ScheduledTaskType $taskType): ?ScheduledTaskRun;
 
     /**

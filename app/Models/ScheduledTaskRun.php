@@ -43,6 +43,8 @@ class ScheduledTaskRun extends Model
 
     public const STATUS_SKIPPED = ScheduledTaskStatus::SKIPPED->value;
 
+    public const STATUS_UNCERTAIN = ScheduledTaskStatus::UNCERTAIN->value;
+
     protected $fillable = [
         'task_type',
         'network_id',

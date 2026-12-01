@@ -39,6 +39,11 @@ enum ScheduledTaskStatus: string
         return in_array($this, [self::SENT, self::COMPLETED], true);
     }
 
+    public function isTerminal(): bool
+    {
+        return in_array($this, [self::SENT, self::COMPLETED, self::SKIPPED, self::UNCERTAIN], true);
+    }
+
     public function isFailed(): bool
     {
         return $this === self::FAILED;

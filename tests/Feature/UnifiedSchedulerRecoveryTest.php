@@ -117,6 +117,47 @@ class UnifiedSchedulerRecoveryTest extends TestCase
         ]);
     }
 
+
+    public function test_uncertain_external_delivery_is_terminal_and_the_scheduler_advances_to_the_next_cycle(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-02 21:00:00', 'Asia/Aden'));
+        ScheduledTaskRun::query()->create([
+            'task_type' => ScheduledTaskType::REPORTS_DAILY_SMS,
+            'network_id' => null,
+            'scope_key' => 'global',
+            'target_date' => '2026-12-01',
+            'schedule_slot' => '2026-12-01 20:00:00',
+            'status' => ScheduledTaskStatus::UNCERTAIN,
+            'lease_token' => 1,
+        ]);
+
+        $dates = [];
+        Artisan::shouldReceive('call')->once()->andReturnUsing(function (string $command, array $arguments) use (&$dates): int {
+            $this->assertSame('reports:daily-summary-sms', $command);
+            $dates[] = $arguments['--date'];
+
+            return 0;
+        });
+        Artisan::shouldReceive('output')->once()->andReturn('');
+
+        $service = new SmartSchedulerCatchupService(
+            app(\App\Interfaces\ScheduledTaskRunRepositoryInterface::class),
+            app(BackupSettingsService::class),
+            new QueueRecoveryService()
+        );
+
+        $result = $service->runAllCatchupTasks(false, 'reports:daily-summary-sms', 100, false);
+
+        $this->assertCount(1, $result['executed']);
+        $this->assertSame(['2026-12-02'], $dates);
+        $this->assertDatabaseHas('scheduled_task_runs', [
+            'task_type' => ScheduledTaskType::REPORTS_DAILY_SMS->value,
+            'scope_key' => 'global',
+            'schedule_slot' => '2026-12-01 20:00:00',
+            'status' => ScheduledTaskStatus::UNCERTAIN->value,
+        ]);
+    }
+
     public function test_occurrence_lease_is_exclusive_and_fences_a_stale_worker(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-12-01 12:00:00', 'Asia/Aden'));

@@ -35,7 +35,9 @@ class CheckLowBalanceAlerts extends Command
         $defaultThreshold = (float) systemSetting('low_balance_alert_threshold', 5000.0);
         $threshold = $this->option('threshold') !== null ? (float) $this->option('threshold') : $defaultThreshold;
         $currencySymbol = systemSetting('currency_symbol', 'ر.ي');
-        $force = (bool) $this->option('force');
+        if ($this->option('force')) {
+            $this->warn('خيار --force لا يتجاوز سجل منع التكرار؛ راجع سجل التسليم قبل أي إعادة يدوية.');
+        }
         $targetDate = $this->option('date')
             ? Carbon::parse((string) $this->option('date'), 'Asia/Aden')->toDateString()
             : $now->toDateString();
@@ -66,12 +68,13 @@ class CheckLowBalanceAlerts extends Command
                 continue;
             }
 
-            if (! $force && $taskRunRepository->wasExecuted(
+            $leaseToken = $taskRunRepository->claimDeliverySlot(
                 $taskType,
-                $network->network_id,
+                (int) $network->network_id,
                 $targetDate,
                 $scheduleSlot
-            )) {
+            );
+            if ($leaseToken === null) {
                 continue;
             }
 
@@ -121,10 +124,12 @@ class CheckLowBalanceAlerts extends Command
                 $this->line("  ✔ تم إرسال تنبيه انخفاض رصيد لـ {$posName} ({$network->network_name})");
             }
 
-            $taskRunRepository->recordRun(
+            $taskRunRepository->finishDeliverySlot(
                 taskType: $taskType,
-                networkId: $network->network_id,
+                networkId: (int) $network->network_id,
                 targetDate: $targetDate,
+                scheduleSlot: $scheduleSlot,
+                leaseToken: $leaseToken,
                 status: ScheduledTaskStatus::SENT,
                 extra: [
                     'wallets_count' => count($alertedWallets),

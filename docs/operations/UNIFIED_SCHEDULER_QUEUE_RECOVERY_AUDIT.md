@@ -58,33 +58,39 @@ sync, database, beanstalkd, sqs, redis, deferred, background, and failover.
   supervised long-running workers. Backend-specific failed-job stores still
   require their own operational retry policy; terminal `failed_jobs` records
   are not silently replayed.
+- Added `notification_deliveries`, a durable per-channel delivery ledger for
+  queued SMS, Email, and FCM jobs. The job key is generated before dispatch (or
+  derived from the in-app notification ID), so Laravel retries retain it.
+  Successful deliveries and explicit policy skips are terminal. A worker lease
+  that expires while sending becomes `uncertain`, never auto-replayed.
+- Daily/monthly summary SMS and low-balance alerts now reserve their
+  network/date/slot atomically before side effects. A provider rejection or
+  transport exception after reservation is marked `uncertain` to avoid
+  duplicate sends; `--force` intentionally does not bypass this protection.
 
 ## Important safety boundaries / remaining verification
 
-- At-least-once queue delivery means external providers must support idempotency
-  or the application must persist a delivery key before sending. A worker crash
-  after provider acceptance but before Laravel acknowledges the job can produce
-  a duplicate. This phase does not claim universal exactly-once SMS, email, or
-  FCM delivery.
+- The notification ledger provides at-most-once automatic dispatch per stable
+  job/channel key, not exactly-once provider delivery. If a worker crashes after
+  provider acceptance but before recording success, the row becomes `uncertain`
+  and requires manual/provider-side reconciliation; it is deliberately not
+  retried automatically. FCM partial success marks the whole job uncertain,
+  preventing duplicates to accepted devices but leaving failed devices for
+  reconciliation. Direct dispatches without a stable business notification ID
+  are protected across retries of that serialized job, not across independently
+  recreated duplicate dispatches.
 - Billing renewal and dunning paths use database transactions, row locks, and
   durable invoice/attempt/outbox state. Their recovery correctness still needs
   integration tests for duplicate and concurrent execution.
-- The global scheduler ledger records command slots. Per-network daily/monthly
-  summary SMS and low-balance alerts currently perform `wasExecuted` followed
-  by external send and `recordRun`; this is not an atomic claim. Concurrent
-  runners or a crash after provider acceptance but before `recordRun` can
-  duplicate a notification. These commands still need a per-scope durable
-  delivery state machine.
-- `SendEmailNotificationJob` and `SendSmsNotificationJob` currently ignore a
-  `false` result from their delivery services and have no explicit retry policy.
-  `SendFcmNotificationJob` has three tries, but `FcmService` returns failure
-  results instead of throwing and the job ignores partial-failure counts.
-  Blindly retrying an entire FCM job can duplicate pushes to tokens already
-  accepted by the provider. Per-recipient/channel delivery receipts and an
-  explicit ambiguous-outcome policy remain required.
+- Ambiguous external provider outcomes are deliberately terminal `uncertain`
+  records. The current phase prevents automatic duplicates but does not yet
+  provide an operator UI/API or automated provider reconciliation workflow.
+- FCM currently records at the job/channel level, not individually per device
+  token. A partial batch is therefore held for reconciliation rather than
+  retrying only failed tokens.
 - Billing outbox notification creation is deduplicated by `message_uuid` in
-  `outbox_notification_deliveries`; that protects the in-app record, but the
-  separately queued FCM delivery still needs channel-level delivery receipts.
+  `outbox_notification_deliveries`; the queued FCM delivery also uses the
+  durable notification channel ledger when dispatched through NotificationService.
 - The default `failover` connection can delegate to configured backends.
   Operators must supervise workers for the selected production backend; the
   bounded catch-up worker is only a fallback.
@@ -92,7 +98,7 @@ sync, database, beanstalkd, sqs, redis, deferred, background, and failover.
 
 ## Deployment sequence
 
-1. Deploy code and run `php artisan migrate --force` to add the fencing token.
+1. Deploy code and run `php artisan migrate --force` to add the delivery ledger and scheduler fencing columns.
 2. Keep a supervised queue worker for the selected durable backend.
 3. Keep the one-minute scheduler cron/daemon entry active. API activity fallback
    is not a substitute for a reliable process supervisor.
