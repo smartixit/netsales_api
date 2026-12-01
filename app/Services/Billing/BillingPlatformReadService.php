@@ -41,6 +41,7 @@ class BillingPlatformReadService
             'plan',
             'planVersion',
             'price',
+            'trialRedemption.policyVersion',
         ]);
 
         if (! empty($filters['network_id'])) {
