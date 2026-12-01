@@ -11,6 +11,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 final class BillingPlatformTrialEligibilityResource extends JsonResource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var BillingTrialEligibilityInspection $inspection */
@@ -19,7 +20,7 @@ final class BillingPlatformTrialEligibilityResource extends JsonResource
         $network = $account->network;
         $price = $inspection->price;
         $planVersion = $price->planVersion;
-        $plan = $planVersion?->plan;
+        $plan = $planVersion->plan;
         $currency = $price->currency;
         $existing = $inspection->existingSubscription;
 
@@ -27,27 +28,27 @@ final class BillingPlatformTrialEligibilityResource extends JsonResource
             'billing_account_id' => (int) $account->billing_account_id,
             'network' => [
                 'network_id' => (int) $account->network_id,
-                'network_name' => (string) ($network?->network_name ?? ''),
-                'status' => $network?->status?->value,
+                'network_name' => (string) $network->network_name,
+                'status' => $network->status,
             ],
             'plan' => [
-                'plan_id' => (int) ($planVersion?->plan_id ?? 0),
+                'plan_id' => (int) $planVersion->plan_id,
                 'plan_version_id' => (int) $price->plan_version_id,
-                'name' => (string) ($plan?->name ?? ''),
-                'version_number' => (int) ($planVersion?->version_number ?? 0),
+                'name' => (string) $plan->name,
+                'version_number' => (int) $planVersion->version_number,
             ],
             'price' => [
                 'price_id' => (int) $price->price_id,
-                'billing_interval' => $price->billing_interval?->value,
+                'billing_interval' => $price->billing_interval->value,
                 'interval_count' => (int) $price->interval_count,
                 'unit_amount_minor' => (int) $price->unit_amount_minor,
                 'setup_fee_minor' => (int) $price->setup_fee_minor,
             ],
             'currency' => [
-                'currency_id' => (int) ($currency?->currency_id ?? 0),
-                'code' => (string) ($currency?->code ?? ''),
-                'symbol' => (string) ($currency?->symbol ?? ''),
-                'decimal_places' => (int) ($currency?->decimal_places ?? 0),
+                'currency_id' => (int) $currency->currency_id,
+                'code' => (string) $currency->code,
+                'symbol' => (string) $currency->symbol,
+                'decimal_places' => (int) $currency->decimal_places,
             ],
             'trial' => [
                 'eligible' => $inspection->trialEligible,
@@ -64,9 +65,9 @@ final class BillingPlatformTrialEligibilityResource extends JsonResource
             ],
             'existing_subscription' => $existing ? [
                 'billing_subscription_id' => (int) $existing->billing_subscription_id,
-                'status' => $existing->status?->value,
-                'plan_name' => $existing->plan?->name,
-                'plan_version_number' => $existing->planVersion?->version_number,
+                'status' => $existing->status->value,
+                'plan_name' => $existing->plan->name,
+                'plan_version_number' => $existing->planVersion->version_number,
             ] : null,
             'purchase_ready' => $inspection->purchaseReady(),
             'purchase_blockers' => $inspection->purchaseBlockers,
