@@ -12,12 +12,13 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 class BillingTrialPolicyVersionResource extends JsonResource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return [
             'trial_policy_version_id' => $this->trial_policy_version_id,
             'trial_policy_id' => $this->trial_policy_id,
-            'policy_key' => $this->policy?->policy_key,
+            'policy_key' => $this->policy->policy_key,
             'version_number' => (int) $this->version_number,
             'status' => $this->status,
             'is_enabled' => (bool) $this->is_enabled,
