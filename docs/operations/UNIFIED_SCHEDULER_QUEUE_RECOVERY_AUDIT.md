@@ -10,14 +10,14 @@ The central registry is `ScheduledTaskType` (14 command-backed tasks):
 
 | Type | Command | Recovery policy |
 |---|---|---|
-| OUTBOX_PROCESS | outbox:process | replay |
-| BILLING_PROCESS_RENEWALS | billing:process-renewals | replay |
-| BILLING_PROCESS_DUNNING | billing:process-dunning | replay |
-| BILLING_RECOGNIZE_REVENUE | billing:recognize-revenue | replay |
+| OUTBOX_PROCESS | outbox:process | coalesce |
+| BILLING_PROCESS_RENEWALS | billing:process-renewals | coalesce |
+| BILLING_PROCESS_DUNNING | billing:process-dunning | coalesce |
+| BILLING_RECOGNIZE_REVENUE | billing:recognize-revenue | coalesce |
 | REPORTS_DAILY_SMS | reports:daily-summary-sms | replay |
 | REPORTS_MONTHLY_SMS | reports:monthly-summary-sms | replay |
-| ALERTS_LOW_BALANCE | alerts:low-balance | replay |
-| BACKUP_AUTO | backup:auto | replay |
+| ALERTS_LOW_BALANCE | alerts:low-balance | coalesce |
+| BACKUP_AUTO | backup:auto | coalesce |
 | CLEANUP_USER_SESSIONS | cleanup:user-sessions | coalesce |
 | CLEANUP_EXPIRED_OTP | cleanup:expired-otp | coalesce |
 | SECURITY_LIFT_BANS | security:lift-expired-bans | coalesce |
@@ -70,6 +70,9 @@ sync, database, beanstalkd, sqs, redis, deferred, background, and failover.
 
 ## Important safety boundaries / remaining verification
 
+- The central scheduler also sweeps expired network-scoped delivery leases and
+  queued notification leases, transitioning abandoned side effects to
+  `uncertain` so they are visible and cannot remain indefinitely `running`.
 - The notification ledger provides at-most-once automatic dispatch per stable
   job/channel key, not exactly-once provider delivery. If a worker crashes after
   provider acceptance but before recording success, the row becomes `uncertain`

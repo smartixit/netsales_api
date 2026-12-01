@@ -53,6 +53,8 @@ interface ScheduledTaskRunRepositoryInterface extends BaseRepositoryInterface
         ?array $extra = null
     ): bool;
 
+    public function expireStaleDeliverySlots(): int;
+
     public function getLatestScheduledSlot(ScheduledTaskType $taskType): ?ScheduledTaskRun;
 
     /**

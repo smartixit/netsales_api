@@ -79,6 +79,30 @@ class NotificationDeliveryService
         }, 3);
     }
 
+    /**
+     * Convert abandoned external side-effect leases to an explicit reconciliation state.
+     * Called by the central scheduler; never re-dispatches an ambiguous provider request.
+     */
+    public function expireStaleDeliveries(): int
+    {
+        $now = now('Asia/Aden');
+
+        return DB::table('notification_deliveries')
+            ->where('status', 'processing')
+            ->whereNotNull('locked_until')
+            ->where('locked_until', '<=', $now)
+            ->update([
+                'status' => 'uncertain',
+                'locked_until' => null,
+                'finished_at' => $now,
+                'result' => json_encode([
+                    'reason' => 'delivery_lease_expired',
+                    'reconciliation_required' => true,
+                ], JSON_THROW_ON_ERROR),
+                'updated_at' => $now,
+            ]);
+    }
+
     public function finish(
         string $deliveryKey,
         string $channel,

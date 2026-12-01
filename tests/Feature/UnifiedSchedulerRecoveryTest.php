@@ -26,7 +26,7 @@ class UnifiedSchedulerRecoveryTest extends TestCase
         }
     }
 
-    public function test_a_twenty_seven_hour_downtime_replays_all_108_quarter_hour_slots_in_bounded_ticks(): void
+    public function test_a_twenty_seven_hour_downtime_coalesces_billing_renewals_into_one_due_work_sweep(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-12-01 03:00:00', 'Asia/Aden'));
         ScheduledTaskRun::query()->create([
@@ -39,26 +39,25 @@ class UnifiedSchedulerRecoveryTest extends TestCase
             'lease_token' => 1,
         ]);
 
-        Artisan::shouldReceive('call')->times(108)->andReturn(0);
-        Artisan::shouldReceive('output')->times(108)->andReturn('');
+        $scheduledCalls = [];
+        Artisan::shouldReceive('call')->once()->andReturnUsing(function (string $command, array $arguments) use (&$scheduledCalls): int {
+            $this->assertSame('billing:process-renewals', $command);
+            $scheduledCalls[] = $arguments;
 
-        $queueRecovery = new QueueRecoveryService();
+            return 0;
+        });
+        Artisan::shouldReceive('output')->once()->andReturn('');
+
         $service = new SmartSchedulerCatchupService(
             app(\App\Interfaces\ScheduledTaskRunRepositoryInterface::class),
             app(BackupSettingsService::class),
-            $queueRecovery
+            new QueueRecoveryService()
         );
 
-        $firstTick = $service->runAllCatchupTasks(false, 'billing:process-renewals', 100, false);
-        $this->assertCount(100, $firstTick['executed']);
+        $result = $service->runAllCatchupTasks(false, 'billing:process-renewals', 100, false);
 
-        $secondTick = $service->runAllCatchupTasks(false, 'billing:process-renewals', 100, false);
-        $this->assertCount(8, $secondTick['executed']);
-
-        $this->assertSame(109, ScheduledTaskRun::query()
-            ->where('task_type', ScheduledTaskType::BILLING_PROCESS_RENEWALS)
-            ->where('scope_key', 'global')
-            ->count());
+        $this->assertCount(1, $result['executed']);
+        $this->assertCount(1, $scheduledCalls);
         $this->assertDatabaseHas('scheduled_task_runs', [
             'task_type' => ScheduledTaskType::BILLING_PROCESS_RENEWALS->value,
             'scope_key' => 'global',
@@ -68,6 +67,32 @@ class UnifiedSchedulerRecoveryTest extends TestCase
     }
 
 
+
+    public function test_expired_network_scoped_delivery_leases_are_reconciled_as_uncertain(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-01 12:00:00', 'Asia/Aden'));
+        ScheduledTaskRun::query()->create([
+            'task_type' => ScheduledTaskType::REPORTS_DAILY_SMS,
+            'network_id' => 55,
+            'scope_key' => 'network:55',
+            'target_date' => '2026-12-01',
+            'schedule_slot' => 'daily-summary',
+            'status' => ScheduledTaskStatus::RUNNING,
+            'lease_token' => 1,
+            'locked_until' => now('Asia/Aden')->subMinute(),
+        ]);
+
+        $repository = app(\App\Repositories\ScheduledTaskRunRepository::class);
+
+        $this->assertSame(1, $repository->expireStaleDeliverySlots());
+        $this->assertDatabaseHas('scheduled_task_runs', [
+            'task_type' => ScheduledTaskType::REPORTS_DAILY_SMS->value,
+            'scope_key' => 'network:55',
+            'schedule_slot' => 'daily-summary',
+            'status' => ScheduledTaskStatus::UNCERTAIN->value,
+        ]);
+        $this->assertSame(0, $repository->expireStaleDeliverySlots());
+    }
 
     public function test_agreement_expiry_is_coalesced_while_periodic_business_work_is_replayed(): void
     {

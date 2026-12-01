@@ -23,7 +23,8 @@ class SmartSchedulerCatchupService
     public function __construct(
         protected ScheduledTaskRunRepositoryInterface $taskRunRepository,
         protected BackupSettingsService $backupSettings,
-        protected QueueRecoveryService $queueRecovery
+        protected QueueRecoveryService $queueRecovery,
+        protected ?NotificationDeliveryService $notificationDeliveries = null
     ) {}
 
     /**
@@ -66,6 +67,16 @@ class SmartSchedulerCatchupService
         bool $drainQueue = true
     ): array {
         $now = Carbon::now('Asia/Aden');
+        $expiredDeliveries = ($this->notificationDeliveries ?? app(NotificationDeliveryService::class))
+            ->expireStaleDeliveries();
+        $expiredScheduledDeliveries = $this->taskRunRepository->expireStaleDeliverySlots();
+        if ($expiredDeliveries > 0 || $expiredScheduledDeliveries > 0) {
+            Log::warning('تم تحويل عمليات إرسال معلقة إلى حالة غير مؤكدة وتحتاج إلى تسوية.', [
+                'queued_deliveries' => $expiredDeliveries,
+                'scheduled_network_deliveries' => $expiredScheduledDeliveries,
+            ]);
+        }
+
         $maxTasks = max(1, min($maxTasks, 1000));
         $executedTasks = [];
         $skippedTasks = [];

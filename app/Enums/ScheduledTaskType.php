@@ -79,14 +79,14 @@ enum ScheduledTaskType: string
     public function catchUpMode(): string
     {
         return match ($this) {
+            self::REPORTS_DAILY_SMS,
+            self::REPORTS_MONTHLY_SMS => 'replay',
             self::OUTBOX_PROCESS,
             self::BILLING_PROCESS_RENEWALS,
             self::BILLING_PROCESS_DUNNING,
             self::BILLING_RECOGNIZE_REVENUE,
-            self::REPORTS_DAILY_SMS,
-            self::REPORTS_MONTHLY_SMS,
             self::ALERTS_LOW_BALANCE,
-            self::BACKUP_AUTO => 'replay',
+            self::BACKUP_AUTO,
             self::NETWORK_POS_EXPIRE_AGREEMENTS => 'coalesce',
             self::CLEANUP_USER_SESSIONS,
             self::CLEANUP_EXPIRED_OTP,

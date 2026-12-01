@@ -6,9 +6,13 @@ use App\Jobs\SendEmailNotificationJob;
 use App\Jobs\SendFcmNotificationJob;
 use App\Jobs\SendSmsNotificationJob;
 use App\Services\NotificationDeliveryService;
+use App\Services\QueueRecoveryService;
+use App\Services\SmartSchedulerCatchupService;
+use App\Services\Backup\BackupSettingsService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Artisan;
 use Tests\TestCase;
 
 class NotificationDeliveryServiceTest extends TestCase
@@ -30,6 +34,37 @@ class NotificationDeliveryServiceTest extends TestCase
             $restored = unserialize(serialize($job));
             $this->assertSame($deliveryKey, $restored->deliveryKey);
         }
+    }
+
+
+    public function test_scheduler_reconciles_expired_notification_leases_without_replaying_them(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-01 12:00:00', 'Asia/Aden'));
+        $deliveryService = app(NotificationDeliveryService::class);
+        $this->assertSame(1, $deliveryService->claim('notification:903:sms:12', 'sms', 30));
+        DB::table('notification_deliveries')
+            ->where('delivery_key', 'notification:903:sms:12')
+            ->where('channel', 'sms')
+            ->update(['locked_until' => now('Asia/Aden')->subMinute()]);
+
+        Artisan::shouldReceive('call')->once()->andReturn(0);
+        Artisan::shouldReceive('output')->once()->andReturn('');
+
+        $service = new SmartSchedulerCatchupService(
+            app(\App\Interfaces\ScheduledTaskRunRepositoryInterface::class),
+            app(\App\Services\Backup\BackupSettingsService::class),
+            new QueueRecoveryService(),
+            $deliveryService
+        );
+
+        $service->runAllCatchupTasks(false, 'reports:daily-summary-sms', 1, false);
+
+        $this->assertDatabaseHas('notification_deliveries', [
+            'delivery_key' => 'notification:903:sms:12',
+            'channel' => 'sms',
+            'status' => 'uncertain',
+        ]);
+        $this->assertNull($deliveryService->claim('notification:903:sms:12', 'sms'));
     }
 
     public function test_a_successful_external_delivery_cannot_be_claimed_or_sent_again(): void
