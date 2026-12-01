@@ -68,6 +68,15 @@ class UnifiedSchedulerRecoveryTest extends TestCase
     }
 
 
+
+    public function test_agreement_expiry_is_coalesced_while_periodic_business_work_is_replayed(): void
+    {
+        $this->assertSame('coalesce', ScheduledTaskType::NETWORK_POS_EXPIRE_AGREEMENTS->catchUpMode());
+        $this->assertSame('replay', ScheduledTaskType::BILLING_PROCESS_RENEWALS->catchUpMode());
+        $this->assertSame('replay', ScheduledTaskType::REPORTS_DAILY_SMS->catchUpMode());
+        $this->assertSame('coalesce', ScheduledTaskType::CLEANUP_USER_SESSIONS->catchUpMode());
+    }
+
     public function test_three_days_of_daily_summary_cycles_are_replayed_with_their_original_dates(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-12-04 21:00:00', 'Asia/Aden'));

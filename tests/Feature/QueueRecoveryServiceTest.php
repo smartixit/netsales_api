@@ -38,6 +38,7 @@ class QueueRecoveryServiceTest extends TestCase
                     'prefix' => 'https://sqs.us-east-1.amazonaws.com/123456789',
                     'region' => 'us-east-1',
                     'queue' => 'mail',
+                    'visibility_timeout' => 360,
                 ],
                 'deferred' => ['driver' => 'deferred'],
                 'background' => ['driver' => 'background'],
@@ -64,7 +65,7 @@ class QueueRecoveryServiceTest extends TestCase
         $this->assertCount(3, $result['skipped']);
         $this->assertSame([], $result['failed']);
         $this->assertEqualsCanonicalizing(
-            ['database', 'redis', 'beanstalkd', 'sqs'],
+            ['database', 'database', 'redis', 'beanstalkd', 'sqs'],
             array_column($result['workers_started'], 'connection')
         );
     }

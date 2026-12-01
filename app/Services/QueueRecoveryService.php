@@ -77,7 +77,7 @@ class QueueRecoveryService
 
     /**
      * @param  array<string,mixed>  $connectionConfig
-     * @param  array{processed:array<int,array<string,mixed>>,skipped:array<int,array<string,mixed>>,failed:array<int,array<string,mixed>>}  $summary
+     * @param  array{workers_started:array<int,array<string,mixed>>,skipped:array<int,array<string,mixed>>,failed:array<int,array<string,mixed>>}  $summary
      */
     private function drainOne(
         string $connectionName,

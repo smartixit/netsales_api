@@ -23,7 +23,7 @@ The central registry is `ScheduledTaskType` (14 command-backed tasks):
 | SECURITY_LIFT_BANS | security:lift-expired-bans | coalesce |
 | SYSTEM_PRUNE_LOGS | system:prune-logs | coalesce |
 | REPORTS_PURGE_EXPIRED_ARTIFACTS | reports:purge-expired-artifacts | coalesce |
-| NETWORK_POS_EXPIRE_AGREEMENTS | network-pos:expire-agreements | replay |
+| NETWORK_POS_EXPIRE_AGREEMENTS | network-pos:expire-agreements | coalesce |
 
 Five asynchronous job classes are present:
 `BuildReportRunJob`, `GenerateOperationalReportExport`,
@@ -47,9 +47,10 @@ sync, database, beanstalkd, sqs, redis, deferred, background, and failover.
   Artisan runner starts one bounded worker per configured durable connection
   and queue, capped at 60 seconds or 1,000 jobs. A job may finish its own
   configured timeout before the worker exits; the queue lease is sized for that
-  bound. The selected default connection is always included; additional local
-  Redis/Beanstalkd connections can be explicitly enabled with
-  `QUEUE_RECOVERY_CONNECTIONS`. Failover aliases are not drained separately;
+  bound. The selected default connection is always included; additional durable
+  Redis/Beanstalkd/SQS connections can be explicitly enabled with
+  `QUEUE_RECOVERY_CONNECTIONS`. SQS `SQS_VISIBILITY_TIMEOUT` must match the
+  queue's actual AWS VisibilityTimeout setting. Failover aliases are not drained separately;
   their concrete durable child connections are considered instead.
 - Durable queue connections now defer dispatch until the surrounding database
   transaction commits, preventing jobs from escaping a transaction that later
