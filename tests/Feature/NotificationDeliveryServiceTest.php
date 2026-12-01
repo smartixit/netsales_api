@@ -125,7 +125,7 @@ class NotificationDeliveryServiceTest extends TestCase
         ));
         $this->assertNull($service->claim($key, 'sms'));
 
-        Carbon::setTestNow(now('Asia/Aden')->addSeconds(31));
+        Carbon::setTestNow(now('Asia/Aden')->addSeconds(6));
 
         try {
             $secondToken = $service->claim($key, 'sms');
@@ -166,7 +166,12 @@ class NotificationDeliveryServiceTest extends TestCase
             $this->assertSame('Policy service temporarily unavailable.', $exception->getMessage());
         }
 
-        $job->handle($sms, $deliveries);
+        Carbon::setTestNow(now('Asia/Aden')->addSeconds(11));
+        try {
+            $job->handle($sms, $deliveries);
+        } finally {
+            Carbon::setTestNow();
+        }
 
         $this->assertDatabaseHas('notification_deliveries', [
             'delivery_key' => 'notification:preflight-job:sms:12',

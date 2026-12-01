@@ -131,7 +131,7 @@ class NotificationDeliveryService
             ->where('status', 'processing')
             ->update([
                 'status' => $status,
-                'locked_until' => $status === 'failed' ? $now->copy()->addSeconds(30) : null,
+                'locked_until' => $status === 'failed' ? $now->copy()->addSeconds(5) : null,
                 'finished_at' => $now,
                 'result' => json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
                 'updated_at' => $now,
