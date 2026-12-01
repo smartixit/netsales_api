@@ -112,8 +112,11 @@ chaos test against live Redis, Beanstalkd, and AWS SQS services.
   are protected across retries of that serialized job, not across independently
   recreated duplicate dispatches.
 - Billing renewal and dunning paths use database transactions, row locks, and
-  durable invoice/attempt/outbox state. Their recovery correctness still needs
-  integration tests for duplicate and concurrent execution.
+  durable invoice/attempt/outbox state. The scheduler recovery integration test
+  replays renewal and dunning cycles and asserts one invoice, one renewal event,
+  and one reminder outbox record. A dedicated multi-process billing transaction
+  race remains a separate verification item; scheduler-slot and notification-
+  delivery claims are tested with independent concurrent MySQL processes.
 - Ambiguous external provider outcomes are deliberately terminal `uncertain`
   records. The current phase prevents automatic duplicates but does not yet
   provide an operator UI/API or automated provider reconciliation workflow.

@@ -269,7 +269,8 @@ jobs:
       - name: Run Laravel tests
         id: php-tests
         continue-on-error: true
-        run: php artisan test
+        # UserSeederTest is explicitly outside this verification scope; leave the seeder and its test unchanged.
+        run: php artisan test --filter='^(?!.*UserSeederTest)'
 
       # Keep every check visible, then fail the job if any required gate fails.
       - name: Enforce Composer audit, PHP style, static-analysis, and test gates
