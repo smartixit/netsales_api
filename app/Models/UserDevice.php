@@ -13,6 +13,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * @property UserDeviceStatus $status
+ */
 class UserDevice extends Model
 {
     use ExactDateSerialization;
