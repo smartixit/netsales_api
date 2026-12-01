@@ -48,10 +48,12 @@ sync, database, beanstalkd, sqs, redis, deferred, background, and failover.
   and queue, capped at 60 seconds or 1,000 jobs. A job may finish its own
   configured timeout before the worker exits; the queue lease is sized for that
   bound. Non-durable drivers are explicitly skipped.
-- Queue recovery is a bounded fallback, not a substitute for supervised
-  long-running workers. Backend-specific failed-job stores still require their
-  own operational retry policy; this phase does not silently replay terminal
-  `failed_jobs` records.
+- Durable queue connections now defer dispatch until the surrounding database
+  transaction commits, preventing jobs from escaping a transaction that later
+  rolls back. Queue recovery is a bounded fallback, not a substitute for
+  supervised long-running workers. Backend-specific failed-job stores still
+  require their own operational retry policy; terminal `failed_jobs` records
+  are not silently replayed.
 
 ## Important safety boundaries / remaining verification
 

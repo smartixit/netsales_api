@@ -4,6 +4,12 @@ namespace Tests\Feature;
 
 use App\Services\QueueRecoveryService;
 use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Bus\Queueable;
+use Illuminate\Queue\SerializesModels;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
@@ -12,6 +18,8 @@ use Tests\TestCase;
 
 class QueueRecoveryServiceTest extends TestCase
 {
+    use DatabaseTransactions;
+
     public function test_it_drains_each_configured_durable_connection_and_skips_non_durable_drivers(): void
     {
         config([
@@ -59,6 +67,39 @@ class QueueRecoveryServiceTest extends TestCase
         );
     }
 
+
+    public function test_it_drains_a_thousand_jobs_from_a_large_backlog_and_leaves_the_remainder_queued(): void
+    {
+        config([
+            'queue.default' => 'database',
+            'queue.connections' => [
+                'database' => [
+                    'driver' => 'database',
+                    'connection' => env('DB_CONNECTION', 'mysql'),
+                    'table' => 'jobs',
+                    'queue' => 'default',
+                    'retry_after' => 360,
+                    'after_commit' => false,
+                ],
+            ],
+            'cache.default' => 'array',
+        ]);
+
+        QueueRecoveryProbeJob::$handled = 0;
+        $connection = Queue::connection('database');
+        for ($index = 0; $index < 1500; $index++) {
+            $connection->push(new QueueRecoveryProbeJob());
+        }
+
+        $this->assertSame(1500, $connection->size('default'));
+
+        $result = app(QueueRecoveryService::class)->drainConfiguredConnections();
+
+        $this->assertCount(1, $result['workers_started']);
+        $this->assertSame(1000, QueueRecoveryProbeJob::$handled);
+        $this->assertSame(500, $connection->size('default'));
+    }
+
     public function test_it_does_not_start_a_second_worker_when_the_connection_queue_lock_is_held(): void
     {
         config([
@@ -82,5 +123,23 @@ class QueueRecoveryServiceTest extends TestCase
         $this->assertSame([], $result['workers_started']);
         $this->assertSame([], $result['failed']);
         $this->assertSame('worker_already_running', $result['skipped'][0]['reason']);
+    }
+}
+
+/**
+ * Minimal queue probe used to exercise the real database queue worker in tests.
+ */
+class QueueRecoveryProbeJob implements ShouldQueue
+{
+    use Dispatchable;
+    use InteractsWithQueue;
+    use Queueable;
+    use SerializesModels;
+
+    public static int $handled = 0;
+
+    public function handle(): void
+    {
+        self::$handled++;
     }
 }
