@@ -470,7 +470,7 @@ class BillingInvoiceService
                 continue;
             }
 
-            $feature = $subscription->planVersion?->features
+            $feature = $subscription->planVersion->features
                 ->firstWhere('feature_key', $meter->meter_key);
 
             $invoice->lines()->create([

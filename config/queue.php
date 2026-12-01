@@ -41,17 +41,17 @@ return [
             'table' => env('DB_QUEUE_TABLE', 'jobs'),
             'queue' => env('DB_QUEUE', 'default'),
             // Keep queue visibility beyond the 180s operational export job timeout.
-            'retry_after' => (int) env('DB_QUEUE_RETRY_AFTER', 210),
-            'after_commit' => false,
+            'retry_after' => (int) env('DB_QUEUE_RETRY_AFTER', 360),
+            'after_commit' => true,
         ],
 
         'beanstalkd' => [
             'driver' => 'beanstalkd',
             'host' => env('BEANSTALKD_QUEUE_HOST', 'localhost'),
             'queue' => env('BEANSTALKD_QUEUE', 'default'),
-            'retry_after' => (int) env('BEANSTALKD_QUEUE_RETRY_AFTER', 210),
+            'retry_after' => (int) env('BEANSTALKD_QUEUE_RETRY_AFTER', 360),
             'block_for' => 0,
-            'after_commit' => false,
+            'after_commit' => true,
         ],
 
         'sqs' => [
@@ -60,18 +60,20 @@ return [
             'secret' => env('AWS_SECRET_ACCESS_KEY'),
             'prefix' => env('SQS_PREFIX', 'https://sqs.us-east-1.amazonaws.com/your-account-id'),
             'queue' => env('SQS_QUEUE', 'default'),
+            // Mirror the SQS queue's configured VisibilityTimeout for safe worker recovery.
+            'visibility_timeout' => (int) env('SQS_VISIBILITY_TIMEOUT', 360),
             'suffix' => env('SQS_SUFFIX'),
             'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
-            'after_commit' => false,
+            'after_commit' => true,
         ],
 
         'redis' => [
             'driver' => 'redis',
             'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
             'queue' => env('REDIS_QUEUE', 'default'),
-            'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 210),
+            'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 360),
             'block_for' => null,
-            'after_commit' => false,
+            'after_commit' => true,
         ],
 
         'deferred' => [
@@ -120,6 +122,11 @@ return [
     | Supported drivers: "database-uuids", "dynamodb", "file", "null"
     |
     */
+
+    'recovery_connections' => array_values(array_filter(array_map(
+        'trim',
+        explode(',', (string) env('QUEUE_RECOVERY_CONNECTIONS', ''))
+    ))),
 
     'failed' => [
         'driver' => env('QUEUE_FAILED_DRIVER', 'database-uuids'),

@@ -25,6 +25,7 @@ use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -203,6 +204,7 @@ class NotificationService
             }
 
             $notification = null;
+            $deliveryKey = (string) Str::uuid();
 
             // 1. قناة الإشعارات الداخلية للتطبيق (In-App Database Record)
             if ($inApp) {
@@ -215,6 +217,11 @@ class NotificationService
                     'is_read' => false,
                     'read_at' => null,
                 ]);
+            }
+
+            // Stable channel keys tie retries to the created in-app notification when available.
+            if ($notification?->notification_id !== null) {
+                $deliveryKey = 'notification:'.$notification->notification_id;
             }
 
             // 2. قناة إشعارات الدفع الفوري (FCM Push)
@@ -233,7 +240,8 @@ class NotificationService
                     title: $title ?? config('app.name', 'NetSales'),
                     body: $message,
                     data: $payloadData,
-                    image: $image
+                    image: $image,
+                    deliveryKey: $deliveryKey.':fcm:'.$user->user_id
                 );
             }
 
@@ -248,7 +256,8 @@ class NotificationService
                     message: $smsBody,
                     priority: 1,
                     recipientId: $networkId,
-                    messageType: $smsMessageType ?? SmsMessageType::ADMIN_BROADCAST
+                    messageType: $smsMessageType ?? SmsMessageType::ADMIN_BROADCAST,
+                    deliveryKey: $deliveryKey.':sms:'.$user->user_id
                 );
             }
 
@@ -259,7 +268,8 @@ class NotificationService
                     subject: $emailSubject ?: $title,
                     userName: $user->user_full_name,
                     ctaLink: $actionUrl ?: config('app.url'),
-                    body: $message
+                    body: $message,
+                    deliveryKey: $deliveryKey.':email:'.$user->user_id
                 );
             }
 
@@ -462,7 +472,7 @@ class NotificationService
             return new Collection;
         }
 
-        $users = collect();
+        $users = new Collection;
         if ($network->owner && $network->owner->isActive()) {
             $users->push($network->owner);
         }

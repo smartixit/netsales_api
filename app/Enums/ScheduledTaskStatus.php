@@ -12,6 +12,7 @@ enum ScheduledTaskStatus: string
     case COMPLETED = 'completed';
     case FAILED = 'failed';
     case SKIPPED = 'skipped';
+    case UNCERTAIN = 'uncertain';
 
     public static function values(): array
     {
@@ -31,12 +32,18 @@ enum ScheduledTaskStatus: string
             self::COMPLETED => 'مكتمل بنجاح',
             self::FAILED => 'فشل التنفيذ',
             self::SKIPPED => 'تم التجاوز',
+            self::UNCERTAIN => 'نتيجة الإرسال غير مؤكدة؛ يلزم التحقق قبل إعادة المحاولة',
         };
     }
 
     public function isSuccess(): bool
     {
         return in_array($this, [self::SENT, self::COMPLETED], true);
+    }
+
+    public function isTerminal(): bool
+    {
+        return in_array($this, [self::SENT, self::COMPLETED, self::SKIPPED, self::UNCERTAIN], true);
     }
 
     public function isFailed(): bool

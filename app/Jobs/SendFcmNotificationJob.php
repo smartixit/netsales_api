@@ -2,7 +2,9 @@
 
 namespace App\Jobs;
 
+use App\Services\NotificationDeliveryService;
 use App\Services\Support\FcmService;
+use Illuminate\Support\Str;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -46,30 +48,69 @@ class SendFcmNotificationJob implements ShouldQueue
         public array $data = [],
         public ?string $image = null,
         public array|string|null $tokens = null,
-    ) {}
+        public ?string $deliveryKey = null,
+    ) {
+        $this->deliveryKey ??= (string) Str::uuid();
+    }
 
     /**
      * Execute the job.
      */
-    public function handle(FcmService $fcmService): void
+    private function legacyDeliveryKey(): string
     {
-        if ($this->userId !== null) {
-            $fcmService->sendToUser(
-                userId: $this->userId,
-                title: $this->title,
-                body: $this->body,
-                data: $this->data,
-                image: $this->image
-            );
-        } elseif (! empty($this->tokens)) {
-            $tokensList = is_array($this->tokens) ? $this->tokens : [$this->tokens];
-            $fcmService->sendToTokens(
-                tokens: $tokensList,
-                title: $this->title,
-                body: $this->body,
-                data: $this->data,
-                image: $this->image
-            );
+        $jobId = (string) $this->job->getJobId();
+        return 'legacy:'.hash('sha256', implode('|', [
+            (string) $this->job->getConnectionName(),
+            (string) $this->job->getQueue(),
+            (string) $jobId,
+        ]));
+    }
+
+    public function handle(FcmService $fcmService, NotificationDeliveryService $deliveries): void
+    {
+        $key = $this->deliveryKey ?? $this->legacyDeliveryKey();
+        $token = $deliveries->claim($key, 'fcm');
+        if ($token === null) {
+            return;
+        }
+
+        try {
+            if ($this->userId !== null) {
+                $result = $fcmService->sendToUser(
+                    userId: $this->userId,
+                    title: $this->title,
+                    body: $this->body,
+                    data: $this->data,
+                    image: $this->image
+                );
+            } elseif (! empty($this->tokens)) {
+                $tokensList = is_array($this->tokens) ? $this->tokens : [$this->tokens];
+                $result = $fcmService->sendToTokens(
+                    tokens: $tokensList,
+                    title: $this->title,
+                    body: $this->body,
+                    data: $this->data,
+                    image: $this->image
+                );
+            } else {
+                $result = ['sent' => 0, 'failed' => 0, 'total' => 0];
+            }
+
+            $status = $result['sent'] > 0 && $result['failed'] === 0
+                ? 'sent'
+                : ($result['total'] === 0 ? 'skipped' : 'uncertain');
+
+            $deliveries->finish($key, 'fcm', $token, $status, [
+                ...$result,
+                'reconciliation_required' => $status === 'uncertain',
+            ]);
+        } catch (\Throwable $exception) {
+            $deliveries->finish($key, 'fcm', $token, 'uncertain', [
+                'error' => $exception->getMessage(),
+                'reconciliation_required' => true,
+            ]);
+
+            throw $exception;
         }
     }
 }

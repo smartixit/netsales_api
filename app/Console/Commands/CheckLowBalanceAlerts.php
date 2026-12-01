@@ -35,7 +35,9 @@ class CheckLowBalanceAlerts extends Command
         $defaultThreshold = (float) systemSetting('low_balance_alert_threshold', 5000.0);
         $threshold = $this->option('threshold') !== null ? (float) $this->option('threshold') : $defaultThreshold;
         $currencySymbol = systemSetting('currency_symbol', 'ر.ي');
-        $force = (bool) $this->option('force');
+        if ($this->option('force')) {
+            $this->warn('خيار --force لا يتجاوز سجل منع التكرار؛ راجع سجل التسليم قبل أي إعادة يدوية.');
+        }
         $targetDate = $this->option('date')
             ? Carbon::parse((string) $this->option('date'), 'Asia/Aden')->toDateString()
             : $now->toDateString();
@@ -66,22 +68,24 @@ class CheckLowBalanceAlerts extends Command
                 continue;
             }
 
-            if (! $force && $taskRunRepository->wasExecuted(
+            $leaseToken = $taskRunRepository->claimDeliverySlot(
                 $taskType,
-                $network->network_id,
+                (int) $network->network_id,
                 $targetDate,
                 $scheduleSlot
-            )) {
+            );
+            if ($leaseToken === null) {
                 continue;
             }
 
             $smsSetting = $network->smsSetting;
             $alertedWallets = [];
+            $networkDeliveryUncertain = false;
 
             foreach ($wallets as $wallet) {
                 $pos = $wallet->pos;
                 $balanceFormatted = number_format((float) $wallet->wallet_balance, 2);
-                $posName = $pos?->pos_name ?? "نقطة بيع #{$wallet->pos_id}";
+                $posName = $pos->pos_name;
 
                 $message = "⚠️ تنبيه انخفاض الرصيد:\n"
                     ."رصيد المحفظة لدى ({$posName}) في ({$network->network_name}) قد انخفض إلى: {$balanceFormatted} {$currencySymbol}.\n"
@@ -97,7 +101,11 @@ class CheckLowBalanceAlerts extends Command
                             recipientId: $network->network_id,
                             messageType: SmsMessageType::LOW_BALANCE->value
                         );
+                        if (! $smsSent) {
+                            $networkDeliveryUncertain = true;
+                        }
                     } catch (\Throwable $e) {
+                        $networkDeliveryUncertain = true;
                         $this->warn("تعذر إرسال SMS لشبكة {$network->network_name}: ".$e->getMessage());
                     }
                 }
@@ -121,16 +129,18 @@ class CheckLowBalanceAlerts extends Command
                 $this->line("  ✔ تم إرسال تنبيه انخفاض رصيد لـ {$posName} ({$network->network_name})");
             }
 
-            $taskRunRepository->recordRun(
+            $taskRunRepository->finishDeliverySlot(
                 taskType: $taskType,
-                networkId: $network->network_id,
+                networkId: (int) $network->network_id,
                 targetDate: $targetDate,
-                status: ScheduledTaskStatus::SENT,
+                scheduleSlot: $scheduleSlot,
+                leaseToken: $leaseToken,
+                status: $networkDeliveryUncertain ? ScheduledTaskStatus::UNCERTAIN : ScheduledTaskStatus::SENT,
                 extra: [
+                    'reconciliation_required' => $networkDeliveryUncertain,
                     'wallets_count' => count($alertedWallets),
                     'wallets' => $alertedWallets,
-                ],
-                scheduleSlot: $scheduleSlot
+                ]
             );
         }
 

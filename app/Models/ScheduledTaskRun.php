@@ -43,6 +43,8 @@ class ScheduledTaskRun extends Model
 
     public const STATUS_SKIPPED = ScheduledTaskStatus::SKIPPED->value;
 
+    public const STATUS_UNCERTAIN = ScheduledTaskStatus::UNCERTAIN->value;
+
     protected $fillable = [
         'task_type',
         'network_id',
@@ -55,6 +57,7 @@ class ScheduledTaskRun extends Model
         'started_at',
         'finished_at',
         'locked_until',
+        'lease_token',
     ];
 
     protected function casts(): array
@@ -69,6 +72,7 @@ class ScheduledTaskRun extends Model
             'started_at' => 'datetime',
             'finished_at' => 'datetime',
             'locked_until' => 'datetime',
+            'lease_token' => 'integer',
         ];
     }
 

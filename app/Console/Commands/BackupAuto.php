@@ -209,19 +209,19 @@ class BackupAuto extends Command
 
             // 2. إرسال SMS للـ Super Admin فقط
             if ($settings->failureSmsEnabled()) {
-                $phoneNumbers = $superAdmins->pluck('user_phone_number')
-                    ->filter()
+                $superAdminUserIds = $superAdmins->pluck('user_id')
+                    ->map(static fn ($userId): int => (int) $userId)
                     ->unique()
                     ->values()
                     ->all();
 
-                if (! empty($phoneNumbers)) {
+                if (! empty($superAdminUserIds)) {
                     $nowStr = $now->format('Y-m-d h:i A');
                     $message = "🚨 NetSales | تنبيه نهائي للنسخ الاحتياطي:\n{$reason}\n⏰ التوقيت: {$nowStr}";
                     $notificationService = app(NotificationService::class);
 
                     $notificationService->sendDirect(
-                        userId: $phoneNumbers,
+                        userId: $superAdminUserIds,
                         type: NotificationType::GENERAL_INFO,
                         push: true,
                         sms: true,

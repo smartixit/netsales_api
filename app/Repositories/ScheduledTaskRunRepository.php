@@ -121,12 +121,173 @@ class ScheduledTaskRunRepository extends BaseRepository implements ScheduledTask
         );
     }
 
+    /**
+     * Atomically reserve a tenant-scoped external delivery.
+     *
+     * Unlike scheduler commands, an expired external side-effect lease is never
+     * replayed automatically: the provider may have accepted the request before
+     * the worker died. Such a row becomes UNCERTAIN and requires reconciliation.
+     */
+    public function claimDeliverySlot(
+        ScheduledTaskType $taskType,
+        int $networkId,
+        string $targetDate,
+        string $scheduleSlot,
+        int $leaseSeconds = 1800
+    ): ?int {
+        return DB::transaction(function () use ($taskType, $networkId, $targetDate, $scheduleSlot, $leaseSeconds): ?int {
+            $now = Carbon::now('Asia/Aden');
+            $scopeKey = $this->scopeKey($networkId);
+            $inserted = DB::table($this->model->getTable())->insertOrIgnore([
+                'task_type' => $taskType->value,
+                'network_id' => $networkId,
+                'scope_key' => $scopeKey,
+                'target_date' => $targetDate,
+                'schedule_slot' => $scheduleSlot,
+                'status' => ScheduledTaskStatus::RUNNING->value,
+                'lease_token' => 1,
+                'started_at' => $now,
+                'locked_until' => $now->copy()->addSeconds(max(60, $leaseSeconds)),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            $run = $this->model->newQuery()
+                ->where('task_type', $taskType->value)
+                ->where('scope_key', $scopeKey)
+                ->whereDate('target_date', $targetDate)
+                ->where('schedule_slot', $scheduleSlot)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($inserted > 0) {
+                return (int) $run->lease_token;
+            }
+
+            $status = $run->status instanceof ScheduledTaskStatus
+                ? $run->status
+                : ScheduledTaskStatus::tryFrom((string) $run->status);
+
+            if (in_array($status, [
+                ScheduledTaskStatus::SENT,
+                ScheduledTaskStatus::COMPLETED,
+                ScheduledTaskStatus::SKIPPED,
+                ScheduledTaskStatus::UNCERTAIN,
+            ], true)) {
+                return null;
+            }
+
+            if ($status === ScheduledTaskStatus::RUNNING) {
+                if ($run->locked_until?->isFuture()) {
+                    return null;
+                }
+
+                $run->forceFill([
+                    'status' => ScheduledTaskStatus::UNCERTAIN,
+                    'finished_at' => $now,
+                    'locked_until' => null,
+                    'extra' => [
+                        'reason' => 'delivery_lease_expired',
+                        'reconciliation_required' => true,
+                    ],
+                ])->save();
+
+                return null;
+            }
+
+            if ($status === ScheduledTaskStatus::FAILED && $run->locked_until?->isFuture()) {
+                return null;
+            }
+
+            $leaseToken = (int) $run->lease_token + 1;
+            $run->forceFill([
+                'status' => ScheduledTaskStatus::RUNNING,
+                'lease_token' => $leaseToken,
+                'started_at' => $now,
+                'finished_at' => null,
+                'locked_until' => $now->copy()->addSeconds(max(60, $leaseSeconds)),
+                'sent_at' => null,
+                'extra' => null,
+            ])->save();
+
+            return $leaseToken;
+        }, 3);
+    }
+
+    public function finishDeliverySlot(
+        ScheduledTaskType $taskType,
+        int $networkId,
+        string $targetDate,
+        string $scheduleSlot,
+        int $leaseToken,
+        ScheduledTaskStatus $status,
+        ?array $extra = null
+    ): bool {
+        if (! in_array($status, [
+            ScheduledTaskStatus::SENT,
+            ScheduledTaskStatus::FAILED,
+            ScheduledTaskStatus::SKIPPED,
+            ScheduledTaskStatus::UNCERTAIN,
+        ], true)) {
+            throw new InvalidArgumentException('External delivery slots must finish in a terminal state.');
+        }
+
+        $now = Carbon::now('Asia/Aden');
+
+        return $this->model->newQuery()
+            ->where('task_type', $taskType->value)
+            ->where('scope_key', $this->scopeKey($networkId))
+            ->whereDate('target_date', $targetDate)
+            ->where('schedule_slot', $scheduleSlot)
+            ->where('lease_token', $leaseToken)
+            ->where('status', ScheduledTaskStatus::RUNNING)
+            ->update([
+                'status' => $status->value,
+                'extra' => $extra,
+                'sent_at' => $status === ScheduledTaskStatus::SENT ? $now : null,
+                'finished_at' => $now,
+                'locked_until' => $status === ScheduledTaskStatus::FAILED ? $now->copy()->addMinute() : null,
+                'updated_at' => $now,
+            ]) === 1;
+    }
+
+    public function expireStaleDeliverySlots(): int
+    {
+        $now = Carbon::now('Asia/Aden');
+
+        return DB::table($this->model->getTable())
+            ->where('scope_key', 'like', 'network:%')
+            ->where('status', ScheduledTaskStatus::RUNNING->value)
+            ->whereNotNull('locked_until')
+            ->where('locked_until', '<=', $now)
+            ->update([
+                'status' => ScheduledTaskStatus::UNCERTAIN->value,
+                'finished_at' => $now,
+                'locked_until' => null,
+                'extra' => json_encode([
+                    'reason' => 'network_delivery_lease_expired',
+                    'reconciliation_required' => true,
+                ], JSON_THROW_ON_ERROR),
+                'updated_at' => $now,
+            ]);
+    }
+
+    public function getLatestScheduledSlot(ScheduledTaskType $taskType): ?ScheduledTaskRun
+    {
+        return $this->model->newQuery()
+            ->where('task_type', $taskType->value)
+            ->where('scope_key', 'global')
+            ->where('schedule_slot', 'like', '____-__-__ __:__:__')
+            ->orderByDesc('schedule_slot')
+            ->first();
+    }
+
     public function claimScheduledSlot(
         ScheduledTaskType $taskType,
         Carbon $scheduledAt,
         int $leaseSeconds = 1800
-    ): bool {
-        return DB::transaction(function () use ($taskType, $scheduledAt, $leaseSeconds): bool {
+    ): ?int {
+        return DB::transaction(function () use ($taskType, $scheduledAt, $leaseSeconds): ?int {
             $now = Carbon::now('Asia/Aden');
             $targetDate = $scheduledAt->toDateString();
             $scheduleSlot = $scheduledAt->format('Y-m-d H:i:s');
@@ -138,6 +299,7 @@ class ScheduledTaskRunRepository extends BaseRepository implements ScheduledTask
                 'target_date' => $targetDate,
                 'schedule_slot' => $scheduleSlot,
                 'status' => ScheduledTaskStatus::RUNNING->value,
+                'lease_token' => 1,
                 'started_at' => $now,
                 'locked_until' => $now->copy()->addSeconds(max(60, $leaseSeconds)),
                 'created_at' => $now,
@@ -153,22 +315,24 @@ class ScheduledTaskRunRepository extends BaseRepository implements ScheduledTask
                 ->firstOrFail();
 
             if ($inserted > 0) {
-                return true;
+                return (int) $run->lease_token;
             }
 
             $status = $run->status instanceof ScheduledTaskStatus
                 ? $run->status
                 : ScheduledTaskStatus::tryFrom((string) $run->status);
 
-            if ($status?->isSuccess()) {
-                return false;
+            if ($status?->isTerminal()) {
+                return null;
             }
 
             if (in_array($status, [ScheduledTaskStatus::RUNNING, ScheduledTaskStatus::FAILED], true)
                 && $run->locked_until?->isFuture()) {
-                return false;
+                return null;
             }
 
+            $leaseToken = (int) $run->lease_token + 1;
+            $run->lease_token = $leaseToken;
             $run->status = ScheduledTaskStatus::RUNNING;
             $run->started_at = $now;
             $run->finished_at = null;
@@ -177,39 +341,35 @@ class ScheduledTaskRunRepository extends BaseRepository implements ScheduledTask
             $run->extra = null;
             $run->save();
 
-            return true;
+            return $leaseToken;
         }, 3);
     }
 
     public function finishScheduledSlot(
         ScheduledTaskType $taskType,
         Carbon $scheduledAt,
+        int $leaseToken,
         ScheduledTaskStatus $status,
         ?array $extra = null
-    ): void {
+    ): bool {
         $now = Carbon::now('Asia/Aden');
         $scheduleSlot = $scheduledAt->format('Y-m-d H:i:s');
 
-        /** @var ScheduledTaskRun|null $run */
-        $run = $this->model->newQuery()
+        return $this->model->newQuery()
             ->where('task_type', $taskType->value)
             ->where('scope_key', 'global')
             ->whereDate('target_date', $scheduledAt->toDateString())
             ->where('schedule_slot', $scheduleSlot)
-            ->first();
-
-        if (! $run) {
-            return;
-        }
-
-        $run->status = $status;
-        $run->extra = $extra;
-        $run->sent_at = $now;
-        $run->finished_at = $now;
-        $run->locked_until = $status === ScheduledTaskStatus::FAILED
-            ? $now->copy()->addMinute()
-            : null;
-        $run->save();
+            ->where('lease_token', $leaseToken)
+            ->where('status', ScheduledTaskStatus::RUNNING)
+            ->update([
+                'status' => $status,
+                'extra' => $extra,
+                'sent_at' => $now,
+                'finished_at' => $now,
+                'locked_until' => $status === ScheduledTaskStatus::FAILED ? $now->copy()->addMinute() : null,
+                'updated_at' => $now,
+            ]) === 1;
     }
 
     private function scopeKey(?int $networkId): string

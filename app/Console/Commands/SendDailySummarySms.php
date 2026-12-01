@@ -28,7 +28,9 @@ class SendDailySummarySms extends Command
         ScheduledTaskRunRepositoryInterface $taskRunRepository
     ): int {
         $now = Carbon::now('Asia/Aden');
-        $force = (bool) $this->option('force');
+        if ($this->option('force')) {
+            $this->warn('خيار --force لا يتجاوز سجل منع التكرار؛ راجع سجل التسليم قبل أي إعادة يدوية.');
+        }
         $dateInput = $this->option('date');
         $networkFilter = $this->option('network');
 
@@ -66,13 +68,29 @@ class SendDailySummarySms extends Command
                 continue;
             }
 
-            // فحص هل تم إرسال الملخص اليومي لهذه الشبكة في هذا التاريخ لمنع التكرار (Idempotency)
+            // لا نحجز الدورة إذا كانت سياسة SMS تمنع الإرسال قبل الوصول إلى المزود.
             $taskType = ScheduledTaskType::REPORTS_DAILY_SMS;
-            if (! $force && $taskRunRepository->wasExecuted($taskType, $network->network_id, $targetDate)) {
+            $deliverySlot = 'daily-summary';
+            if (! $smsGateService->smsAllowedFor($network->network_id, SmsMessageType::DAILY_SUMMARY)) {
                 $skippedCount++;
 
                 continue;
             }
+
+            $leaseToken = $taskRunRepository->claimDeliverySlot(
+                $taskType,
+                $network->network_id,
+                $targetDate,
+                $deliverySlot
+            );
+            if ($leaseToken === null) {
+                $skippedCount++;
+
+                continue;
+            }
+
+            $providerAttempted = false;
+            try {
 
             // تجميع العمليات المالية للشبكة في هذا اليوم عبر علاقات Eloquent
             $salesQuery = $network->saleInvoices()->whereDate('invoice_date', $targetDate);
@@ -104,7 +122,7 @@ class SendDailySummarySms extends Command
                 ."💸 إجمالي المصروفات: {$expensesFormatted} ر.ي\n"
                 ."📈 صافي النقد اليومي: {$netCashFormatted} ر.ي";
 
-            try {
+                $providerAttempted = true;
                 $success = $smsGateService->sendSms(
                     phoneNumbers: $network->network_phone_number,
                     message: $message,
@@ -113,12 +131,14 @@ class SendDailySummarySms extends Command
                     messageType: SmsMessageType::DAILY_SUMMARY->value
                 );
 
-                $status = $success ? ScheduledTaskStatus::SENT : ScheduledTaskStatus::FAILED;
+                $status = $success ? ScheduledTaskStatus::SENT : ScheduledTaskStatus::UNCERTAIN;
 
-                $taskRunRepository->recordRun(
+                $taskRunRepository->finishDeliverySlot(
                     taskType: $taskType,
                     networkId: $network->network_id,
                     targetDate: $targetDate,
+                    scheduleSlot: $deliverySlot,
+                    leaseToken: $leaseToken,
                     status: $status,
                     extra: [
                         'sales' => $salesTotal,
@@ -139,12 +159,18 @@ class SendDailySummarySms extends Command
                     $this->warn("  ✖ تعذر إرسال ملخص شبكة: {$network->network_name}");
                 }
             } catch (\Throwable $e) {
-                $taskRunRepository->recordRun(
+                $taskRunRepository->finishDeliverySlot(
                     taskType: $taskType,
                     networkId: $network->network_id,
                     targetDate: $targetDate,
-                    status: ScheduledTaskStatus::FAILED,
-                    extra: ['error' => $e->getMessage()]
+                    scheduleSlot: $deliverySlot,
+                    leaseToken: $leaseToken,
+                    status: $providerAttempted ? ScheduledTaskStatus::UNCERTAIN : ScheduledTaskStatus::FAILED,
+                    extra: [
+                        'error' => $e->getMessage(),
+                        'reconciliation_required' => $providerAttempted,
+                        'retryable_before_provider' => ! $providerAttempted,
+                    ]
                 );
 
                 $failedCount++;

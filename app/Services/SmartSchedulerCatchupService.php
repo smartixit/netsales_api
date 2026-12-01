@@ -6,11 +6,10 @@ use App\Enums\ScheduledTaskStatus;
 use App\Enums\ScheduledTaskType;
 use App\Interfaces\ScheduledTaskRunRepositoryInterface;
 use App\Services\Backup\BackupSettingsService;
+use App\Models\ScheduledTaskRun;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Queue;
 use Throwable;
 
 /**
@@ -23,7 +22,9 @@ class SmartSchedulerCatchupService
 {
     public function __construct(
         protected ScheduledTaskRunRepositoryInterface $taskRunRepository,
-        protected BackupSettingsService $backupSettings
+        protected BackupSettingsService $backupSettings,
+        protected QueueRecoveryService $queueRecovery,
+        protected ?NotificationDeliveryService $notificationDeliveries = null
     ) {}
 
     /**
@@ -39,6 +40,7 @@ class SmartSchedulerCatchupService
                 'name' => $type->label(),
                 'command' => $type->command(),
                 'schedule' => $type->schedule(),
+                'catch_up_mode' => $type->catchUpMode(),
             ];
         }
 
@@ -46,30 +48,46 @@ class SmartSchedulerCatchupService
     }
 
     /**
-     * نقطة تشغيل خفيفة لطلبات التطبيق: تعالج أقدم دورتين مستحقتين ثم محاولة Queue واحدة.
+     * HTTP activity fallback is deliberately bounded and never starts queue workers.
      */
     public function runActivityTick(): array
     {
-        return $this->runAllCatchupTasks(false, null, 2, true);
+        return $this->runAllCatchupTasks(false, null, 2, false);
     }
 
     /**
      * يشغل الدورات المستحقة بترتيب موعدها، مع إمكانية تحديد المهمة أو فرض تشغيل يدوي.
      *
-     * @return array{executed:array<string,array>,skipped:array<string,array>,server_time:string}
+     * @return array{executed:array<string,array>,skipped:array<string,array>,server_time:string,queue_recovery:array}
      */
     public function runAllCatchupTasks(
         bool $force = false,
         ?string $singleTask = null,
-        int $maxTasks = PHP_INT_MAX,
+        int $maxTasks = 100,
         bool $drainQueue = true
     ): array {
         $now = Carbon::now('Asia/Aden');
+        $expiredDeliveries = ($this->notificationDeliveries ?? app(NotificationDeliveryService::class))
+            ->expireStaleDeliveries();
+        $expiredScheduledDeliveries = $this->taskRunRepository->expireStaleDeliverySlots();
+        if ($expiredDeliveries > 0 || $expiredScheduledDeliveries > 0) {
+            Log::warning('تم تحويل عمليات إرسال معلقة إلى حالة غير مؤكدة وتحتاج إلى تسوية.', [
+                'queued_deliveries' => $expiredDeliveries,
+                'scheduled_network_deliveries' => $expiredScheduledDeliveries,
+            ]);
+        }
+
+        $maxTasks = max(1, min($maxTasks, 1000));
         $executedTasks = [];
         $skippedTasks = [];
         $dueTasks = [];
+        $tasks = $this->getTasks();
+        $selectedTasks = $singleTask === null
+            ? $tasks
+            : array_filter($tasks, fn (array $config, string $key): bool => $key === $singleTask || $config['command'] === $singleTask, ARRAY_FILTER_USE_BOTH);
+        $perTaskLimit = max(1, (int) ceil($maxTasks / max(1, count($selectedTasks))));
 
-        foreach ($this->getTasks() as $key => $config) {
+        foreach ($selectedTasks as $key => $config) {
             if ($singleTask !== null && $key !== $singleTask && $config['command'] !== $singleTask) {
                 continue;
             }
@@ -84,24 +102,11 @@ class SmartSchedulerCatchupService
             }
 
             $schedule = $config['schedule'];
-            if ($force) {
-                $scheduledOccurrences = [$now->copy()];
-            } elseif (($schedule['kind'] ?? null) === 'twice_daily') {
-                $scheduledOccurrences = [];
-                foreach ($schedule['times'] ?? [] as $time) {
-                    $occurrence = $this->atTime($now, (string) $time);
-                    if ($occurrence->lte($now)) {
-                        $scheduledOccurrences[] = $occurrence;
-                    }
-                }
-            } else {
-                $occurrence = $this->resolveScheduledOccurrence($schedule, $now);
-                $scheduledOccurrences = $occurrence === null ? [] : [$occurrence];
-            }
+            $scheduledOccurrences = $force ? [$now->copy()] : $this->scheduledOccurrences($config['type'], $schedule, $now, $perTaskLimit);
 
             foreach ($scheduledOccurrences as $scheduledAt) {
                 $dueTasks[] = [
-                    'key' => $key.'@'.$scheduledAt->format('H:i'),
+                    'key' => $key.'@'.$scheduledAt->format('Y-m-d H:i:s'),
                     'config' => $config,
                     'scheduled_at' => $scheduledAt,
                 ];
@@ -117,6 +122,7 @@ class SmartSchedulerCatchupService
         });
 
         $processedSlots = 0;
+        $blockedTypes = [];
 
         foreach ($dueTasks as $task) {
             if ($processedSlots >= max(0, $maxTasks)) {
@@ -127,13 +133,18 @@ class SmartSchedulerCatchupService
             /** @var Carbon $scheduledAt */
             $scheduledAt = $task['scheduled_at'];
             $type = $config['type'];
+            if (isset($blockedTypes[$type->value])) {
+                continue;
+            }
 
-            if (! $this->taskRunRepository->claimScheduledSlot($type, $scheduledAt)) {
+            $leaseToken = $this->taskRunRepository->claimScheduledSlot($type, $scheduledAt);
+            if ($leaseToken === null) {
                 $skippedTasks[$key] = [
                     'name' => $config['name'],
                     'reason' => 'slot_already_claimed_or_completed',
                     'scheduled_for' => $scheduledAt->toDateTimeString(),
                 ];
+                $blockedTypes[$type->value] = true;
 
                 continue;
             }
@@ -148,7 +159,7 @@ class SmartSchedulerCatchupService
                     ? ScheduledTaskStatus::COMPLETED
                     : ScheduledTaskStatus::FAILED;
 
-                $this->taskRunRepository->finishScheduledSlot($type, $scheduledAt, $status, [
+                $finished = $this->taskRunRepository->finishScheduledSlot($type, $scheduledAt, $leaseToken, $status, [
                     'command' => $config['command'],
                     'arguments' => $arguments,
                     'scheduled_for' => $scheduledAt->toDateTimeString(),
@@ -159,7 +170,7 @@ class SmartSchedulerCatchupService
                 $executedTasks[$key] = [
                     'name' => $config['name'],
                     'command' => $config['command'],
-                    'status' => $exitCode === 0 ? 'success' : 'failed',
+                    'status' => ! $finished ? 'lease_lost' : ($exitCode === 0 ? 'success' : 'failed'),
                     'exit_code' => $exitCode,
                     'output' => $output,
                     'scheduled_for' => $scheduledAt->toDateTimeString(),
@@ -181,6 +192,9 @@ class SmartSchedulerCatchupService
                 } catch (Throwable $loggingException) {
                     Log::warning('تعذر تسجيل أثر تنفيذ المهمة المجدولة: '.$loggingException->getMessage());
                 }
+                if ($exitCode !== 0 || ! $finished) {
+                    $blockedTypes[$type->value] = true;
+                }
             } catch (Throwable $exception) {
                 Log::error("فشل تنفيذ {$config['command']}: ".$exception->getMessage(), [
                     'scheduled_for' => $scheduledAt->toDateTimeString(),
@@ -191,6 +205,7 @@ class SmartSchedulerCatchupService
                     $this->taskRunRepository->finishScheduledSlot(
                         $type,
                         $scheduledAt,
+                        $leaseToken,
                         ScheduledTaskStatus::FAILED,
                         [
                             'command' => $config['command'],
@@ -210,18 +225,90 @@ class SmartSchedulerCatchupService
                     'scheduled_for' => $scheduledAt->toDateTimeString(),
                     'executed_at' => Carbon::now('Asia/Aden')->toDateTimeString(),
                 ];
+                $blockedTypes[$type->value] = true;
             }
         }
 
-        if ($drainQueue && ($drainResult = $this->drainPendingQueueJob($now)) !== null) {
-            $executedTasks['queue_worker_drain'] = $drainResult;
-        }
+        $queueRecovery = $drainQueue
+            ? $this->queueRecovery->drainConfiguredConnections()
+            : ['workers_started' => [], 'skipped' => [], 'failed' => []];
 
         return [
             'executed' => $executedTasks,
             'skipped' => $skippedTasks,
             'server_time' => $now->toDateTimeString(),
+            'queue_recovery' => $queueRecovery,
         ];
+    }
+
+    private function scheduledOccurrences(ScheduledTaskType $type, array $schedule, Carbon $now, int $limit): array
+    {
+        $latestDue = $this->resolveScheduledOccurrence($schedule, $now);
+        if ($latestDue === null) return [];
+        /** @var ScheduledTaskRun|null $latestRun */
+        $latestRun = $this->taskRunRepository->getLatestScheduledSlot($type);
+        if ($latestRun === null) return [$latestDue];
+        $lastAt = Carbon::parse((string) $latestRun->schedule_slot, 'Asia/Aden');
+        $status = $latestRun->status instanceof ScheduledTaskStatus ? $latestRun->status : ScheduledTaskStatus::tryFrom((string) $latestRun->status);
+        if ($lastAt->gt($now)) return [];
+        if ($type === ScheduledTaskType::BACKUP_AUTO && $status === ScheduledTaskStatus::FAILED) {
+            $retryAt = $this->backupSettings->runtime()['next_run_at'] ?? null;
+            if (is_string($retryAt) && $retryAt !== '' && Carbon::parse($retryAt, 'Asia/Aden')->gt($now)) {
+                return [];
+            }
+        }
+        if ($status !== null && ! $status->isTerminal()) return [$lastAt];
+        $next = $this->nextScheduledOccurrence($schedule, $lastAt);
+        if ($next->gt($latestDue)) return [];
+        if ($type->catchUpMode() === 'coalesce') return [$latestDue];
+        $slots = [];
+        while ($next->lte($latestDue) && count($slots) < $limit) {
+            $slots[] = $next;
+            $next = $this->nextScheduledOccurrence($schedule, $next);
+        }
+        return $slots;
+    }
+
+    private function nextScheduledOccurrence(array $schedule, Carbon $previous): Carbon
+    {
+        return match ($schedule['kind'] ?? null) {
+            'every_minute' => $previous->copy()->startOfMinute()->addMinute(),
+            'every_fifteen_minutes' => $previous->copy()->startOfMinute()->addMinutes(15),
+            'twice_daily' => $this->nextTwiceDaily($schedule, $previous),
+            'daily_at' => $this->atTime($previous->copy()->startOfDay()->addDay(), (string) ($schedule['time'] ?? $this->backupSettings->scheduleTime())),
+            'weekly_on' => $this->nextWeekly($schedule, $previous),
+            'monthly_on' => $this->nextMonthly($schedule, $previous),
+            default => throw new \InvalidArgumentException('Unsupported scheduled task kind.'),
+        };
+    }
+
+    private function nextTwiceDaily(array $schedule, Carbon $previous): Carbon
+    {
+        $times = array_values($schedule['times'] ?? []);
+        sort($times);
+        for ($offset = 0; $offset <= 1; $offset++) {
+            $date = $previous->copy()->startOfDay()->addDays($offset);
+            foreach ($times as $time) {
+                $candidate = $this->atTime($date, (string) $time);
+                if ($candidate->gt($previous)) return $candidate;
+            }
+        }
+        throw new \LogicException('No next twice-daily occurrence found.');
+    }
+
+    private function nextWeekly(array $schedule, Carbon $previous): Carbon
+    {
+        $date = $previous->copy()->startOfDay()->addDay();
+        $day = (int) ($schedule['day'] ?? 0);
+        while ($date->dayOfWeek !== $day) $date->addDay();
+        return $this->atTime($date, (string) ($schedule['time'] ?? '00:00'));
+    }
+
+    private function nextMonthly(array $schedule, Carbon $previous): Carbon
+    {
+        $month = $previous->copy()->startOfMonth()->addMonthNoOverflow();
+        $day = max(1, (int) ($schedule['day'] ?? 1));
+        return $this->atTime($month->day(min($day, $month->daysInMonth)), (string) ($schedule['time'] ?? '00:00'));
     }
 
     private function resolveScheduledOccurrence(array $schedule, Carbon $now): ?Carbon
@@ -304,6 +391,18 @@ class SmartSchedulerCatchupService
     private function commandArguments(ScheduledTaskType $type, Carbon $scheduledAt): array
     {
         return match ($type) {
+            ScheduledTaskType::OUTBOX_PROCESS => [
+                '--batch-size' => 500,
+                '--lease-seconds' => 60,
+            ],
+            ScheduledTaskType::BILLING_PROCESS_RENEWALS,
+            ScheduledTaskType::BILLING_PROCESS_DUNNING => [
+                '--limit' => 500,
+            ],
+            ScheduledTaskType::BILLING_RECOGNIZE_REVENUE => [
+                '--limit' => 500,
+                '--date' => $scheduledAt->toDateString(),
+            ],
             ScheduledTaskType::BACKUP_AUTO,
             ScheduledTaskType::REPORTS_DAILY_SMS => [
                 '--date' => $scheduledAt->toDateString(),
@@ -319,79 +418,4 @@ class SmartSchedulerCatchupService
         };
     }
 
-    /**
-     * يعالج عنصراً واحداً فقط في كل نبضة لتجنب تحويل طلب HTTP إلى عامل طوابير دائم.
-     *
-     * @return array<string, mixed>|null
-     */
-    protected function drainPendingQueueJob(Carbon $now): ?array
-    {
-        $connection = (string) config('queue.default');
-
-        if ($connection === '' || in_array($connection, ['sync', 'null'], true)) {
-            return null;
-        }
-
-        try {
-            if (Queue::connection($connection)->size() < 1) {
-                return null;
-            }
-        } catch (Throwable $exception) {
-            Log::warning('تعذر فحص حجم اتصال الطابور قبل التصريف: '.$exception->getMessage(), [
-                'queue_connection' => $connection,
-            ]);
-
-            return null;
-        }
-
-        try {
-            $jobLock = Cache::lock('smart_catchup_queue_worker_lock', 240);
-        } catch (Throwable $exception) {
-            Log::warning('تعذر إنشاء قفل تصريف الطابور: '.$exception->getMessage());
-
-            return null;
-        }
-
-        if (! $jobLock->get()) {
-            return null;
-        }
-
-        try {
-            $exitCode = Artisan::call('queue:work', [
-                'connection' => $connection,
-                '--once' => true,
-                '--tries' => 3,
-                '--timeout' => 60,
-                '--sleep' => 0,
-            ]);
-            $output = trim(Artisan::output());
-
-            SystemLoggerService::log(
-                module: 'scheduler',
-                action: 'queue_worker_drained',
-                newData: [
-                    'command' => 'queue:work '.$connection.' --once',
-                    'exit_code' => $exitCode,
-                    'output' => $output,
-                ]
-            );
-
-            return [
-                'name' => 'معالجة عنصر واحد من طابور المهام',
-                'command' => 'queue:work '.$connection.' --once',
-                'status' => $exitCode === 0 ? 'success' : 'failed',
-                'exit_code' => $exitCode,
-                'output' => $output,
-                'executed_at' => $now->toDateTimeString(),
-            ];
-        } catch (Throwable $exception) {
-            Log::warning('تعذر تصريف عنصر من الطابور: '.$exception->getMessage(), [
-                'trace' => $exception->getTraceAsString(),
-            ]);
-
-            return null;
-        } finally {
-            optional($jobLock)->release();
-        }
-    }
 }

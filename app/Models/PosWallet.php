@@ -15,6 +15,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 
+/**
+ * @property int $wallet_id
+ * @property int $network_id
+ * @property int $pos_id
+ * @property string $wallet_balance
+ * @property-read Network|null $network
+ * @property-read Pos|null $pos
+ */
 class PosWallet extends Model
 {
     use ExactDateSerialization;
@@ -63,11 +71,13 @@ class PosWallet extends Model
     }
 
     // Relationships
+    /** @return BelongsTo<Network, $this> */
     public function network(): BelongsTo
     {
         return $this->belongsTo(Network::class, 'network_id', 'network_id');
     }
 
+    /** @return BelongsTo<Pos, $this> */
     public function pos(): BelongsTo
     {
         return $this->belongsTo(Pos::class, 'pos_id', 'pos_id');

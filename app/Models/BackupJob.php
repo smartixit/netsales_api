@@ -10,6 +10,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+/**
+ * @property BackupStatus $status
+ * @property BackupType $backup_type
+ */
 class BackupJob extends Model
 {
     use ExactDateSerialization;
@@ -61,7 +65,7 @@ class BackupJob extends Model
 
     public function isFinalized(): bool
     {
-        return in_array($this->status, [BackupStatus::SUCCESS->value, BackupStatus::FAILED->value], true);
+        return in_array($this->status, [BackupStatus::SUCCESS, BackupStatus::FAILED], true);
     }
 
     public function scopeActive(Builder $query): Builder

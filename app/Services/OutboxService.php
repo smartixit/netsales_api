@@ -34,7 +34,7 @@ class OutboxService
     }
 
     /**
-     * حجز دفعة من الرسائل المعلقة للتنفيذ الآمن مع تخطي الصفوف المقفلة (SKIP LOCKED).
+     * حجز دفعة من الرسائل المعلقة للتنفيذ الآمن باستخدام أقفال الصفوف (FOR UPDATE) مع مهلة استئجار قابلة للاستعادة.
      *
      * @return Collection<int, OutboxMessage>
      */
@@ -45,7 +45,7 @@ class OutboxService
             $leaseExpiry = $now->copy()->addSeconds($leaseSeconds);
             $leaseToken = (string) Str::uuid();
 
-            // الاستعلام باستخدام SKIP LOCKED لمنع التنافس بين معالجي الطوابير المتعددين
+            // أقفال الصفوف تمنع معالجين من امتلاك الرسالة نفسها؛ تنتهي المهلة لتصبح قابلة للاستعادة.
             $messages = OutboxMessage::where(function ($query) use ($now) {
                 $query->where('status', 'PENDING')
                     ->orWhere(function ($q) use ($now) {

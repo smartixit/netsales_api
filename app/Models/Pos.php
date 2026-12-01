@@ -13,6 +13,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * @property int $pos_id
+ * @property-read User|null $owner
+ * @property string $pos_name
+ * @method static Builder<Pos> active()
+ */
 class Pos extends Model
 {
     use ExactDateSerialization;
@@ -66,6 +72,7 @@ class Pos extends Model
     }
 
     // Relationships
+    /** @return BelongsTo<User, $this> */
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_id', 'user_id');

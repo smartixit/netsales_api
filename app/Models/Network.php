@@ -14,6 +14,15 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * @property int $network_id
+ * @property int $owner_id
+ * @property string $network_name
+ * @property string|null $network_phone_number
+ * @property-read User|null $owner
+ * @property-read NetworkSmsSetting|null $smsSetting
+ * @method static Builder<Network> active()
+ */
 class Network extends Model
 {
     use ExactDateSerialization;
@@ -67,6 +76,7 @@ class Network extends Model
     }
 
     // Relationships
+    /** @return BelongsTo<User, $this> */
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_id', 'user_id');
@@ -237,6 +247,7 @@ class Network extends Model
         })->exists();
     }
 
+    /** @return HasOne<NetworkSmsSetting, $this> */
     public function smsSetting(): HasOne
     {
         return $this->hasOne(NetworkSmsSetting::class, 'network_id', 'network_id');

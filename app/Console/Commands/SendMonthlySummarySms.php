@@ -28,7 +28,9 @@ class SendMonthlySummarySms extends Command
         ScheduledTaskRunRepositoryInterface $taskRunRepository
     ): int {
         $now = Carbon::now('Asia/Aden');
-        $force = (bool) $this->option('force');
+        if ($this->option('force')) {
+            $this->warn('خيار --force لا يتجاوز سجل منع التكرار؛ راجع سجل التسليم قبل أي إعادة يدوية.');
+        }
         $monthInput = $this->option('month');
         $networkFilter = $this->option('network');
 
@@ -69,11 +71,27 @@ class SendMonthlySummarySms extends Command
             }
 
             $taskType = ScheduledTaskType::REPORTS_MONTHLY_SMS;
-            if (! $force && $taskRunRepository->wasExecuted($taskType, $network->network_id, $targetDate)) {
+            $deliverySlot = 'monthly-summary';
+            if (! $smsGateService->smsAllowedFor($network->network_id, SmsMessageType::MONTHLY_SUMMARY)) {
                 $skippedCount++;
 
                 continue;
             }
+
+            $leaseToken = $taskRunRepository->claimDeliverySlot(
+                $taskType,
+                $network->network_id,
+                $targetDate,
+                $deliverySlot
+            );
+            if ($leaseToken === null) {
+                $skippedCount++;
+
+                continue;
+            }
+
+            $providerAttempted = false;
+            try {
 
             // تجميع الشهر المستهدف عبر علاقات Eloquent
             $startOfMonth = $targetMonthDate->copy()->startOfMonth();
@@ -108,7 +126,7 @@ class SendMonthlySummarySms extends Command
                 ."💸 مصروفات الشهر: {$expensesFormatted} ر.ي\n"
                 ."📈 صافي النقد الشهري: {$netCashFormatted} ر.ي";
 
-            try {
+                $providerAttempted = true;
                 $success = $smsGateService->sendSms(
                     phoneNumbers: $network->network_phone_number,
                     message: $message,
@@ -117,12 +135,14 @@ class SendMonthlySummarySms extends Command
                     messageType: SmsMessageType::MONTHLY_SUMMARY->value
                 );
 
-                $status = $success ? ScheduledTaskStatus::SENT : ScheduledTaskStatus::FAILED;
+                $status = $success ? ScheduledTaskStatus::SENT : ScheduledTaskStatus::UNCERTAIN;
 
-                $taskRunRepository->recordRun(
+                $taskRunRepository->finishDeliverySlot(
                     taskType: $taskType,
                     networkId: $network->network_id,
                     targetDate: $targetDate,
+                    scheduleSlot: $deliverySlot,
+                    leaseToken: $leaseToken,
                     status: $status,
                     extra: [
                         'year_month' => $yearMonth,
@@ -143,12 +163,18 @@ class SendMonthlySummarySms extends Command
                     $this->warn("  ✖ تعذر إرسال ملخص الشهر لشبكة: {$network->network_name}");
                 }
             } catch (\Throwable $e) {
-                $taskRunRepository->recordRun(
+                $taskRunRepository->finishDeliverySlot(
                     taskType: $taskType,
                     networkId: $network->network_id,
                     targetDate: $targetDate,
-                    status: ScheduledTaskStatus::FAILED,
-                    extra: ['error' => $e->getMessage()]
+                    scheduleSlot: $deliverySlot,
+                    leaseToken: $leaseToken,
+                    status: $providerAttempted ? ScheduledTaskStatus::UNCERTAIN : ScheduledTaskStatus::FAILED,
+                    extra: [
+                        'error' => $e->getMessage(),
+                        'reconciliation_required' => $providerAttempted,
+                        'retryable_before_provider' => ! $providerAttempted,
+                    ]
                 );
                 $failedCount++;
             }
