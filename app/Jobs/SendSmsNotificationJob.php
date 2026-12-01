@@ -81,7 +81,7 @@ class SendSmsNotificationJob implements ShouldQueue
                 $sent ? 'sent' : 'uncertain',
                 ['provider_accepted' => $sent, 'reconciliation_required' => ! $sent]
             );
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             $deliveries->finish($key, 'sms', $token, $providerAttempted ? 'uncertain' : 'failed', [
                 'error' => $exception->getMessage(),
                 'reconciliation_required' => $providerAttempted,
