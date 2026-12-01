@@ -42,11 +42,11 @@ final class BillingTrialEligibilityInspector
         if (! ($planVersion instanceof BillingPlanVersion)
             || ! ($plan instanceof BillingPlan)
             || ! $price->is_active
-            || ! $price->currency->is_active
+            || ! $price->currency?->is_active
             || $planVersion->status !== BillingPlanVersionStatus::PUBLISHED
             || ! $plan->is_active
             || ($requirePublicPlan && ! $plan->is_public)
-            || $price->billing_interval->value === 'ONE_TIME') {
+            || $price->billing_interval?->value === 'ONE_TIME') {
             throw ValidationException::withMessages([
                 'price_id' => [$requirePublicPlan
                     ? 'السعر أو الخطة غير متاحين للاشتراك العام.'
@@ -66,7 +66,7 @@ final class BillingTrialEligibilityInspector
 
         $trialEnabled = $trialVersion instanceof BillingTrialPolicyVersion
             && $trialVersion->status === 'PUBLISHED'
-            && $trialVersion->policy->is_active
+            && $trialVersion->policy?->is_active
             && $trialVersion->is_enabled
             && (int) $trialVersion->duration_value > 0;
 
@@ -85,7 +85,7 @@ final class BillingTrialEligibilityInspector
 
         $dunningReady = $dunningVersion instanceof BillingDunningPolicyVersion
             && $dunningVersion->status === 'PUBLISHED'
-            && $dunningVersion->policy->is_active;
+            && $dunningVersion->policy?->is_active;
 
         $liveStatuses = array_map(
             static fn (BillingSubscriptionStatus $status): string => $status->value,
