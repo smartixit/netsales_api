@@ -86,9 +86,9 @@ confirm provider state before any operator-triggered resend.
 
 The scheduler/queue tests cover a 27-hour billing backlog, three days of daily
 summary replay, 1,500 queued jobs, an expired reserved database job, duplicate
-claims/fencing, a held queue-worker lock, and expired delivery leases. These are
-database/worker-contract integration tests; they do not constitute a distributed
-multi-host chaos test against live Redis, Beanstalkd, and AWS SQS services.
+claims/fencing, a held queue-worker lock, and expired delivery leases. These include an actual two-process MySQL claim race, alongside database/worker-
+contract integration tests. They do not constitute a distributed multi-host
+chaos test against live Redis, Beanstalkd, and AWS SQS services.
 
 ## Important safety boundaries / remaining verification
 
