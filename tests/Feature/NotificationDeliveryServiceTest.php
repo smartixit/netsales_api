@@ -125,11 +125,11 @@ class NotificationDeliveryServiceTest extends TestCase
     {
         $job = new SendSmsNotificationJob('777000000', 'retryable message', deliveryKey: 'notification:preflight-job:sms:12');
         $calls = 0;
-        $sms = \\Mockery::mock(SMSGateService::class);
+        $sms = \Mockery::mock(SMSGateService::class);
         $sms->shouldReceive('smsAllowedFor')->twice()->andReturnUsing(function () use (&$calls): bool {
             $calls++;
             if ($calls === 1) {
-                throw new \\RuntimeException('Policy service temporarily unavailable.');
+                throw new \RuntimeException('Policy service temporarily unavailable.');
             }
 
             return true;
@@ -141,7 +141,7 @@ class NotificationDeliveryServiceTest extends TestCase
         try {
             $job->handle($sms, $deliveries);
             $this->fail('The first pre-provider policy failure must be rethrown for the queue retry.');
-        } catch (\\RuntimeException $exception) {
+        } catch (\RuntimeException $exception) {
             $this->assertSame('Policy service temporarily unavailable.', $exception->getMessage());
         }
 
