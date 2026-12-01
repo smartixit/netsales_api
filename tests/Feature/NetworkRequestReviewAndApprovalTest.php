@@ -183,6 +183,43 @@ class NetworkRequestReviewAndApprovalTest extends TestCase
         );
     }
 
+    public function test_network_search_matches_network_and_owner_contact_fields(): void
+    {
+        $suffix = uniqid();
+        $pending = Network::create([
+            'owner_id' => $this->user->user_id,
+            'network_name' => 'شبكة بحث خاصة '.$suffix,
+            'network_phone_number' => '77'.random_int(1000000, 9999999),
+            'governorate_id' => 1,
+            'directorate_id' => 1,
+            'status' => NetworkStatus::PENDING,
+        ]);
+
+        $this->assertTrue(
+            Network::query()
+                ->status(NetworkStatus::PENDING)
+                ->search($suffix)
+                ->whereKey($pending->network_id)
+                ->exists(),
+        );
+
+        $this->assertTrue(
+            Network::query()
+                ->status(NetworkStatus::PENDING)
+                ->search($this->user->user_full_name)
+                ->whereKey($pending->network_id)
+                ->exists(),
+        );
+
+        $this->assertFalse(
+            Network::query()
+                ->status(NetworkStatus::PENDING)
+                ->search('not-a-real-network-query')
+                ->whereKey($pending->network_id)
+                ->exists(),
+        );
+    }
+
     public function test_pricing_preview_returns_calculated_totals_without_creating_invoices_or_modifying_request(): void
     {
         // 1. إنشاء طلب أصلي للباقة A بعدد 100 كرت
