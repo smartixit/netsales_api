@@ -66,8 +66,8 @@ final class BillingPlatformTrialEligibilityResource extends JsonResource
             'existing_subscription' => $existing ? [
                 'billing_subscription_id' => (int) $existing->billing_subscription_id,
                 'status' => $existing->status->value,
-                'plan_name' => $existing->plan->name,
-                'plan_version_number' => $existing->planVersion->version_number,
+                'plan_name' => $existing->plan?->name,
+                'plan_version_number' => $existing->planVersion?->version_number,
             ] : null,
             'purchase_ready' => $inspection->purchaseReady(),
             'purchase_blockers' => $inspection->purchaseBlockers,
