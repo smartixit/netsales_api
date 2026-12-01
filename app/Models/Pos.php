@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * @property int $pos_id
  * @property string $pos_name
- * @method static Builder active()
+ * @method static Builder<Pos> active()
  */
 class Pos extends Model
 {

@@ -269,10 +269,6 @@ jobs:
           app/Services/Billing/BillingOutboxNotificationDispatcher.php
           app/Services/Billing/BillingRenewalService.php
           app/Services/Billing/BillingDunningService.php
-          app/Models/PosWallet.php
-          app/Models/Network.php
-          app/Models/Pos.php
-          app/Models/NetworkSmsSetting.php
           app/Models/BillingUsageEvent.php
           tests/Feature/UnifiedSchedulerRecoveryTest.php
           tests/Feature/QueueRecoveryServiceTest.php

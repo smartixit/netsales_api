@@ -47,11 +47,13 @@ class BillingUsageEvent extends Model
         });
     }
 
+    /** @return BelongsTo<BillingSubscription, $this> */
     public function subscription(): BelongsTo
     {
         return $this->belongsTo(BillingSubscription::class, 'billing_subscription_id', 'billing_subscription_id');
     }
 
+    /** @return BelongsTo<BillingUsageMeter, $this> */
     public function meter(): BelongsTo
     {
         return $this->belongsTo(BillingUsageMeter::class, 'meter_id', 'meter_id');

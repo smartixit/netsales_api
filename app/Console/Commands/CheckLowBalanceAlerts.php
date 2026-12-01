@@ -85,7 +85,7 @@ class CheckLowBalanceAlerts extends Command
             foreach ($wallets as $wallet) {
                 $pos = $wallet->pos;
                 $balanceFormatted = number_format((float) $wallet->wallet_balance, 2);
-                $posName = $pos?->pos_name ?? "نقطة بيع #{$wallet->pos_id}";
+                $posName = $pos->pos_name;
 
                 $message = "⚠️ تنبيه انخفاض الرصيد:\n"
                     ."رصيد المحفظة لدى ({$posName}) في ({$network->network_name}) قد انخفض إلى: {$balanceFormatted} {$currencySymbol}.\n"

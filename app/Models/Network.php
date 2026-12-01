@@ -20,7 +20,7 @@ use Illuminate\Validation\ValidationException;
  * @property string $network_name
  * @property string|null $network_phone_number
  * @property-read NetworkSmsSetting|null $smsSetting
- * @method static Builder active()
+ * @method static Builder<Network> active()
  */
 class Network extends Model
 {
