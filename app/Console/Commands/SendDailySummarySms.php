@@ -89,6 +89,9 @@ class SendDailySummarySms extends Command
                 continue;
             }
 
+            $providerAttempted = false;
+            try {
+
             // تجميع العمليات المالية للشبكة في هذا اليوم عبر علاقات Eloquent
             $salesQuery = $network->saleInvoices()->whereDate('invoice_date', $targetDate);
 
@@ -119,7 +122,7 @@ class SendDailySummarySms extends Command
                 ."💸 إجمالي المصروفات: {$expensesFormatted} ر.ي\n"
                 ."📈 صافي النقد اليومي: {$netCashFormatted} ر.ي";
 
-            try {
+                $providerAttempted = true;
                 $success = $smsGateService->sendSms(
                     phoneNumbers: $network->network_phone_number,
                     message: $message,
@@ -162,8 +165,12 @@ class SendDailySummarySms extends Command
                     targetDate: $targetDate,
                     scheduleSlot: $deliverySlot,
                     leaseToken: $leaseToken,
-                    status: ScheduledTaskStatus::UNCERTAIN,
-                    extra: ['error' => $e->getMessage(), 'reconciliation_required' => true]
+                    status: $providerAttempted ? ScheduledTaskStatus::UNCERTAIN : ScheduledTaskStatus::FAILED,
+                    extra: [
+                        'error' => $e->getMessage(),
+                        'reconciliation_required' => $providerAttempted,
+                        'retryable_before_provider' => ! $providerAttempted,
+                    ]
                 );
 
                 $failedCount++;
