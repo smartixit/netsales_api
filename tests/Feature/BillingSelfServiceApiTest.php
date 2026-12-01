@@ -489,6 +489,28 @@ class BillingSelfServiceApiTest extends TestCase
             ->assertJsonPath('data.subscription.trial_redemption.adjustments', [])
             ->assertJsonPath('data.invoice', null);
 
+        $subscriptionId = (int) $purchase->json('data.subscription.billing_subscription_id');
+
+        $details = $this->withHeaders($headers)->getJson(
+            '/api/v1/platform/billing/subscriptions/'.$subscriptionId,
+        );
+        $details->assertOk()
+            ->assertJsonPath(
+                'data.subscription.trial_redemption.policy_version.start_trigger',
+                'FIRST_ACTIVATION',
+            )
+            ->assertJsonPath('data.subscription.trial_redemption.adjustments', []);
+
+        $subscriptions = $this->withHeaders($headers)->getJson(
+            '/api/v1/platform/billing/subscriptions?network_id='.$this->network->network_id.'&all=1',
+        );
+        $subscriptions->assertOk()
+            ->assertJsonPath(
+                'data.0.trial_redemption.policy_version.start_trigger',
+                'FIRST_ACTIVATION',
+            )
+            ->assertJsonPath('data.0.trial_redemption.adjustments', []);
+
         $this->assertSame(
             $redemptionsBefore + 1,
             \DB::table('billing_trial_redemptions')
