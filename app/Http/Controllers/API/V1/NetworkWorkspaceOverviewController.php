@@ -26,7 +26,9 @@ class NetworkWorkspaceOverviewController extends BaseController
         $overview = $this->overviewService->getOverview(
             $request->user(),
             $network,
-            $request->period()
+            $request->period(),
+            $request->fromDate(),
+            $request->toDate()
         );
 
         return $this->successResponse(

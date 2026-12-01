@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\API\V1\Network;
 
+use App\Http\Requests\Traits\LoadsCustomValidationMessages;
 use App\Models\Network;
 use App\Models\NetworkUser;
 use Illuminate\Foundation\Http\FormRequest;
@@ -10,6 +11,8 @@ use Illuminate\Validation\Rule;
 
 class NetworkWorkspaceOverviewRequest extends FormRequest
 {
+    use LoadsCustomValidationMessages;
+
     public function authorize(): bool
     {
         $user = $this->user();
@@ -45,12 +48,28 @@ class NetworkWorkspaceOverviewRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'period' => ['sometimes', 'string', Rule::in(['7d', '30d', '90d', '12m'])],
+            'period' => ['sometimes', 'string', Rule::in(['7d', '30d', '90d', '6m', '12m', 'this_year', 'custom'])],
+            'from' => ['nullable', 'date', 'required_if:period,custom'],
+            'to' => ['nullable', 'date', 'required_if:period,custom', 'after_or_equal:from'],
         ];
     }
 
     public function period(): string
     {
         return (string) $this->validated('period', '30d');
+    }
+
+    public function fromDate(): ?string
+    {
+        $raw = $this->validated('from');
+
+        return is_string($raw) && trim($raw) !== '' ? trim($raw) : null;
+    }
+
+    public function toDate(): ?string
+    {
+        $raw = $this->validated('to');
+
+        return is_string($raw) && trim($raw) !== '' ? trim($raw) : null;
     }
 }

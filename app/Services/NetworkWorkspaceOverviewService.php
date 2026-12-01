@@ -22,11 +22,16 @@ class NetworkWorkspaceOverviewService
      *
      * @return array<string, mixed>
      */
-    public function getOverview(User $user, Network $network, string $period): array
-    {
+    public function getOverview(
+        User $user,
+        Network $network,
+        string $period,
+        ?string $customFrom = null,
+        ?string $customTo = null
+    ): array {
         $now = CarbonImmutable::now(self::TIMEZONE);
-        $days = $this->periodDays($period);
-        $from = $now->subDays($days - 1)->startOfDay();
+        [$from, $to, $days] = $this->resolvePeriodWindow($now, $period, $customFrom, $customTo);
+        $granularity = $days > 90 ? 'month' : 'day';
         $networkId = (int) $network->network_id;
         $can = static fn (string $permission): bool => $user->hasPermission($permission, $networkId);
 
@@ -127,10 +132,15 @@ class NetworkWorkspaceOverviewService
             ];
         }
 
+        $salesTotal = 0.0;
+        $paidTotal = 0.0;
+        $outstandingTotal = 0.0;
+        $salesSeriesByBucket = [];
+
         if ($can('sales.view')) {
             $sales = SaleInvoice::query()
                 ->where('network_id', $networkId)
-                ->whereBetween('invoice_date', [$from, $now])
+                ->whereBetween('invoice_date', [$from, $to])
                 ->selectRaw(
                     'COUNT(*) as invoice_count,
                     COALESCE(SUM(invoice_total_amount), 0) as total_amount,
@@ -139,9 +149,10 @@ class NetworkWorkspaceOverviewService
                 )
                 ->first();
 
-            $currentTotal = (float) ($sales?->total_amount ?? 0);
+            $salesTotal = (float) ($sales?->total_amount ?? 0);
+            $paidTotal = (float) ($sales?->paid_amount ?? 0);
+            $outstandingTotal = (float) ($sales?->outstanding_amount ?? 0);
 
-            // حساب المبيعات للفترة السابقة المماثلة لحساب نسبة النمو الحقيقية
             $previousFrom = $from->subDays($days);
             $previousTotal = (float) SaleInvoice::query()
                 ->where('network_id', $networkId)
@@ -149,10 +160,9 @@ class NetworkWorkspaceOverviewService
                 ->sum('invoice_total_amount');
 
             $growthRate = $previousTotal > 0
-                ? round((($currentTotal - $previousTotal) / $previousTotal) * 100, 1)
-                : ($currentTotal > 0 ? 100.0 : 0.0);
+                ? round((($salesTotal - $previousTotal) / $previousTotal) * 100, 1)
+                : ($salesTotal > 0 ? 100.0 : 0.0);
 
-            // حساب مبيعات اليوم ومقارنتها بالأمس بشكل فوري ودقيق
             $todayStart = $now->startOfDay();
             $yesterdayStart = $now->subDay()->startOfDay();
             $yesterdayEnd = $now->subDay()->endOfDay();
@@ -175,26 +185,45 @@ class NetworkWorkspaceOverviewService
                 ? round((($todayTotal - $yesterdayTotal) / $yesterdayTotal) * 100, 1)
                 : ($todayTotal > 0 ? 100.0 : 0.0);
 
-            $trend = DB::table('sale_invoices')
+            $dateExpr = $granularity === 'month'
+                ? "DATE_FORMAT(invoice_date, '%Y-%m')"
+                : 'DATE(invoice_date)';
+
+            $trendRows = SaleInvoice::query()
                 ->where('network_id', $networkId)
-                ->whereBetween('invoice_date', [$from, $now])
-                ->groupBy(DB::raw('DATE(invoice_date)'))
-                ->orderBy(DB::raw('DATE(invoice_date)'), 'asc')
-                ->selectRaw('DATE(invoice_date) as date, COUNT(*) as count, COALESCE(SUM(invoice_total_amount), 0) as total')
-                ->get()
-                ->map(fn ($row) => [
-                    'date' => (string) $row->date,
+                ->whereBetween('invoice_date', [$from, $to])
+                ->groupBy(DB::raw($dateExpr))
+                ->orderBy(DB::raw($dateExpr), 'asc')
+                ->selectRaw(
+                    "{$dateExpr} as bucket,
+                    COUNT(*) as count,
+                    COALESCE(SUM(invoice_total_amount), 0) as total,
+                    COALESCE(SUM(paid_amount), 0) as paid_amount,
+                    COALESCE(SUM(remaining_amount), 0) as outstanding_amount"
+                )
+                ->get();
+
+            $trend = [];
+            foreach ($trendRows as $row) {
+                $bucket = (string) $row->bucket;
+                $salesSeriesByBucket[$bucket] = [
                     'count' => (int) $row->count,
                     'total' => (float) $row->total,
-                ])
-                ->values()
-                ->all();
+                    'paid' => (float) $row->paid_amount,
+                    'outstanding' => (float) $row->outstanding_amount,
+                ];
+                $trend[] = [
+                    'date' => $bucket,
+                    'count' => (int) $row->count,
+                    'total' => (float) $row->total,
+                ];
+            }
 
             $metrics['sales'] = [
                 'invoice_count' => (int) ($sales?->invoice_count ?? 0),
-                'total_amount' => $this->formatAmount($sales?->total_amount),
-                'paid_amount' => $this->formatAmount($sales?->paid_amount),
-                'outstanding_amount' => $this->formatAmount($sales?->outstanding_amount),
+                'total_amount' => $this->formatAmount($salesTotal),
+                'paid_amount' => $this->formatAmount($paidTotal),
+                'outstanding_amount' => $this->formatAmount($outstandingTotal),
                 'growth_rate' => $growthRate,
                 'trend' => $trend,
                 'today_sales' => [
@@ -206,19 +235,81 @@ class NetworkWorkspaceOverviewService
             ];
         }
 
+        $expensesTotal = 0.0;
+        $expensesSeriesByBucket = [];
+
         if ($can('expenses.view')) {
             $expenses = Expense::query()
                 ->where('network_id', $networkId)
-                ->whereBetween('expense_date', [$from, $now])
+                ->whereBetween('expense_date', [$from, $to])
                 ->selectRaw(
                     'COUNT(*) as expense_count,
                     COALESCE(SUM(expense_total_amount), 0) as total_amount'
                 )
                 ->first();
 
+            $expensesTotal = (float) ($expenses?->total_amount ?? 0);
+
             $metrics['expenses'] = [
                 'count' => (int) ($expenses?->expense_count ?? 0),
-                'total_amount' => $this->formatAmount($expenses?->total_amount),
+                'total_amount' => $this->formatAmount($expensesTotal),
+            ];
+
+            $expenseDateExpr = $granularity === 'month'
+                ? "DATE_FORMAT(expense_date, '%Y-%m')"
+                : 'DATE(expense_date)';
+
+            $expenseRows = Expense::query()
+                ->where('network_id', $networkId)
+                ->whereBetween('expense_date', [$from, $to])
+                ->groupBy(DB::raw($expenseDateExpr))
+                ->orderBy(DB::raw($expenseDateExpr), 'asc')
+                ->selectRaw("{$expenseDateExpr} as bucket, COALESCE(SUM(expense_total_amount), 0) as total")
+                ->get();
+
+            foreach ($expenseRows as $row) {
+                $expensesSeriesByBucket[(string) $row->bucket] = (float) $row->total;
+            }
+        }
+
+        if ($can('sales.view') || $can('expenses.view')) {
+            $buckets = array_values(array_unique(array_merge(
+                array_keys($salesSeriesByBucket),
+                array_keys($expensesSeriesByBucket)
+            )));
+            sort($buckets);
+
+            $analyticsTrend = [];
+            foreach ($buckets as $bucket) {
+                $s = $salesSeriesByBucket[$bucket] ?? ['count' => 0, 'total' => 0.0, 'paid' => 0.0, 'outstanding' => 0.0];
+                $exp = $expensesSeriesByBucket[$bucket] ?? 0.0;
+                $net = $s['total'] - $exp;
+
+                $analyticsTrend[] = [
+                    'period' => $bucket,
+                    'granularity' => $granularity,
+                    'invoice_count' => $s['count'],
+                    'sales_total' => round($s['total'], 2),
+                    'paid_amount' => round($s['paid'], 2),
+                    'outstanding_amount' => round($s['outstanding'], 2),
+                    'expenses_total' => round($exp, 2),
+                    'net_cashflow' => round($net, 2),
+                ];
+            }
+
+            $netCashflow = $salesTotal - $expensesTotal;
+            $collectionRate = $salesTotal > 0 ? round(($paidTotal / $salesTotal) * 100, 1) : 0.0;
+            $expenseRatio = $salesTotal > 0 ? round(($expensesTotal / $salesTotal) * 100, 1) : 0.0;
+
+            $metrics['analytics_trend'] = $analyticsTrend;
+            $metrics['financial_breakdown'] = [
+                'sales_total' => $this->formatAmount($salesTotal),
+                'collected_amount' => $this->formatAmount($paidTotal),
+                'outstanding_amount' => $this->formatAmount($outstandingTotal),
+                'expenses_amount' => $this->formatAmount($expensesTotal),
+                'net_cashflow' => $this->formatAmount($netCashflow),
+                'collection_rate' => $collectionRate,
+                'expense_ratio' => $expenseRatio,
             ];
         }
 
@@ -254,9 +345,10 @@ class NetworkWorkspaceOverviewService
             'timezone' => self::TIMEZONE,
             'period' => [
                 'key' => $period,
+                'granularity' => $granularity,
                 'days' => $days,
                 'from' => $from->toIso8601String(),
-                'to' => $now->toIso8601String(),
+                'to' => $to->toIso8601String(),
             ],
             'network' => $network,
             'metrics' => $metrics,
@@ -264,14 +356,39 @@ class NetworkWorkspaceOverviewService
         ];
     }
 
-    private function periodDays(string $period): int
-    {
-        return match ($period) {
+    /**
+     * @return array{0: CarbonImmutable, 1: CarbonImmutable, 2: int}
+     */
+    private function resolvePeriodWindow(
+        CarbonImmutable $now,
+        string $period,
+        ?string $customFrom,
+        ?string $customTo
+    ): array {
+        if ($period === 'custom' && $customFrom !== null && $customTo !== null) {
+            $from = CarbonImmutable::parse($customFrom, self::TIMEZONE)->startOfDay();
+            $to = CarbonImmutable::parse($customTo, self::TIMEZONE)->endOfDay();
+            $days = max(1, (int) $from->diffInDays($to) + 1);
+
+            return [$from, $to, $days];
+        }
+
+        if ($period === 'this_year') {
+            $from = $now->startOfYear()->startOfDay();
+            $days = max(1, (int) $from->diffInDays($now) + 1);
+
+            return [$from, $now, $days];
+        }
+
+        $days = match ($period) {
             '7d' => 7,
             '90d' => 90,
+            '6m' => 180,
             '12m' => 365,
             default => 30,
         };
+
+        return [$now->subDays($days - 1)->startOfDay(), $now, $days];
     }
 
     private function formatAmount(mixed $amount): string
