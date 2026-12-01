@@ -10,13 +10,19 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Artisan::command('billing:process-renewals', function (BillingRenewalService $renewals) {
-    $result = $renewals->processDueSubscriptions((int) config('billing.renewal_batch_size', 100));
+Artisan::command('billing:process-renewals {--limit= : Maximum due subscriptions per run}', function (BillingRenewalService $renewals) {
+    $limit = $this->option('limit') !== null
+        ? max(1, min(500, (int) $this->option('limit')))
+        : (int) config('billing.renewal_batch_size', 100);
+    $result = $renewals->processDueSubscriptions($limit);
     $this->info("تم إنشاء {$result['renewal_invoices_created']} فاتورة تجديد وإنهاء {$result['subscriptions_cancelled']} اشتراكاً عند نهاية الفترة.");
 })->purpose('إصدار فواتير التجديد وتحويل التجارب المنتهية وفق دورة الاشتراك الجديدة');
 
-Artisan::command('billing:process-dunning', function (BillingDunningService $dunning) {
-    $result = $dunning->process((int) config('billing.dunning_batch_size', 100));
+Artisan::command('billing:process-dunning {--limit= : Maximum due dunning records per run}', function (BillingDunningService $dunning) {
+    $limit = $this->option('limit') !== null
+        ? max(1, min(500, (int) $this->option('limit')))
+        : (int) config('billing.dunning_batch_size', 100);
+    $result = $dunning->process($limit);
     $this->info("تم إدراج {$result['reminders_queued']} تذكيراً بالفواتير و{$result['renewal_alerts_queued']} تنبيهاً بالتجديد في Outbox وتعليق {$result['subscriptions_suspended']} اشتراكاً بعد انتهاء السماح.");
 })->purpose('معالجة التذكيرات المالية وفترات السماح والتنبيهات');
 

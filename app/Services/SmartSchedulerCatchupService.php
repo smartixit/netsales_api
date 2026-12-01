@@ -385,6 +385,18 @@ class SmartSchedulerCatchupService
     private function commandArguments(ScheduledTaskType $type, Carbon $scheduledAt): array
     {
         return match ($type) {
+            ScheduledTaskType::OUTBOX_PROCESS => [
+                '--batch-size' => 500,
+                '--lease-seconds' => 60,
+            ],
+            ScheduledTaskType::BILLING_PROCESS_RENEWALS,
+            ScheduledTaskType::BILLING_PROCESS_DUNNING => [
+                '--limit' => 500,
+            ],
+            ScheduledTaskType::BILLING_RECOGNIZE_REVENUE => [
+                '--limit' => 500,
+                '--date' => $scheduledAt->toDateString(),
+            ],
             ScheduledTaskType::BACKUP_AUTO,
             ScheduledTaskType::REPORTS_DAILY_SMS => [
                 '--date' => $scheduledAt->toDateString(),

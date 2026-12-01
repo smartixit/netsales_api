@@ -58,6 +58,7 @@ class UnifiedSchedulerRecoveryTest extends TestCase
 
         $this->assertCount(1, $result['executed']);
         $this->assertCount(1, $scheduledCalls);
+        $this->assertSame([['--limit' => 500]], $scheduledCalls);
         $this->assertDatabaseHas('scheduled_task_runs', [
             'task_type' => ScheduledTaskType::BILLING_PROCESS_RENEWALS->value,
             'scope_key' => 'global',
@@ -115,6 +116,34 @@ class UnifiedSchedulerRecoveryTest extends TestCase
 
         $this->assertSame('replay', ScheduledTaskType::REPORTS_DAILY_SMS->catchUpMode());
         $this->assertSame('replay', ScheduledTaskType::REPORTS_MONTHLY_SMS->catchUpMode());
+    }
+
+
+    public function test_backlog_commands_use_their_maximum_safe_batch_sizes(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-01 12:00:00', 'Asia/Aden'));
+        $calls = [];
+
+        Artisan::shouldReceive('call')->times(3)->andReturnUsing(function (string $command, array $arguments) use (&$calls): int {
+            $calls[$command] = $arguments;
+
+            return 0;
+        });
+        Artisan::shouldReceive('output')->times(3)->andReturn('');
+
+        $service = new SmartSchedulerCatchupService(
+            app(\App\Interfaces\ScheduledTaskRunRepositoryInterface::class),
+            app(BackupSettingsService::class),
+            new QueueRecoveryService()
+        );
+
+        $service->runAllCatchupTasks(false, 'outbox:process', 100, false);
+        $service->runAllCatchupTasks(false, 'billing:process-renewals', 100, false);
+        $service->runAllCatchupTasks(false, 'billing:recognize-revenue', 100, false);
+
+        $this->assertSame(['--batch-size' => 500, '--lease-seconds' => 60], $calls['outbox:process']);
+        $this->assertSame(['--limit' => 500], $calls['billing:process-renewals']);
+        $this->assertSame(['--limit' => 500, '--date' => '2026-12-01'], $calls['billing:recognize-revenue']);
     }
 
     public function test_three_days_of_daily_summary_cycles_are_replayed_with_their_original_dates(): void

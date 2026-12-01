@@ -47,7 +47,11 @@ sync, database, beanstalkd, sqs, redis, deferred, background, and failover.
   Artisan runner starts one bounded worker per configured durable connection
   and queue, capped at 60 seconds or 1,000 jobs. A job may finish its own
   configured timeout before the worker exits; the queue lease is sized for that
-  bound. The selected default connection is always included; additional durable
+  bound. Catch-up invocations raise bounded batch sizes for outbox processing and
+  billing renewal/dunning/revenue-recognition sweeps to 500 records per run
+  (each command/service retains its own 500-item safety cap), preventing large
+  backlogs from being limited to small interactive defaults. The selected
+  default connection is always included; additional durable
   Redis/Beanstalkd/SQS connections can be explicitly enabled with
   `QUEUE_RECOVERY_CONNECTIONS`. SQS `SQS_VISIBILITY_TIMEOUT` must match the
   queue's actual AWS VisibilityTimeout setting. Failover aliases are not drained separately;
