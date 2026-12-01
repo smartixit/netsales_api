@@ -109,25 +109,33 @@ class NotificationDeliveryServiceTest extends TestCase
         }
     }
 
-    public function test_a_pre_provider_failure_can_be_reclaimed_without_replaying_a_provider_call(): void
+    public function test_a_pre_provider_failure_is_reclaimed_after_its_short_retry_cooldown(): void
     {
         $service = app(NotificationDeliveryService::class);
-        $firstToken = $service->claim('notification:preflight:sms:12', 'sms');
+        $key = 'notification:preflight:sms:12';
+        $firstToken = $service->claim($key, 'sms');
 
         $this->assertSame(1, $firstToken);
         $this->assertTrue($service->finish(
-            'notification:preflight:sms:12',
+            $key,
             'sms',
             (int) $firstToken,
             'failed',
             ['retryable_before_provider' => true]
         ));
+        $this->assertNull($service->claim($key, 'sms'));
 
-        $secondToken = $service->claim('notification:preflight:sms:12', 'sms');
+        \\Carbon\\Carbon::setTestNow(now('Asia/Aden')->addSeconds(31));
 
-        $this->assertSame(2, $secondToken);
+        try {
+            $secondToken = $service->claim($key, 'sms');
+            $this->assertSame(2, $secondToken);
+        } finally {
+            \\Carbon\\Carbon::setTestNow();
+        }
+
         $this->assertDatabaseHas('notification_deliveries', [
-            'delivery_key' => 'notification:preflight:sms:12',
+            'delivery_key' => $key,
             'channel' => 'sms',
             'status' => 'processing',
             'lease_token' => 2,

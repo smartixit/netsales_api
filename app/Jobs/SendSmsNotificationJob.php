@@ -17,18 +17,6 @@ class SendSmsNotificationJob implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     /**
-     * Retry transient failures that occur before the SMS provider is invoked.
-     * Once provider dispatch begins, the delivery ledger moves to UNCERTAIN
-     * and these retries become no-ops rather than duplicate external messages.
-     */
-    public int $tries = 3;
-
-    /** @var array<int, int> */
-    public array $backoff = [10, 30];
-
-    public int $timeout = 60;
-
-    /**
      * Create a new job instance.
      *
      * @param  string|array<int, string>  $phoneNumbers  One or more destination phone numbers.
