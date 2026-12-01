@@ -413,6 +413,10 @@ class BillingSelfServiceApiTest extends TestCase
             ->where('is_active', true)
             ->firstOrFail();
 
+        $dunningVersion->policy()->update(['is_active' => true]);
+        $price->dunning_policy_version_id = $dunningVersion->dunning_policy_version_id;
+        $price->save();
+
         $headers = $this->createAuthenticatedSession($platformActor)['headers'];
         $redemptionsBefore = \DB::table('billing_trial_redemptions')
             ->where('network_id', $this->network->network_id)
@@ -437,9 +441,9 @@ class BillingSelfServiceApiTest extends TestCase
             ->assertJsonPath('data.trial.policy.start_trigger', 'FIRST_ACTIVATION')
             ->assertJsonPath('data.trial.policy.eligibility_mode', 'NEW_NETWORK')
             ->assertJsonPath('data.trial.policy.redemption_scope', 'NETWORK')
-            ->assertJsonPath('data.dunning.ready', false)
-            ->assertJsonPath('data.purchase_ready', false)
-            ->assertJsonPath('data.purchase_blockers.0', 'DUNNING_POLICY_UNAVAILABLE')
+            ->assertJsonPath('data.dunning.ready', true)
+            ->assertJsonPath('data.purchase_ready', true)
+            ->assertJsonPath('data.purchase_blockers', [])
             ->assertJsonPath('data.existing_subscription', null);
 
         $this->assertSame(
