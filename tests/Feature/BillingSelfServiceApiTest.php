@@ -491,13 +491,13 @@ class BillingSelfServiceApiTest extends TestCase
 
         $this->assertSame(
             $redemptionsBefore + 1,
-            \\DB::table('billing_trial_redemptions')
+            \DB::table('billing_trial_redemptions')
                 ->where('network_id', $this->network->network_id)
                 ->count(),
         );
         $this->assertSame(
             $subscriptionsBefore + 1,
-            \\DB::table('billing_subscriptions')
+            \DB::table('billing_subscriptions')
                 ->where('billing_account_id', $this->account->billing_account_id)
                 ->count(),
         );
