@@ -39,6 +39,7 @@ class NetworkSmsSettingResource extends JsonResource
                 'has_api_token' => ! empty($this->api_token),
                 'username' => $this->username,
                 'has_password' => ! empty($this->password),
+                'password' => $this->password,
                 'device_id' => $this->device_id,
                 'sim_number' => (int) ($this->sim_number ?? 1),
                 'skip_phone_validation' => (bool) ($this->skip_phone_validation ?? false),
