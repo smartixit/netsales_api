@@ -6,6 +6,7 @@ use App\Jobs\SendEmailNotificationJob;
 use App\Jobs\SendFcmNotificationJob;
 use App\Jobs\SendSmsNotificationJob;
 use App\Services\NotificationDeliveryService;
+use App\Services\Support\SMSGateService;
 use App\Services\QueueRecoveryService;
 use App\Services\SmartSchedulerCatchupService;
 use App\Services\Backup\BackupSettingsService;
@@ -65,6 +66,34 @@ class NotificationDeliveryServiceTest extends TestCase
             'status' => 'uncertain',
         ]);
         $this->assertNull($deliveryService->claim('notification:903:sms:12', 'sms'));
+    }
+
+
+    public function test_legacy_queued_sms_payload_uses_its_broker_job_id_as_a_stable_delivery_key(): void
+    {
+        $job = new SendSmsNotificationJob('777000000', 'legacy message');
+        $job->deliveryKey = null;
+
+        $queueJob = \Mockery::mock(\Illuminate\Contracts\Queue\Job::class);
+        $queueJob->shouldReceive('getJobId')->twice()->andReturn('legacy-job-42');
+        $queueJob->shouldReceive('getConnectionName')->twice()->andReturn('database');
+        $queueJob->shouldReceive('getQueue')->twice()->andReturn('default');
+        $job->setJob($queueJob);
+
+        $sms = \Mockery::mock(SMSGateService::class);
+        $sms->shouldReceive('smsAllowedFor')->once()->with(null, null)->andReturn(true);
+        $sms->shouldReceive('sendSms')->once()->andReturn(true);
+
+        $deliveries = app(NotificationDeliveryService::class);
+        $job->handle($sms, $deliveries);
+        $job->handle($sms, $deliveries);
+
+        $expectedKey = 'legacy:'.hash('sha256', 'database|default|legacy-job-42');
+        $this->assertDatabaseHas('notification_deliveries', [
+            'delivery_key' => $expectedKey,
+            'channel' => 'sms',
+            'status' => 'sent',
+        ]);
     }
 
     public function test_a_successful_external_delivery_cannot_be_claimed_or_sent_again(): void
