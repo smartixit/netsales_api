@@ -465,6 +465,43 @@ class BillingSelfServiceApiTest extends TestCase
                 ->where('billing_account_id', $this->account->billing_account_id)
                 ->count(),
         );
+        // Preview must remain side-effect free; only the following explicit
+        // purchase may reserve the trial and return the policy snapshot.
+        $purchase = $this->withHeaders($headers)->postJson(
+            '/api/v1/platform/billing/subscriptions',
+            [
+                'billing_account_id' => $this->account->billing_account_id,
+                'price_id' => $price->price_id,
+            ],
+        );
+
+        $purchase->assertCreated()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.subscription.trial_redemption.status', 'RESERVED')
+            ->assertJsonPath(
+                'data.subscription.trial_redemption.policy_version.start_trigger',
+                'FIRST_ACTIVATION',
+            )
+            ->assertJsonPath(
+                'data.subscription.trial_redemption.policy_version.duration_unit',
+                'DAY',
+            )
+            ->assertJsonPath('data.subscription.trial_redemption.adjustments', [])
+            ->assertJsonPath('data.invoice', null);
+
+        $this->assertSame(
+            $redemptionsBefore + 1,
+            \\DB::table('billing_trial_redemptions')
+                ->where('network_id', $this->network->network_id)
+                ->count(),
+        );
+        $this->assertSame(
+            $subscriptionsBefore + 1,
+            \\DB::table('billing_subscriptions')
+                ->where('billing_account_id', $this->account->billing_account_id)
+                ->count(),
+        );
+
     }
 
     public function test_network_owner_can_purchase_subscription_and_cancel_it_through_api(): void
