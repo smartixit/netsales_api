@@ -19,6 +19,7 @@ use Illuminate\Validation\ValidationException;
  * @property int $owner_id
  * @property string $network_name
  * @property string|null $network_phone_number
+ * @property-read User|null $owner
  * @property-read NetworkSmsSetting|null $smsSetting
  * @method static Builder<Network> active()
  */
