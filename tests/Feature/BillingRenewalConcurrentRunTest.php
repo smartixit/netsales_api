@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\NetworkStatus;
+use App\Models\BillingDunningAttempt;
 use App\Models\BillingInvoice;
 use App\Models\Network;
 use App\Models\OutboxMessage;
@@ -75,6 +76,14 @@ PHP;
         $invoice = BillingInvoice::query()
             ->where('billing_subscription_id', $subscription->billing_subscription_id)
             ->firstOrFail();
+
+        // This test exercises concurrent claiming, not the 09:00 delivery
+        // schedule. Make attempt 1 due independently of the CI runner's clock.
+        BillingDunningAttempt::query()
+            ->where('invoice_id', $invoice->invoice_id)
+            ->where('attempt_number', 1)
+            ->where('status', 'PENDING')
+            ->update(['scheduled_at' => now('Asia/Aden')->subMinute()]);
 
         $this->assertSame(1, BillingInvoice::query()
             ->where('billing_subscription_id', $subscription->billing_subscription_id)
