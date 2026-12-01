@@ -55,13 +55,16 @@ class SendSmsNotificationJob implements ShouldQueue
             return;
         }
 
-        if (! $smsGateService->smsAllowedFor($this->recipientId, $this->messageType)) {
-            $deliveries->finish($key, 'sms', $token, 'skipped', ['reason' => 'sms_policy_disabled']);
-
-            return;
-        }
+        $providerAttempted = false;
 
         try {
+            if (! $smsGateService->smsAllowedFor($this->recipientId, $this->messageType)) {
+                $deliveries->finish($key, 'sms', $token, 'skipped', ['reason' => 'sms_policy_disabled']);
+
+                return;
+            }
+
+            $providerAttempted = true;
             $sent = $smsGateService->sendSms(
                 $this->phoneNumbers,
                 $this->message,
@@ -78,10 +81,11 @@ class SendSmsNotificationJob implements ShouldQueue
                 $sent ? 'sent' : 'uncertain',
                 ['provider_accepted' => $sent, 'reconciliation_required' => ! $sent]
             );
-        } catch (\Throwable $exception) {
-            $deliveries->finish($key, 'sms', $token, 'uncertain', [
+        } catch (\\Throwable $exception) {
+            $deliveries->finish($key, 'sms', $token, $providerAttempted ? 'uncertain' : 'failed', [
                 'error' => $exception->getMessage(),
-                'reconciliation_required' => true,
+                'reconciliation_required' => $providerAttempted,
+                'retryable_before_provider' => ! $providerAttempted,
             ]);
 
             throw $exception;
