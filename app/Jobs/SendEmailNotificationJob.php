@@ -44,13 +44,16 @@ class SendEmailNotificationJob implements ShouldQueue
             return;
         }
 
-        if (! $emailService->isEmailEnabled()) {
-            $deliveries->finish($key, 'email', $token, 'skipped', ['reason' => 'email_disabled']);
-
-            return;
-        }
+        $providerAttempted = false;
 
         try {
+            if (! $emailService->isEmailEnabled()) {
+                $deliveries->finish($key, 'email', $token, 'skipped', ['reason' => 'email_disabled']);
+
+                return;
+            }
+
+            $providerAttempted = true;
             $sent = $emailService->sendEmail(
                 recipients: $this->toEmail,
                 subject: $this->subject,
@@ -66,10 +69,11 @@ class SendEmailNotificationJob implements ShouldQueue
                 $sent ? 'sent' : 'uncertain',
                 ['provider_accepted' => $sent, 'reconciliation_required' => ! $sent]
             );
-        } catch (\Throwable $exception) {
-            $deliveries->finish($key, 'email', $token, 'uncertain', [
+        } catch (\\Throwable $exception) {
+            $deliveries->finish($key, 'email', $token, $providerAttempted ? 'uncertain' : 'failed', [
                 'error' => $exception->getMessage(),
-                'reconciliation_required' => true,
+                'reconciliation_required' => $providerAttempted,
+                'retryable_before_provider' => ! $providerAttempted,
             ]);
 
             throw $exception;
