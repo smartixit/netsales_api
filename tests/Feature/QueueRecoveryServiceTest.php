@@ -12,6 +12,7 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Mockery;
 use Tests\TestCase;
@@ -101,6 +102,43 @@ class QueueRecoveryServiceTest extends TestCase
         $this->assertSame(500, $connection->size('default'));
     }
 
+
+    public function test_it_reclaims_a_reserved_job_after_its_visibility_timeout_expires(): void
+    {
+        config([
+            'queue.default' => 'database',
+            'queue.connections' => [
+                'database' => [
+                    'driver' => 'database',
+                    'connection' => env('DB_CONNECTION', 'mysql'),
+                    'table' => 'jobs',
+                    'queue' => 'default',
+                    'retry_after' => 360,
+                    'after_commit' => false,
+                ],
+            ],
+            'cache.default' => 'array',
+        ]);
+
+        QueueRecoveryProbeJob::$handled = 0;
+        $connection = Queue::connection('database');
+        $connection->push(new QueueRecoveryProbeJob());
+
+        $reserved = $connection->pop('default');
+        $this->assertNotNull($reserved);
+        DB::table('jobs')->where('id', $reserved->getJobId())->update([
+            'reserved_at' => now('Asia/Aden')->subSeconds(600)->timestamp,
+        ]);
+
+        $this->assertSame(1, $connection->size('default'));
+
+        $result = app(QueueRecoveryService::class)->drainConfiguredConnections();
+
+        $this->assertCount(1, $result['workers_started']);
+        $this->assertSame(1, QueueRecoveryProbeJob::$handled);
+        $this->assertSame(0, $connection->size('default'));
+    }
+
     public function test_it_does_not_start_a_second_worker_when_the_connection_queue_lock_is_held(): void
     {
         config([
@@ -138,6 +176,8 @@ class QueueRecoveryProbeJob implements ShouldQueue
     use SerializesModels;
 
     public static int $handled = 0;
+
+    public int $tries = 3;
 
     public function handle(): void
     {
