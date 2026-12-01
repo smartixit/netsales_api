@@ -78,7 +78,7 @@ class QueueRecoveryServiceTest extends TestCase
             'queue.connections' => [
                 'database' => [
                     'driver' => 'database',
-                    'connection' => env('DB_CONNECTION', 'mysql'),
+                    'connection' => (string) config('database.default', 'mysql'),
                     'table' => 'jobs',
                     'queue' => 'default',
                     'retry_after' => 360,
@@ -111,7 +111,7 @@ class QueueRecoveryServiceTest extends TestCase
             'queue.connections' => [
                 'database' => [
                     'driver' => 'database',
-                    'connection' => env('DB_CONNECTION', 'mysql'),
+                    'connection' => (string) config('database.default', 'mysql'),
                     'table' => 'jobs',
                     'queue' => 'default',
                     'retry_after' => 360,
