@@ -10,7 +10,7 @@ use Illuminate\Console\Command;
  */
 class RunScheduleCatchup extends Command
 {
-    protected $signature = 'schedule:catchup
+    protected $signature = 'schedule:catchup 
                             {--force : Force execution of all tasks regardless of last run time}
                             {--task= : Run only a specific task key or command}
                             {--max-slots=100 : Maximum number of scheduled occurrences to process per tick}';
@@ -43,14 +43,9 @@ class RunScheduleCatchup extends Command
             $this->info('ℹ️ لا توجد أي مهام مجدولة فائتة أو مستحقة حالياً.');
         }
 
-        $queueRecovery = $result['queue_recovery'];
-        $this->line(sprintf(
-            'Queue recovery: %d processed, %d skipped, %d failed.',
-            count($queueRecovery['processed']),
-            count($queueRecovery['skipped']),
-            count($queueRecovery['failed'])
-        ));
+        $queue = $result['queue_recovery'];
+        $this->line(sprintf('Queue recovery: %d processed, %d skipped, %d failed.', count($queue['processed']), count($queue['skipped']), count($queue['failed'])));
 
-        return empty($queueRecovery['failed']) ? self::SUCCESS : self::FAILURE;
+        return empty($queue['failed']) ? self::SUCCESS : self::FAILURE;
     }
 }
