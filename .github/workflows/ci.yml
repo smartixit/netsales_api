@@ -280,6 +280,7 @@ jobs:
           tests/Feature/NotificationDeliveryConcurrentClaimTest.php
           tests/Feature/ScheduledTaskConcurrentClaimTest.php
           tests/Feature/BillingSchedulerRecoveryTest.php
+          tests/Feature/BillingRenewalConcurrentRunTest.php
           --no-progress --memory-limit=1G --error-format=table
         continue-on-error: true
 
