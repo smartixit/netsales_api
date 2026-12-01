@@ -6,13 +6,20 @@ use App\Enums\NotificationType;
 use App\Models\BillingInvoice;
 use App\Models\BillingSubscription;
 use App\Models\OutboxMessage;
+use App\Models\Notification;
+use App\Models\User;
+use App\Jobs\SendFcmNotificationJob;
+use App\Services\SystemSettingService;
 use App\Services\NotificationService;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 class BillingOutboxNotificationDispatcher
 {
-    public function __construct(private NotificationService $notifications) {}
+    public function __construct(
+        private NotificationService $notifications,
+        private SystemSettingService $systemSettings
+    ) {}
 
     public function dispatch(OutboxMessage $message): bool
     {
@@ -36,6 +43,31 @@ class BillingOutboxNotificationDispatcher
             ]);
 
             if ($inserted === 0) {
+                $delivery = DB::table('outbox_notification_deliveries')
+                    ->where('message_uuid', $message->message_uuid)
+                    ->first();
+
+                // Re-enqueue the same push key on outbox retry. The notification
+                // delivery ledger suppresses duplicates if an earlier enqueue ran.
+                if ($delivery?->notification_id
+                    && $this->systemSettings->getBool('firebase_enabled', true)
+                    && Notification::query()
+                        ->where('notification_id', $delivery->notification_id)
+                        ->where('user_id', $userId)
+                        ->exists()
+                    && User::query()->find($userId)?->isActive()) {
+                    SendFcmNotificationJob::dispatch(
+                        userId: (int) $userId,
+                        title: $title,
+                        body: $body,
+                        data: array_merge([
+                            'notification_id' => (int) $delivery->notification_id,
+                            'notification_type' => $type->value,
+                        ], $extra),
+                        deliveryKey: 'notification:'.$delivery->notification_id.':fcm:'.$userId
+                    );
+                }
+
                 return true;
             }
 

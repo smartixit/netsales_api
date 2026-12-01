@@ -94,12 +94,27 @@ class UnifiedSchedulerRecoveryTest extends TestCase
         $this->assertSame(0, $repository->expireStaleDeliverySlots());
     }
 
-    public function test_agreement_expiry_is_coalesced_while_periodic_business_work_is_replayed(): void
+    public function test_each_task_uses_a_recovery_policy_that_matches_its_business_semantics(): void
     {
-        $this->assertSame('coalesce', ScheduledTaskType::NETWORK_POS_EXPIRE_AGREEMENTS->catchUpMode());
-        $this->assertSame('replay', ScheduledTaskType::BILLING_PROCESS_RENEWALS->catchUpMode());
+        foreach ([
+            ScheduledTaskType::OUTBOX_PROCESS,
+            ScheduledTaskType::BILLING_PROCESS_RENEWALS,
+            ScheduledTaskType::BILLING_PROCESS_DUNNING,
+            ScheduledTaskType::BILLING_RECOGNIZE_REVENUE,
+            ScheduledTaskType::ALERTS_LOW_BALANCE,
+            ScheduledTaskType::BACKUP_AUTO,
+            ScheduledTaskType::NETWORK_POS_EXPIRE_AGREEMENTS,
+            ScheduledTaskType::CLEANUP_USER_SESSIONS,
+            ScheduledTaskType::CLEANUP_EXPIRED_OTP,
+            ScheduledTaskType::SECURITY_LIFT_BANS,
+            ScheduledTaskType::SYSTEM_PRUNE_LOGS,
+            ScheduledTaskType::REPORTS_PURGE_EXPIRED_ARTIFACTS,
+        ] as $type) {
+            $this->assertSame('coalesce', $type->catchUpMode(), $type->value);
+        }
+
         $this->assertSame('replay', ScheduledTaskType::REPORTS_DAILY_SMS->catchUpMode());
-        $this->assertSame('coalesce', ScheduledTaskType::CLEANUP_USER_SESSIONS->catchUpMode());
+        $this->assertSame('replay', ScheduledTaskType::REPORTS_MONTHLY_SMS->catchUpMode());
     }
 
     public function test_three_days_of_daily_summary_cycles_are_replayed_with_their_original_dates(): void

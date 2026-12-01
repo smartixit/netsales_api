@@ -79,7 +79,10 @@ class BillingOutboxNotificationDispatcherTest extends TestCase
             ->where('message_uuid', $message->message_uuid)
             ->value('notification_id'));
 
-        Queue::assertPushed(SendFcmNotificationJob::class, 1);
+        Queue::assertPushed(SendFcmNotificationJob::class, 2);
+        Queue::assertPushed(SendFcmNotificationJob::class, function (SendFcmNotificationJob $job) use ($notification, $user): bool {
+            return $job->deliveryKey === 'notification:'.$notification->notification_id.':fcm:'.$user->user_id;
+        });
     }
 
     public function test_invalid_lifecycle_payload_is_not_delivered(): void

@@ -68,6 +68,28 @@ sync, database, beanstalkd, sqs, redis, deferred, background, and failover.
   transport exception after reservation is marked `uncertain` to avoid
   duplicate sends; `--force` intentionally does not bypass this protection.
 
+
+## Queue job-by-job recovery contract
+
+| Job | Runtime / retry contract | Recovery behavior |
+|---|---|---|
+| `BuildReportRunJob` | 300s timeout, 2 attempts, `WithoutOverlapping` lease 330s | Skips already `COMPLETED`/`EXPIRED` reports; a retry can resume a non-terminal `RUNNING` report; `failed()` records terminal failure. Artifact path is deterministic from report UUID. |
+| `GenerateOperationalReportExport` | 180s timeout, 3 attempts | Claims the export row under transaction/row lock; releases while another lease is live; reclaims stale `PROCESSING` work after timeout; removes partial artifacts on failure; final attempt marks `FAILED`. |
+| `SendSmsNotificationJob` | Queue retry uses stable serialized delivery key | Claims one SMS channel delivery before provider call. Success is terminal; policy disablement is skipped; false/exception/expired in-flight lease becomes `uncertain` and is not automatically replayed. |
+| `SendEmailNotificationJob` | Queue retry uses stable serialized delivery key | Same durable channel claim. Disabled email is skipped; success is terminal; ambiguous provider outcome is uncertain. |
+| `SendFcmNotificationJob` | 30s timeout, 3 configured attempts | Same durable channel claim. Full success is terminal; no active tokens is skipped; partial/failed batch is uncertain so devices already reached are not notified twice. |
+
+The scheduler sweeps expired notification-delivery and network-scoped scheduled
+delivery leases on each catch-up run. This closes abandoned `processing`/`running`
+records as `uncertain`; it does not resend them. Manual reconciliation must
+confirm provider state before any operator-triggered resend.
+
+The scheduler/queue tests cover a 27-hour billing backlog, three days of daily
+summary replay, 1,500 queued jobs, an expired reserved database job, duplicate
+claims/fencing, a held queue-worker lock, and expired delivery leases. These are
+database/worker-contract integration tests; they do not constitute a distributed
+multi-host chaos test against live Redis, Beanstalkd, and AWS SQS services.
+
 ## Important safety boundaries / remaining verification
 
 - The central scheduler also sweeps expired network-scoped delivery leases and
@@ -92,8 +114,11 @@ sync, database, beanstalkd, sqs, redis, deferred, background, and failover.
   token. A partial batch is therefore held for reconciliation rather than
   retrying only failed tokens.
 - Billing outbox notification creation is deduplicated by `message_uuid` in
-  `outbox_notification_deliveries`; the queued FCM delivery also uses the
-  durable notification channel ledger when dispatched through NotificationService.
+  `outbox_notification_deliveries`. On an outbox retry, the dispatcher re-enqueues
+  the FCM job with the original notification-derived delivery key; the channel
+  ledger makes this safe whether the first enqueue was lost, is still pending,
+  or has already been delivered. The backup failure alert path was also corrected
+  to pass Super Admin user IDs (not phone numbers) into `NotificationService`.
 - The default `failover` connection can delegate to configured backends.
   Operators must supervise workers for the selected production backend; the
   bounded catch-up worker is only a fallback.
