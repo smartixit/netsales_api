@@ -429,6 +429,23 @@ class BillingSelfServiceApiTest extends TestCase
             ->where('billing_account_id', $this->account->billing_account_id)
             ->count();
 
+        $supportRole = Role::query()
+            ->where('role_key', RoleKey::SUPPORT_AGENT->value)
+            ->firstOrFail();
+        $supportAgent = $this->createUserWithScope(RoleScope::PLATFORM, [
+            'role_id' => $supportRole->role_id,
+            'user_full_name' => 'Platform Billing Preview Support',
+            'user_phone_number' => '77990000'.random_int(10, 99),
+            'user_password' => bcrypt('password'),
+            'status' => UserStatus::ACTIVE,
+        ]);
+        $supportHeaders = $this->createAuthenticatedSession($supportAgent)['headers'];
+        $supportPreview = $this->withHeaders($supportHeaders)->getJson(
+            '/api/v1/platform/billing/accounts/'.$this->account->billing_account_id
+                .'/prices/'.$price->price_id.'/trial-eligibility',
+        );
+        $supportPreview->assertForbidden();
+
         $networkOwnerPreview = $this->withHeaders($this->ownerHeaders)->getJson(
             '/api/v1/platform/billing/accounts/'.$this->account->billing_account_id
                 .'/prices/'.$price->price_id.'/trial-eligibility',
