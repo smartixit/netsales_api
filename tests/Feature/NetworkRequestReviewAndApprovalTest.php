@@ -24,6 +24,7 @@ use App\Models\UserSession;
 use App\Models\VoucherPackage;
 use App\Services\ProcurementPricingSnapshotService;
 use App\Services\RequestService;
+use App\Services\NetworkService;
 use App\Services\VoucherPackageDiscountService;
 use App\Support\DecimalAmount;
 use Carbon\Carbon;
@@ -216,36 +217,45 @@ class NetworkRequestReviewAndApprovalTest extends TestCase
     public function test_network_search_matches_network_and_owner_contact_fields(): void
     {
         $suffix = uniqid();
+        $networkPhone = '78'.random_int(1000000, 9999999);
+        $networkEmail = 'network-'.$suffix.'@example.test';
+        $networkAddress = 'عنوان الشبكة '.$suffix;
+
         $pending = Network::create([
             'owner_id' => $this->user->user_id,
             'network_name' => 'شبكة بحث خاصة '.$suffix,
-            'network_phone_number' => '77'.random_int(1000000, 9999999),
+            'network_phone_number' => $networkPhone,
+            'network_email' => $networkEmail,
+            'network_address' => $networkAddress,
             'governorate_id' => 1,
             'directorate_id' => 1,
             'status' => NetworkStatus::PENDING,
         ]);
 
-        $networkService = app(\\App\\Services\\NetworkService::class);
+        $networkService = app(NetworkService::class);
 
-        $byNetworkName = $networkService->getFiltered([
-            'status' => NetworkStatus::PENDING->value,
-            'search' => $suffix,
-            'all' => true,
-        ]);
-        $this->assertSame(
-            $pending->network_id,
-            collect($byNetworkName)->firstWhere('network_id', $pending->network_id)?->network_id,
-        );
+        $searchTerms = [
+            $suffix,
+            $networkPhone,
+            $networkEmail,
+            $networkAddress,
+            $pending->network_uuid,
+            $this->user->user_full_name,
+            $this->user->user_phone_number,
+        ];
 
-        $byOwnerName = $networkService->getFiltered([
-            'status' => NetworkStatus::PENDING->value,
-            'search' => $this->user->user_full_name,
-            'all' => true,
-        ]);
-        $this->assertSame(
-            $pending->network_id,
-            collect($byOwnerName)->firstWhere('network_id', $pending->network_id)?->network_id,
-        );
+        foreach ($searchTerms as $searchTerm) {
+            $results = $networkService->getFiltered([
+                'status' => NetworkStatus::PENDING->value,
+                'search' => $searchTerm,
+                'all' => true,
+            ]);
+
+            $this->assertNotNull(
+                collect($results)->firstWhere('network_id', $pending->network_id),
+                'Expected network search to match: '.$searchTerm,
+            );
+        }
 
         $withoutMatch = $networkService->getFiltered([
             'status' => NetworkStatus::PENDING->value,
