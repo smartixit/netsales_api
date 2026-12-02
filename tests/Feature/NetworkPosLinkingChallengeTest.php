@@ -1258,6 +1258,66 @@ class NetworkPosLinkingChallengeTest extends TestCase
         ]);
     }
 
+    public function test_platform_super_admin_can_read_relationship_agreements_and_events_but_support_cannot(): void
+    {
+        $link = app(NetworkPosService::class)->create([
+            'network_id' => $this->network->network_id,
+            'pos_id' => $this->pos->pos_id,
+            'status' => true,
+        ]);
+
+        app(NetworkPosAgreementService::class)->createDraft($link->network_pos_id, [
+            'title' => 'اتفاقية مراجعة المنصة',
+            'reference' => 'PLATFORM-REVIEW-001',
+            'terms' => 'شروط اتفاقية للاختبار',
+            'starts_at' => now('Asia/Aden')->subMinute(),
+        ], $this->networkOwner->user_id);
+
+        $superAdminRole = Role::query()
+            ->where('role_key', RoleKey::SUPER_ADMIN->value)
+            ->firstOrFail();
+        $superAdmin = $this->createUserWithScope(RoleScope::PLATFORM, [
+            'role_id' => $superAdminRole->role_id,
+            'user_full_name' => 'Platform Lifecycle Reviewer',
+            'user_phone_number' => '77660000'.rand(10, 99),
+            'user_password' => bcrypt('password'),
+            'status' => UserStatus::ACTIVE,
+        ]);
+        $superAdmin->refresh();
+        $adminHeaders = $this->createAuthenticatedSession($superAdmin)['headers'];
+
+        $this->withHeaders($adminHeaders)
+            ->getJson('/api/v1/network-pos/'.$link->network_pos_id.'/agreements')
+            ->assertOk()
+            ->assertJsonPath('data.0.title', 'اتفاقية مراجعة المنصة');
+
+        $this->withHeaders($adminHeaders)
+            ->getJson('/api/v1/network-pos/'.$link->network_pos_id.'/events')
+            ->assertOk()
+            ->assertJsonPath('data.0.event_type', 'AGREEMENT_DRAFT_CREATED');
+
+        $supportRole = Role::query()
+            ->where('role_key', RoleKey::SUPPORT_AGENT->value)
+            ->firstOrFail();
+        $support = $this->createUserWithScope(RoleScope::PLATFORM, [
+            'role_id' => $supportRole->role_id,
+            'user_full_name' => 'Platform Support Reviewer',
+            'user_phone_number' => '77670000'.rand(10, 99),
+            'user_password' => bcrypt('password'),
+            'status' => UserStatus::ACTIVE,
+        ]);
+        $support->refresh();
+        $supportHeaders = $this->createAuthenticatedSession($support)['headers'];
+
+        $this->withHeaders($supportHeaders)
+            ->getJson('/api/v1/network-pos/'.$link->network_pos_id.'/agreements')
+            ->assertForbidden();
+
+        $this->withHeaders($supportHeaders)
+            ->getJson('/api/v1/network-pos/'.$link->network_pos_id.'/events')
+            ->assertForbidden();
+    }
+
     public function test_agreement_versions_allow_only_one_active_revision(): void
     {
         $link = app(NetworkPosService::class)->create([

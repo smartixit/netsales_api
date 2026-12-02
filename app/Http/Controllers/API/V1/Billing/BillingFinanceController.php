@@ -39,6 +39,15 @@ use OpenApi\Attributes as OA;
 
 class BillingFinanceController extends BaseController
 {
+    private const SUBSCRIPTION_RESOURCE_RELATIONS = [
+        'billingAccount.network',
+        'currency',
+        'plan',
+        'planVersion',
+        'price',
+        'trialRedemption.policyVersion',
+        'trialRedemption.adjustments',
+    ];
     public function __construct(
         private BillingPlatformReadService $read,
         private BillingTreasuryService $treasury,
@@ -177,7 +186,7 @@ class BillingFinanceController extends BaseController
         );
 
         return $this->successResponse('تم إنشاء الاشتراك وإصدار الفاتورة وفق محرك الفوترة.', [
-            'subscription' => new BillingSubscriptionResource($result['subscription']->load(['billingAccount.network', 'currency', 'plan', 'planVersion', 'price'])),
+            'subscription' => new BillingSubscriptionResource($result['subscription']->load(self::SUBSCRIPTION_RESOURCE_RELATIONS)),
             'invoice' => $result['invoice'] ? new BillingInvoiceResource($result['invoice']) : null,
         ], 201);
     }
@@ -193,7 +202,7 @@ class BillingFinanceController extends BaseController
     public function subscriptionDetails(int $subscriptionId): JsonResponse
     {
         $subscription = BillingSubscription::query()
-            ->with(['billingAccount.network', 'currency', 'plan', 'planVersion', 'price', 'trialRedemption', 'events'])
+            ->with([...self::SUBSCRIPTION_RESOURCE_RELATIONS, 'events'])
             ->findOrFail($subscriptionId);
 
         return $this->successResponse('تم استرجاع تفاصيل الاشتراك وسجل أحداثه.', [
@@ -234,7 +243,7 @@ class BillingFinanceController extends BaseController
             true
         );
 
-        return $this->successResponse('تم تنفيذ إجراء إلغاء الاشتراك وتسجيل سببه في سجل التدقيق.', new BillingSubscriptionResource($subscription));
+        return $this->successResponse('تم تنفيذ إجراء إلغاء الاشتراك وتسجيل سببه في سجل التدقيق.', new BillingSubscriptionResource($subscription->load(self::SUBSCRIPTION_RESOURCE_RELATIONS)));
     }
 
     #[OA\Get(

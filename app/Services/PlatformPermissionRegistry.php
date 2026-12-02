@@ -36,6 +36,8 @@ final class PlatformPermissionRegistry
         'networks.reject',
         'pos.approve',
         'pos.reject',
+        'networks.view_pos_agreements',
+        'networks.view_pos_link_events',
         'network_wallets.view',
         'network_wallets.create',
         'network_wallets.edit',
@@ -48,6 +50,8 @@ final class PlatformPermissionRegistry
      * They must never be delegated through the global user_permissions pivot.
      */
     public const SUPER_ADMIN_ONLY_PERMISSION_KEYS = [
+        'networks.view_pos_agreements',
+        'networks.view_pos_link_events',
         'network_wallets.view',
         'network_wallets.create',
         'network_wallets.edit',

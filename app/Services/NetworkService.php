@@ -54,7 +54,7 @@ class NetworkService
     /**
      * جلب قائمة مزودي الشبكات مع تطبيق الفلاتر والبحث والترقيم.
      */
-    public function getFiltered(array $filters = [], array $relations = ['governorate', 'directorate', 'wallet']): Collection|CursorPaginator
+    public function getFiltered(array $filters = [], array $relations = ['owner', 'governorate', 'directorate', 'wallet']): Collection|CursorPaginator
     {
         return $this->networkRepository->getFiltered($filters, $relations);
     }
@@ -70,7 +70,7 @@ class NetworkService
     /**
      * البحث عن شبكة عبر المعرف.
      */
-    public function findById(int $id, array $relations = ['governorate', 'directorate', 'wallet']): ?Network
+    public function findById(int $id, array $relations = ['owner', 'governorate', 'directorate', 'wallet']): ?Network
     {
         try {
             $network = $this->networkRepository->findById($id);

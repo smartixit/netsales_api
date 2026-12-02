@@ -7,6 +7,7 @@ use App\Http\Controllers\API\V1\BankAccountController;
 use App\Http\Controllers\API\V1\Billing\BillingCatalogController;
 use App\Http\Controllers\API\V1\Billing\BillingFinanceController;
 use App\Http\Controllers\API\V1\Billing\BillingPolicyController;
+use App\Http\Controllers\API\V1\Billing\BillingPlatformTrialEligibilityController;
 use App\Http\Controllers\API\V1\Billing\BillingReportController;
 use App\Http\Controllers\API\V1\Billing\BillingSelfServiceController;
 use App\Http\Controllers\API\V1\Billing\BillingTrialEligibilityController;
@@ -658,6 +659,9 @@ Route::prefix('v1')->group(function () {
                 Route::get('products', [BillingCatalogController::class, 'products'])->name('api.v1.platform.billing.products.index');
 
                 Route::get('accounts', [BillingFinanceController::class, 'accounts'])->name('api.v1.platform.billing.accounts.index');
+                Route::get('accounts/{billingAccountId}/prices/{priceId}/trial-eligibility', [BillingPlatformTrialEligibilityController::class, 'show'])
+                    ->whereNumber('billingAccountId')->whereNumber('priceId')
+                    ->name('api.v1.platform.billing.accounts.prices.trial_eligibility');
                 Route::get('subscriptions', [BillingFinanceController::class, 'subscriptions'])->name('api.v1.platform.billing.subscriptions.index');
                 Route::get('subscriptions/{subscriptionId}', [BillingFinanceController::class, 'subscriptionDetails'])
                     ->whereNumber('subscriptionId')->name('api.v1.platform.billing.subscriptions.show');

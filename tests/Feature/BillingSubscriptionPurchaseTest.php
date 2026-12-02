@@ -21,6 +21,7 @@ use App\Models\User;
 use App\Services\Billing\BillingCatalogService;
 use App\Services\Billing\BillingEntitlementService;
 use App\Services\Billing\BillingPaymentService;
+use App\Services\Billing\BillingPlatformReadService;
 use App\Services\Billing\BillingPolicyManagementService;
 use App\Services\Billing\BillingReconciliationService;
 use App\Services\Billing\BillingSubscriptionService;
@@ -118,6 +119,16 @@ class BillingSubscriptionPurchaseTest extends TestCase
 
         $subscription = $purchase['subscription'];
         $invoice = $purchase['invoice'];
+
+        $platformSubscription = app(BillingPlatformReadService::class)
+            ->subscriptions([
+                'network_id' => $network->network_id,
+                'all' => true,
+            ])
+            ->first();
+
+        $this->assertNotNull($platformSubscription);
+        $this->assertTrue($platformSubscription->relationLoaded('trialRedemption'));
 
         $this->assertNotNull($invoice);
         $this->assertSame(BillingSubscriptionStatus::INCOMPLETE, $subscription->status);

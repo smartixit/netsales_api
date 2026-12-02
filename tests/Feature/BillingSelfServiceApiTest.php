@@ -290,6 +290,293 @@ class BillingSelfServiceApiTest extends TestCase
         $crossNetwork->assertForbidden();
     }
 
+    public function test_platform_trial_eligibility_preview_does_not_reserve_or_start_a_trial(): void
+    {
+        $platformActor = User::query()
+            ->whereHas('role', fn ($query) => $query->where('role_key', RoleKey::SUPER_ADMIN->value))
+            ->firstOrFail();
+
+        $dunningVersion = BillingDunningPolicyVersion::query()
+            ->where('status', 'DRAFT')
+            ->whereHas('policy', fn ($query) => $query->where('policy_key', 'platform-default'))
+            ->firstOrFail();
+
+        app(BillingPolicyManagementService::class)->publishDunningVersion(
+            (int) $dunningVersion->dunning_policy_version_id,
+            $platformActor,
+        );
+
+        $planVersion = BillingPlanVersion::query()
+            ->where('status', 'DRAFT')
+            ->whereHas('plan', fn ($query) => $query->where('plan_key', 'starter'))
+            ->firstOrFail();
+        $planVersion->dunning_policy_version_id = $dunningVersion->dunning_policy_version_id;
+        $planVersion->trial_policy_version_id = null;
+        $planVersion->save();
+
+        BillingTrialPolicy::query()
+            ->where('policy_key', 'platform-default')
+            ->update(['is_active' => false]);
+
+        app(BillingCatalogService::class)->publishVersion(
+            (int) $planVersion->plan_version_id,
+            (int) $platformActor->user_id,
+        );
+
+        $price = BillingPrice::query()
+            ->where('plan_version_id', $planVersion->plan_version_id)
+            ->where('currency_id', $this->currency->currency_id)
+            ->where('is_active', true)
+            ->firstOrFail();
+
+        $headers = $this->createAuthenticatedSession($platformActor)['headers'];
+        $eligibilityChecksBefore = \DB::table('billing_trial_eligibility_checks')
+            ->where('network_id', $this->network->network_id)
+            ->count();
+        $subscriptionsBefore = \DB::table('billing_subscriptions')
+            ->whereIn('billing_account_id', [$this->account->billing_account_id])
+            ->count();
+
+        $response = $this->withHeaders($headers)->getJson(
+            '/api/v1/platform/billing/accounts/'.$this->account->billing_account_id
+                .'/prices/'.$price->price_id.'/trial-eligibility',
+        );
+
+        $response->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.network.network_id', $this->network->network_id)
+            ->assertJsonPath('data.plan.plan_version_id', $planVersion->plan_version_id)
+            ->assertJsonPath('data.purchase_ready', true)
+            ->assertJsonPath('data.existing_subscription', null);
+
+        $this->assertSame(
+            $eligibilityChecksBefore,
+            \DB::table('billing_trial_eligibility_checks')
+                ->where('network_id', $this->network->network_id)
+                ->count(),
+        );
+        $this->assertSame(
+            $subscriptionsBefore,
+            \DB::table('billing_subscriptions')
+                ->whereIn('billing_account_id', [$this->account->billing_account_id])
+                ->count(),
+        );
+    }
+
+    public function test_platform_preview_reports_eligible_first_activation_trial_without_reserving_it(): void
+    {
+        $platformActor = User::query()
+            ->whereHas('role', fn ($query) => $query->where('role_key', RoleKey::SUPER_ADMIN->value))
+            ->firstOrFail();
+
+        $dunningVersion = $this->createBillingDunningPolicyDraft($platformActor);
+        $dunningVersion->policy()->update(['is_active' => true]);
+        app(BillingPolicyManagementService::class)->publishDunningVersion(
+            (int) $dunningVersion->dunning_policy_version_id,
+            $platformActor,
+        );
+
+        $trialVersion = app(BillingPolicyManagementService::class)->createTrialPolicy([
+            'policy_key' => 'platform-preview-'.Str::lower(Str::random(12)),
+            'name' => 'Platform Preview Trial',
+            'is_enabled' => true,
+            'duration_value' => 14,
+            'duration_unit' => 'DAY',
+            'start_trigger' => 'FIRST_ACTIVATION',
+            'redemption_scope' => 'NETWORK',
+            'eligibility_mode' => 'NEW_NETWORK',
+            'requires_manual_approval' => false,
+            'end_behavior' => 'CREATE_INVOICE',
+            'entitlement_mode' => 'FULL_PLAN',
+            'entitlement_config' => [],
+        ], $platformActor);
+        $trialVersion = app(BillingPolicyManagementService::class)->publishTrialVersion(
+            (int) $trialVersion->trial_policy_version_id,
+            $platformActor,
+        );
+
+        $planVersion = BillingPlanVersion::query()
+            ->where('status', 'DRAFT')
+            ->whereHas('plan', fn ($query) => $query->where('plan_key', 'starter'))
+            ->firstOrFail();
+        $planVersion->dunning_policy_version_id = $dunningVersion->dunning_policy_version_id;
+        $planVersion->trial_policy_version_id = $trialVersion->trial_policy_version_id;
+        $planVersion->save();
+
+        // Price-level overrides are mutable only while the plan version is a draft.
+        $price = BillingPrice::query()
+            ->where('plan_version_id', $planVersion->plan_version_id)
+            ->where('currency_id', $this->currency->currency_id)
+            ->where('is_active', true)
+            ->firstOrFail();
+        $price->dunning_policy_version_id = $dunningVersion->dunning_policy_version_id;
+        $price->trial_policy_version_id = $trialVersion->trial_policy_version_id;
+        $price->save();
+
+        app(BillingCatalogService::class)->publishVersion(
+            (int) $planVersion->plan_version_id,
+            (int) $platformActor->user_id,
+        );
+
+        $headers = $this->createAuthenticatedSession($platformActor)['headers'];
+        $redemptionsBefore = \DB::table('billing_trial_redemptions')
+            ->where('network_id', $this->network->network_id)
+            ->count();
+        $eligibilityChecksBefore = \DB::table('billing_trial_eligibility_checks')
+            ->where('network_id', $this->network->network_id)
+            ->count();
+        $subscriptionsBefore = \DB::table('billing_subscriptions')
+            ->where('billing_account_id', $this->account->billing_account_id)
+            ->count();
+
+        $supportRole = Role::query()
+            ->where('role_key', RoleKey::SUPPORT_AGENT->value)
+            ->firstOrFail();
+        $supportAgent = $this->createUserWithScope(RoleScope::PLATFORM, [
+            'role_id' => $supportRole->role_id,
+            'user_full_name' => 'Platform Billing Preview Support',
+            'user_phone_number' => '77990000'.random_int(10, 99),
+            'user_password' => bcrypt('password'),
+            'status' => UserStatus::ACTIVE,
+        ]);
+        $supportHeaders = $this->createAuthenticatedSession($supportAgent)['headers'];
+        $supportPreview = $this->withHeaders($supportHeaders)->getJson(
+            '/api/v1/platform/billing/accounts/'.$this->account->billing_account_id
+                .'/prices/'.$price->price_id.'/trial-eligibility',
+        );
+        $supportPreview->assertForbidden();
+
+        $networkOwnerPreview = $this->withHeaders($this->ownerHeaders)->getJson(
+            '/api/v1/platform/billing/accounts/'.$this->account->billing_account_id
+                .'/prices/'.$price->price_id.'/trial-eligibility',
+        );
+        $networkOwnerPreview->assertForbidden();
+
+        $response = $this->withHeaders($headers)->getJson(
+            '/api/v1/platform/billing/accounts/'.$this->account->billing_account_id
+                .'/prices/'.$price->price_id.'/trial-eligibility',
+        );
+
+        $response->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.trial.eligible', true)
+            ->assertJsonPath('data.trial.reason_code', null)
+            ->assertJsonPath('data.trial.policy.duration_unit', 'DAY')
+            ->assertJsonPath('data.trial.policy.start_trigger', 'FIRST_ACTIVATION')
+            ->assertJsonPath('data.trial.policy.eligibility_mode', 'NEW_NETWORK')
+            ->assertJsonPath('data.trial.policy.redemption_scope', 'NETWORK')
+            ->assertJsonPath('data.dunning.ready', true)
+            ->assertJsonPath('data.purchase_ready', true)
+            ->assertJsonPath('data.purchase_blockers', [])
+            ->assertJsonPath('data.existing_subscription', null);
+
+        $this->assertSame(
+            $redemptionsBefore,
+            \DB::table('billing_trial_redemptions')
+                ->where('network_id', $this->network->network_id)
+                ->count(),
+        );
+        $this->assertSame(
+            $eligibilityChecksBefore,
+            \DB::table('billing_trial_eligibility_checks')
+                ->where('network_id', $this->network->network_id)
+                ->count(),
+        );
+        $this->assertSame(
+            $subscriptionsBefore,
+            \DB::table('billing_subscriptions')
+                ->where('billing_account_id', $this->account->billing_account_id)
+                ->count(),
+        );
+        // Preview must remain side-effect free; only the following explicit
+        // purchase may reserve the trial and return the policy snapshot.
+        $purchase = $this->withHeaders($headers)->postJson(
+            '/api/v1/platform/billing/subscriptions',
+            [
+                'billing_account_id' => $this->account->billing_account_id,
+                'price_id' => $price->price_id,
+            ],
+        );
+
+        $purchase->assertCreated()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.subscription.trial_redemption.status', 'RESERVED')
+            ->assertJsonPath(
+                'data.subscription.trial_redemption.policy_version.start_trigger',
+                'FIRST_ACTIVATION',
+            )
+            ->assertJsonPath(
+                'data.subscription.trial_redemption.policy_version.duration_unit',
+                'DAY',
+            )
+            ->assertJsonPath('data.subscription.trial_redemption.adjustments', [])
+            ->assertJsonPath('data.invoice', null);
+
+        $subscriptionId = (int) $purchase->json('data.subscription.billing_subscription_id');
+
+        $details = $this->withHeaders($headers)->getJson(
+            '/api/v1/platform/billing/subscriptions/'.$subscriptionId,
+        );
+        $details->assertOk()
+            ->assertJsonPath(
+                'data.subscription.trial_redemption.policy_version.start_trigger',
+                'FIRST_ACTIVATION',
+            )
+            ->assertJsonPath('data.subscription.trial_redemption.adjustments', []);
+
+        $subscriptions = $this->withHeaders($headers)->getJson(
+            '/api/v1/platform/billing/subscriptions?network_id='.$this->network->network_id.'&all=1',
+        );
+        $subscriptions->assertOk()
+            ->assertJsonPath(
+                'data.0.trial_redemption.policy_version.start_trigger',
+                'FIRST_ACTIVATION',
+            )
+            ->assertJsonPath('data.0.trial_redemption.adjustments', []);
+
+        $this->assertSame(
+            $redemptionsBefore + 1,
+            \DB::table('billing_trial_redemptions')
+                ->where('network_id', $this->network->network_id)
+                ->count(),
+        );
+        $this->assertSame(
+            $subscriptionsBefore + 1,
+            \DB::table('billing_subscriptions')
+                ->where('billing_account_id', $this->account->billing_account_id)
+                ->count(),
+        );
+
+        $blockedPreview = $this->withHeaders($headers)->getJson(
+            '/api/v1/platform/billing/accounts/'.$this->account->billing_account_id
+                .'/prices/'.$price->price_id.'/trial-eligibility',
+        );
+        $blockedPreview->assertOk()
+            ->assertJsonPath('data.purchase_ready', false)
+            ->assertJsonPath(
+                'data.purchase_blockers.0',
+                'NETWORK_SUBSCRIPTION_ALREADY_EXISTS',
+            )
+            ->assertJsonPath('data.existing_subscription.billing_subscription_id', $subscriptionId)
+            ->assertJsonPath('data.trial.eligible', false)
+            ->assertJsonPath('data.trial.reason_code', 'TRIAL_ALREADY_REDEEMED')
+            ->assertJsonPath('data.trial.policy.start_trigger', 'FIRST_ACTIVATION');
+
+        $this->assertSame(
+            $redemptionsBefore + 1,
+            \DB::table('billing_trial_redemptions')
+                ->where('network_id', $this->network->network_id)
+                ->count(),
+        );
+        $this->assertSame(
+            $subscriptionsBefore + 1,
+            \DB::table('billing_subscriptions')
+                ->where('billing_account_id', $this->account->billing_account_id)
+                ->count(),
+        );
+
+    }
+
     public function test_network_owner_can_purchase_subscription_and_cancel_it_through_api(): void
     {
         $platformActor = User::query()

@@ -24,6 +24,7 @@ use App\Models\UserSession;
 use App\Models\VoucherPackage;
 use App\Services\ProcurementPricingSnapshotService;
 use App\Services\RequestService;
+use App\Services\NetworkService;
 use App\Services\VoucherPackageDiscountService;
 use App\Support\DecimalAmount;
 use Carbon\Carbon;
@@ -180,6 +181,89 @@ class NetworkRequestReviewAndApprovalTest extends TestCase
             DecimalAmount::toMinorUnits($package->package_voucher_price),
             DecimalAmount::toMinorUnits($discount['discount_cash']),
             DecimalAmount::toMinorUnits($discount['discount_credit']),
+        );
+    }
+
+    public function test_network_review_list_eager_loads_owner_and_geography_relations(): void
+    {
+        $networks = app(\App\Services\NetworkService::class)->getFiltered([
+            'status' => NetworkStatus::ACTIVE->value,
+            'all' => true,
+        ]);
+
+        $reviewNetwork = $networks->firstWhere(
+            'network_id',
+            $this->network->network_id,
+        );
+
+        $this->assertNotNull($reviewNetwork);
+        $this->assertTrue($reviewNetwork->relationLoaded('owner'));
+        $this->assertTrue($reviewNetwork->relationLoaded('governorate'));
+        $this->assertTrue($reviewNetwork->relationLoaded('directorate'));
+        $this->assertSame(
+            $this->user->user_full_name,
+            $reviewNetwork->owner->user_full_name,
+        );
+        $this->assertSame(
+            $reviewNetwork->governorate_id,
+            $reviewNetwork->governorate->governorate_id,
+        );
+        $this->assertSame(
+            $reviewNetwork->directorate_id,
+            $reviewNetwork->directorate->directorate_id,
+        );
+    }
+
+    public function test_network_search_matches_network_and_owner_contact_fields(): void
+    {
+        $suffix = uniqid();
+        $networkPhone = '78'.random_int(1000000, 9999999);
+        $networkEmail = 'network-'.$suffix.'@example.test';
+        $networkAddress = 'عنوان الشبكة '.$suffix;
+
+        $pending = Network::create([
+            'owner_id' => $this->user->user_id,
+            'network_name' => 'شبكة بحث خاصة '.$suffix,
+            'network_phone_number' => $networkPhone,
+            'network_email' => $networkEmail,
+            'network_address' => $networkAddress,
+            'governorate_id' => 1,
+            'directorate_id' => 1,
+            'status' => NetworkStatus::PENDING,
+        ]);
+
+        $networkService = app(NetworkService::class);
+
+        $searchTerms = [
+            $suffix,
+            $networkPhone,
+            $networkEmail,
+            $networkAddress,
+            $pending->network_uuid,
+            $this->user->user_full_name,
+            $this->user->user_phone_number,
+        ];
+
+        foreach ($searchTerms as $searchTerm) {
+            $results = $networkService->getFiltered([
+                'status' => NetworkStatus::PENDING->value,
+                'search' => $searchTerm,
+                'all' => true,
+            ]);
+
+            $this->assertNotNull(
+                collect($results)->firstWhere('network_id', $pending->network_id),
+                'Expected network search to match: '.$searchTerm,
+            );
+        }
+
+        $withoutMatch = $networkService->getFiltered([
+            'status' => NetworkStatus::PENDING->value,
+            'search' => 'not-a-real-network-query',
+            'all' => true,
+        ]);
+        $this->assertNull(
+            collect($withoutMatch)->firstWhere('network_id', $pending->network_id),
         );
     }
 
