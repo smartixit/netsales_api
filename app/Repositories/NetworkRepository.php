@@ -26,12 +26,7 @@ class NetworkRepository extends BaseRepository implements NetworkRepositoryInter
     protected function applyFilters(Builder $query, array $filters): void
     {
         if (! empty($filters['search'])) {
-            $search = $filters['search'];
-            $query->where(function ($q) use ($search) {
-                $q->where('network_name', 'like', "%{$search}%")
-                    ->orWhereHas('owner', fn ($ownerQ) => $ownerQ->where('user_full_name', 'like', "%{$search}%"))
-                    ->orWhere('network_phone_number', 'like', "%{$search}%");
-            });
+            $query->search(trim((string) $filters['search']));
         }
 
         if (! empty($filters['status'])) {
