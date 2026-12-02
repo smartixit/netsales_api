@@ -53,7 +53,7 @@ final class BillingPlatformTrialEligibilityResource extends JsonResource
             'trial' => [
                 'eligible' => $inspection->trialEligible,
                 'reason_code' => $inspection->trialReasonCode(),
-                'policy' => $inspection->trialEligible && $inspection->trialVersion
+                'policy' => $inspection->trialEnabled && $inspection->trialVersion
                     ? new BillingTrialPolicyVersionResource($inspection->trialVersion)
                     : null,
             ],
