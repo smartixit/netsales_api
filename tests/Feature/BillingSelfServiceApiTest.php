@@ -429,6 +429,12 @@ class BillingSelfServiceApiTest extends TestCase
             ->where('billing_account_id', $this->account->billing_account_id)
             ->count();
 
+        $networkOwnerPreview = $this->withHeaders($this->ownerHeaders)->getJson(
+            '/api/v1/platform/billing/accounts/'.$this->account->billing_account_id
+                .'/prices/'.$price->price_id.'/trial-eligibility',
+        );
+        $networkOwnerPreview->assertForbidden();
+
         $response = $this->withHeaders($headers)->getJson(
             '/api/v1/platform/billing/accounts/'.$this->account->billing_account_id
                 .'/prices/'.$price->price_id.'/trial-eligibility',
@@ -510,6 +516,34 @@ class BillingSelfServiceApiTest extends TestCase
                 'FIRST_ACTIVATION',
             )
             ->assertJsonPath('data.0.trial_redemption.adjustments', []);
+
+        $this->assertSame(
+            $redemptionsBefore + 1,
+            \DB::table('billing_trial_redemptions')
+                ->where('network_id', $this->network->network_id)
+                ->count(),
+        );
+        $this->assertSame(
+            $subscriptionsBefore + 1,
+            \DB::table('billing_subscriptions')
+                ->where('billing_account_id', $this->account->billing_account_id)
+                ->count(),
+        );
+
+        $blockedPreview = $this->withHeaders($headers)->getJson(
+            '/api/v1/platform/billing/accounts/'.$this->account->billing_account_id
+                .'/prices/'.$price->price_id.'/trial-eligibility',
+        );
+        $blockedPreview->assertOk()
+            ->assertJsonPath('data.purchase_ready', false)
+            ->assertJsonPath(
+                'data.purchase_blockers.0',
+                'NETWORK_SUBSCRIPTION_ALREADY_EXISTS',
+            )
+            ->assertJsonPath('data.existing_subscription.billing_subscription_id', $subscriptionId)
+            ->assertJsonPath('data.trial.eligible', false)
+            ->assertJsonPath('data.trial.reason_code', 'TRIAL_ALREADY_REDEEMED')
+            ->assertJsonPath('data.trial.policy.start_trigger', 'FIRST_ACTIVATION');
 
         $this->assertSame(
             $redemptionsBefore + 1,
