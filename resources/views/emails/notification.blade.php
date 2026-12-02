@@ -15,7 +15,7 @@
     $InstaUrl        = $InstaUrl ?? systemSetting('social_instagram', 'https://instagram.com');
     $TelegramUrl     = $TelegramUrl ?? systemSetting('social_telegram', null);
 
-    $CTA_Link        = $CTA_Link ?? null;
+    // $CTA_Link        = $CTA_Link ?? null;
     $MessageTitle    = $MessageTitle ?? 'إشعار جديد من ' . $AppName;
     $UserName        = $UserName ?? 'عميلنا العزيز';
     $MessageBody     = $MessageBody ?? '';
@@ -235,7 +235,7 @@
                                             </tr>
 
                                             {{-- CTA Button --}}
-                                            @if($CTA_Link!=null)
+                                            {{-- @if($CTA_Link!=null)
                                             <tr>
                                                 <td align="right" style="padding-bottom:32px;" class="stack">
                                                     <table border="0" cellpadding="0" cellspacing="0" class="cta-wrap">
@@ -251,7 +251,7 @@
                                                     </table>
                                                 </td>
                                             </tr>
-                                            @endif
+                                            @endif --}}
 
                                             {{-- Security Notice --}}
                                             <tr>
