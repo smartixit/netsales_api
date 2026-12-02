@@ -225,28 +225,35 @@ class NetworkRequestReviewAndApprovalTest extends TestCase
             'status' => NetworkStatus::PENDING,
         ]);
 
-        $this->assertTrue(
-            Network::query()
-                ->status(NetworkStatus::PENDING)
-                ->search($suffix)
-                ->whereKey($pending->network_id)
-                ->exists(),
+        $networkService = app(\\App\\Services\\NetworkService::class);
+
+        $byNetworkName = $networkService->getFiltered([
+            'status' => NetworkStatus::PENDING->value,
+            'search' => $suffix,
+            'all' => true,
+        ]);
+        $this->assertSame(
+            $pending->network_id,
+            collect($byNetworkName)->firstWhere('network_id', $pending->network_id)?->network_id,
         );
 
-        $this->assertTrue(
-            Network::query()
-                ->status(NetworkStatus::PENDING)
-                ->search($this->user->user_full_name)
-                ->whereKey($pending->network_id)
-                ->exists(),
+        $byOwnerName = $networkService->getFiltered([
+            'status' => NetworkStatus::PENDING->value,
+            'search' => $this->user->user_full_name,
+            'all' => true,
+        ]);
+        $this->assertSame(
+            $pending->network_id,
+            collect($byOwnerName)->firstWhere('network_id', $pending->network_id)?->network_id,
         );
 
-        $this->assertFalse(
-            Network::query()
-                ->status(NetworkStatus::PENDING)
-                ->search('not-a-real-network-query')
-                ->whereKey($pending->network_id)
-                ->exists(),
+        $withoutMatch = $networkService->getFiltered([
+            'status' => NetworkStatus::PENDING->value,
+            'search' => 'not-a-real-network-query',
+            'all' => true,
+        ]);
+        $this->assertNull(
+            collect($withoutMatch)->firstWhere('network_id', $pending->network_id),
         );
     }
 
