@@ -730,6 +730,7 @@ Route::prefix('v1')->group(function () {
                     ->whereNumber('subscriptionId')->name('api.v1.platform.billing.subscriptions.show');
                 Route::get('invoices', [BillingFinanceController::class, 'invoices'])->name('api.v1.platform.billing.invoices.index');
                 Route::get('payments', [BillingFinanceController::class, 'payments'])->name('api.v1.platform.billing.payments.index');
+                Route::get('refunds', [BillingFinanceController::class, 'refunds'])->name('api.v1.platform.billing.refunds.index');
                 Route::get('payment-methods', [BillingFinanceController::class, 'paymentMethods'])->name('api.v1.platform.billing.payment_methods.index');
                 Route::get('treasury-accounts', [BillingFinanceController::class, 'treasuryAccounts'])->name('api.v1.platform.billing.treasury_accounts.index');
                 Route::get('journal-entries', [BillingFinanceController::class, 'journalEntries'])->name('api.v1.platform.billing.journal_entries.index');
