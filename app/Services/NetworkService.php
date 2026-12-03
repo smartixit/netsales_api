@@ -309,6 +309,62 @@ class NetworkService
     /**
      * الموافقة على طلب مزود شبكة وتفعيل الحساب والأجهزة وإشعار المستخدم.
      */
+    /**
+     * Apply an explicitly authorized platform lifecycle transition.
+     *
+     * INACTIVE is the reversible operational pause state. Removing a ban
+     * returns the network to INACTIVE; reactivation is a separate decision.
+     */
+    public function setPlatformStatus(int $id, NetworkStatus $targetStatus, int $adminUserId, string $reason): Network
+    {
+        return DB::transaction(function () use ($id, $targetStatus, $adminUserId, $reason): Network {
+            $network = Network::query()->lockForUpdate()->findOrFail($id);
+            $currentStatus = $network->status;
+
+            if ($currentStatus === $targetStatus) {
+                return $network->load(['governorate', 'directorate', 'owner']);
+            }
+
+            $allowed = match ($targetStatus) {
+                NetworkStatus::INACTIVE => in_array($currentStatus, [
+                    NetworkStatus::ACTIVE,
+                    NetworkStatus::BANNED,
+                ], true),
+                NetworkStatus::ACTIVE => $currentStatus === NetworkStatus::INACTIVE,
+                NetworkStatus::BANNED => in_array($currentStatus, [
+                    NetworkStatus::ACTIVE,
+                    NetworkStatus::INACTIVE,
+                ], true),
+                NetworkStatus::PENDING, NetworkStatus::REJECTED => false,
+            };
+
+            if (! $allowed) {
+                throw ValidationException::withMessages([
+                    'status' => ['انتقال الحالة المطلوب غير مسموح. يجب معالجة طلبات التسجيل عبر مسار الاعتماد أو الرفض.'],
+                ]);
+            }
+
+            $oldStatus = $currentStatus->value;
+            $network->update(['status' => $targetStatus]);
+
+            SystemLoggerService::log(
+                module: 'networks',
+                action: 'platform_status_changed',
+                entityType: 'Network',
+                entityId: (int) $network->network_id,
+                oldData: ['status' => $oldStatus],
+                newData: [
+                    'status' => $targetStatus->value,
+                    'reason' => $reason,
+                    'transition' => $oldStatus.'>'.$targetStatus->value,
+                ],
+                userId: $adminUserId
+            );
+
+            return $network->fresh()->load(['governorate', 'directorate', 'owner']);
+        });
+    }
+
     public function approve(int $id, int $adminUserId): Network
     {
         return DB::transaction(function () use ($id, $adminUserId) {

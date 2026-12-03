@@ -27,6 +27,7 @@ use App\Http\Controllers\API\V1\OperationalDocumentSnapshotController;
 use App\Http\Controllers\API\V1\OperationalReportController;
 use App\Http\Controllers\API\V1\OtpController;
 use App\Http\Controllers\API\V1\PosController;
+use App\Http\Controllers\API\V1\PlatformNetworkManagementController;
 use App\Http\Controllers\API\V1\PosMembershipController;
 use App\Http\Controllers\API\V1\PosWalletController;
 use App\Http\Controllers\API\V1\Reporting\ReportController;
@@ -265,6 +266,58 @@ Route::prefix('v1')->group(function () {
             Route::put('networks/{networkId}/members/{userId}/role', [NetworkMembershipController::class, 'updateRole'])->whereNumber('networkId')->whereNumber('userId')->middleware('permission:network_members.change_role')->name('api.v1.networks.members.update_role');
             Route::put('networks/{networkId}/members/{userId}/status', [NetworkMembershipController::class, 'updateStatus'])->whereNumber('networkId')->whereNumber('userId')->middleware('permission:network_members.change_status')->name('api.v1.networks.members.update_status');
             Route::delete('networks/{networkId}/members/{userId}', [NetworkMembershipController::class, 'destroy'])->whereNumber('networkId')->whereNumber('userId')->middleware('permission:network_members.delete')->name('api.v1.networks.members.destroy');
+        });
+
+        // 3.2. الإدارة المركزية للشبكات وعضوياتها (Platform Control Plane)
+        // These routes are platform-scoped and use a dedicated permission namespace.
+        Route::middleware(['throttle:api-read', 'platform.user.scope'])->group(function () {
+            Route::get('platform/networks/{networkId}/members', [PlatformNetworkManagementController::class, 'members'])
+                ->whereNumber('networkId')
+                ->middleware('permission:network_members.platform_view')
+                ->name('api.v1.platform.networks.members.index');
+            Route::get('platform/networks/{networkId}/members/assignable-roles', [PlatformNetworkManagementController::class, 'assignableRoles'])
+                ->whereNumber('networkId')
+                ->middleware('permission:network_members.platform_view')
+                ->name('api.v1.platform.networks.members.assignable_roles');
+        });
+
+        Route::middleware(['throttle:api-write', 'platform.user.scope'])->group(function () {
+            Route::put('platform/networks/{id}', [PlatformNetworkManagementController::class, 'updateNetwork'])
+                ->whereNumber('id')
+                ->middleware('permission:networks.platform_edit')
+                ->name('api.v1.platform.networks.update');
+            Route::post('platform/networks/{id}/status', [PlatformNetworkManagementController::class, 'updateStatus'])
+                ->whereNumber('id')
+                ->middleware('permission:networks.platform_set_status')
+                ->name('api.v1.platform.networks.update_status');
+            Route::delete('platform/networks/{id}', [PlatformNetworkManagementController::class, 'destroyNetwork'])
+                ->whereNumber('id')
+                ->middleware('permission:networks.platform_delete')
+                ->name('api.v1.platform.networks.destroy');
+            Route::post('platform/networks/{id}/restore', [PlatformNetworkManagementController::class, 'restoreNetwork'])
+                ->whereNumber('id')
+                ->middleware('permission:networks.platform_restore')
+                ->name('api.v1.platform.networks.restore');
+
+            Route::post('platform/networks/{networkId}/members', [PlatformNetworkManagementController::class, 'storeMember'])
+                ->whereNumber('networkId')
+                ->middleware('permission:network_members.platform_create')
+                ->name('api.v1.platform.networks.members.store');
+            Route::put('platform/networks/{networkId}/members/{userId}/role', [PlatformNetworkManagementController::class, 'updateMemberRole'])
+                ->whereNumber('networkId')
+                ->whereNumber('userId')
+                ->middleware('permission:network_members.platform_change_role')
+                ->name('api.v1.platform.networks.members.update_role');
+            Route::put('platform/networks/{networkId}/members/{userId}/status', [PlatformNetworkManagementController::class, 'updateMemberStatus'])
+                ->whereNumber('networkId')
+                ->whereNumber('userId')
+                ->middleware('permission:network_members.platform_change_status')
+                ->name('api.v1.platform.networks.members.update_status');
+            Route::delete('platform/networks/{networkId}/members/{userId}', [PlatformNetworkManagementController::class, 'removeMember'])
+                ->whereNumber('networkId')
+                ->whereNumber('userId')
+                ->middleware('permission:network_members.platform_delete')
+                ->name('api.v1.platform.networks.members.destroy');
         });
 
         // ==========================================

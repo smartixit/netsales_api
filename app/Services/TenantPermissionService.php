@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\RoleKey;
 use App\Enums\RoleScope;
+use App\Enums\NetworkStatus;
 use App\Models\Network;
 use App\Models\NetworkUser;
 use App\Models\NetworkPos;
@@ -62,12 +63,22 @@ final class TenantPermissionService
             return false;
         }
 
+        $network = Network::query()->find($networkId);
+        if (! $network) {
+            return false;
+        }
+
+        // A paused or banned network remains visible for support and historical
+        // review, but its tenant identities cannot continue mutating operations.
+        if ($network->status !== NetworkStatus::ACTIVE
+            && ! $this->isReadOnlyNetworkPermission($permission)
+        ) {
+            return false;
+        }
+
         // Explicit ownership is authoritative. A stale or inactive membership
         // row must never suppress the permissions of the actual network owner.
-        $ownsNetwork = Network::query()
-            ->where('network_id', $networkId)
-            ->where('owner_id', $user->user_id)
-            ->exists();
+        $ownsNetwork = (int) $network->owner_id === (int) $user->user_id;
 
         if ($ownsNetwork && $this->roleAllows(RoleKey::NETWORK_OWNER, RoleScope::NETWORK, $permission)) {
             return true;
@@ -84,6 +95,26 @@ final class TenantPermissionService
                     ->where('permission_key', $permission)
                     ->where('status', true)))
             ->exists();
+    }
+
+    /**
+     * Keep the network dossier and historical evidence readable while the
+     * network is paused or banned. Mutating tenant operations remain blocked.
+     */
+    private function isReadOnlyNetworkPermission(string $permission): bool
+    {
+        if (str_ends_with($permission, '.view')
+            || str_ends_with($permission, '.report')
+            || str_ends_with($permission, '.export')
+        ) {
+            return true;
+        }
+
+        return in_array($permission, [
+            'support.create',
+            'support.reply',
+            'support.mark_as_read',
+        ], true);
     }
 
     public function allowsPos(User $user, int $posId, string $permission): bool
