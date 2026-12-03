@@ -3184,6 +3184,98 @@
                 }
             }
         },
+        "/api/v1/platform/billing/refunds": {
+            "get": {
+                "tags": [
+                    "Billing"
+                ],
+                "summary": "Platform Refunds",
+                "description": "سجل استردادات المنصة مع التصفية حسب الشبكة والحساب والفاتورة ووسيلة التحصيل والعملة والحالة.",
+                "operationId": "billingfinance_refunds",
+                "parameters": [
+                    {
+                        "name": "network_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "billing_account_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "invoice_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "payment_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "currency_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "PENDING",
+                                "COMPLETED"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 20
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "تم استرجاع سجل الاستردادات"
+                    },
+                    "403": {
+                        "description": "غير مصرح"
+                    },
+                    "422": {
+                        "description": "بيانات غير صالحة"
+                    }
+                }
+            }
+        },
         "/api/v1/platform/billing/journal-entries": {
             "get": {
                 "tags": [
@@ -12535,6 +12627,413 @@
                 }
             }
         },
+        "/api/v1/platform/networks/{networkId}/members/{userId}/security/sessions": {
+            "get": {
+                "tags": [
+                    "Platform Network Member Security"
+                ],
+                "summary": "عرض جلسات عضو الشبكة",
+                "operationId": "platformNetworkMemberSecuritySessions",
+                "parameters": [
+                    {
+                        "name": "networkId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "تم استرجاع الجلسات"
+                    },
+                    "404": {
+                        "description": "الشبكة أو العضوية غير موجودة"
+                    },
+                    "403": {
+                        "description": "غير مصرح"
+                    }
+                }
+            }
+        },
+        "/api/v1/platform/networks/{networkId}/members/{userId}/security/devices": {
+            "get": {
+                "tags": [
+                    "Platform Network Member Security"
+                ],
+                "summary": "عرض أجهزة عضو الشبكة وسجل حظرها",
+                "operationId": "platformNetworkMemberSecurityDevices",
+                "parameters": [
+                    {
+                        "name": "networkId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "تم استرجاع الأجهزة"
+                    },
+                    "404": {
+                        "description": "الشبكة أو العضوية غير موجودة"
+                    },
+                    "403": {
+                        "description": "غير مصرح"
+                    }
+                }
+            }
+        },
+        "/api/v1/platform/networks/{networkId}/members/{userId}/security/bans": {
+            "get": {
+                "tags": [
+                    "Platform Network Member Security"
+                ],
+                "summary": "عرض سجل الحظر الأمني لعضو الشبكة",
+                "operationId": "platformNetworkMemberSecurityBans",
+                "parameters": [
+                    {
+                        "name": "networkId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "تم استرجاع سجل الحظر"
+                    },
+                    "404": {
+                        "description": "الشبكة أو العضوية غير موجودة"
+                    },
+                    "403": {
+                        "description": "غير مصرح"
+                    }
+                }
+            }
+        },
+        "/api/v1/platform/networks/{networkId}/members/{userId}/security/ban": {
+            "post": {
+                "tags": [
+                    "Platform Network Member Security"
+                ],
+                "summary": "حظر حساب عضو الشبكة",
+                "operationId": "platformNetworkMemberSecurityBanUser",
+                "parameters": [
+                    {
+                        "name": "networkId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "user_id",
+                                    "ban_type",
+                                    "ban_reason"
+                                ],
+                                "properties": {
+                                    "user_id": {
+                                        "type": "integer"
+                                    },
+                                    "ban_type": {
+                                        "type": "string",
+                                        "enum": [
+                                            "PERMANENT",
+                                            "TEMPORARY"
+                                        ]
+                                    },
+                                    "ban_reason": {
+                                        "type": "string",
+                                        "maxLength": 255
+                                    },
+                                    "end_at": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "تم حظر العضو"
+                    },
+                    "404": {
+                        "description": "العضوية غير موجودة"
+                    },
+                    "422": {
+                        "description": "بيانات الحظر غير صالحة"
+                    }
+                }
+            }
+        },
+        "/api/v1/platform/networks/{networkId}/members/{userId}/security/devices/{deviceId}/ban": {
+            "post": {
+                "tags": [
+                    "Platform Network Member Security"
+                ],
+                "summary": "حظر جهاز عضو الشبكة",
+                "operationId": "platformNetworkMemberSecurityBanDevice",
+                "parameters": [
+                    {
+                        "name": "networkId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "deviceId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "user_id",
+                                    "device_id",
+                                    "ban_type",
+                                    "ban_reason"
+                                ],
+                                "properties": {
+                                    "user_id": {
+                                        "type": "integer"
+                                    },
+                                    "ban_type": {
+                                        "type": "string",
+                                        "enum": [
+                                            "PERMANENT",
+                                            "TEMPORARY"
+                                        ]
+                                    },
+                                    "ban_reason": {
+                                        "type": "string",
+                                        "maxLength": 255
+                                    },
+                                    "end_at": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "تم حظر الجهاز"
+                    },
+                    "404": {
+                        "description": "الجهاز لا يتبع العضو المحدد"
+                    },
+                    "422": {
+                        "description": "بيانات الحظر غير صالحة"
+                    }
+                }
+            }
+        },
+        "/api/v1/platform/networks/{networkId}/members/{userId}/security/sessions/{sessionId}/terminate": {
+            "post": {
+                "tags": [
+                    "Platform Network Member Security"
+                ],
+                "summary": "إنهاء جلسة عضو الشبكة",
+                "operationId": "platformNetworkMemberSecurityTerminateSession",
+                "parameters": [
+                    {
+                        "name": "networkId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "sessionId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "تم إنهاء الجلسة"
+                    },
+                    "404": {
+                        "description": "الجلسة لا تتبع العضو"
+                    },
+                    "403": {
+                        "description": "غير مصرح"
+                    }
+                }
+            }
+        },
+        "/api/v1/platform/networks/{networkId}/members/{userId}/security/user-bans/{banId}": {
+            "delete": {
+                "tags": [
+                    "Platform Network Member Security"
+                ],
+                "summary": "رفع الحظر عن عضو الشبكة",
+                "operationId": "platformNetworkMemberSecurityUnbanUser",
+                "parameters": [
+                    {
+                        "name": "networkId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "banId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "تم رفع الحظر"
+                    },
+                    "404": {
+                        "description": "سجل الحظر لا يتبع العضو"
+                    },
+                    "422": {
+                        "description": "تعذر رفع الحظر"
+                    }
+                }
+            }
+        },
+        "/api/v1/platform/networks/{networkId}/members/{userId}/security/device-bans/{banId}": {
+            "delete": {
+                "tags": [
+                    "Platform Network Member Security"
+                ],
+                "summary": "رفع الحظر عن جهاز عضو الشبكة",
+                "operationId": "platformNetworkMemberSecurityUnbanDevice",
+                "parameters": [
+                    {
+                        "name": "networkId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "banId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "تم رفع الحظر عن الجهاز"
+                    },
+                    "404": {
+                        "description": "سجل حظر الجهاز لا يتبع العضو"
+                    },
+                    "422": {
+                        "description": "تعذر رفع الحظر"
+                    }
+                }
+            }
+        },
         "/api/v1/pos": {
             "get": {
                 "tags": [
@@ -15862,6 +16361,38 @@
                         "description": "المستخدم غير موجود"
                     },
                     "401": {
+                        "description": "غير مصرح"
+                    }
+                }
+            }
+        },
+        "/api/v1/security/users/{id}/bans": {
+            "get": {
+                "tags": [
+                    "Security"
+                ],
+                "summary": "عرض سجل الحظر الأمني للمستخدم",
+                "description": "استرجاع سجل الحظر الدائم والمؤقت للمستخدم، بما يشمل السجلات المرفوعة والمنتهية، مع معرف الحظر اللازم لتنفيذ فك الحظر المصرح به.",
+                "operationId": "5d4859b4b8f8e8aba1e736afa302ccc5",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "معرف المستخدم",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "تم استرجاع سجل الحظر بنجاح"
+                    },
+                    "422": {
+                        "description": "المستخدم غير موجود"
+                    },
+                    "403": {
                         "description": "غير مصرح"
                     }
                 }
@@ -19303,6 +19834,10 @@
         {
             "name": "OTP",
             "description": "خدمات التحقق الآمن عبر الرمز المؤقت لمرة واحدة (OTP)"
+        },
+        {
+            "name": "Platform Network Member Security",
+            "description": "إدارة الجلسات والأجهزة والحظر الأمني لأعضاء الشبكات من نطاق المنصة"
         },
         {
             "name": "POS",
