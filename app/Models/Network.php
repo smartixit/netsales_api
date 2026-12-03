@@ -17,6 +17,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * @property int $network_id
  * @property int $owner_id
+ * @property NetworkStatus $status
  * @property string $network_name
  * @property string|null $network_phone_number
  * @property-read User|null $owner
