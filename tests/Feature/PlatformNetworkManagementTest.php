@@ -9,11 +9,10 @@ use App\Enums\UserStatus;
 use App\Models\Directorate;
 use App\Models\Governorate;
 use App\Models\Network;
-use App\Models\NetworkMembershipAuditLog;
 use App\Models\NetworkUser;
 use App\Models\Role;
-use App\Models\SystemLog;
 use App\Models\User;
+use App\Services\TenantPermissionService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
@@ -92,6 +91,17 @@ class PlatformNetworkManagementTest extends TestCase
             'entity_id' => $this->network->network_id,
             'user_id' => $this->superAdmin->user_id,
         ]);
+
+        $tenantPermissions = app(TenantPermissionService::class);
+        $this->assertFalse(
+            $tenantPermissions->allowsNetwork($this->owner, $this->network->network_id, 'networks.edit')
+        );
+        $this->assertFalse(
+            $tenantPermissions->allowsNetwork($this->owner, $this->network->network_id, 'requests.approve')
+        );
+        $this->assertTrue(
+            $tenantPermissions->allowsNetwork($this->owner, $this->network->network_id, 'networks.view')
+        );
 
         // Lifting a ban returns the network to the paused state. Reactivation
         // remains a separate explicit administrative decision.
