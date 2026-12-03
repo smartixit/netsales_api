@@ -15,6 +15,7 @@ use App\Http\Resources\API\V1\Network\NetworkResource;
 use App\Http\Resources\API\V1\RBAC\RoleResource;
 use App\Models\Network;
 use App\Services\NetworkMembershipService;
+use App\Services\SystemLoggerService;
 use App\Services\NetworkService;
 use Exception;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -43,7 +44,27 @@ class PlatformNetworkManagementController extends BaseController
                 return $this->errorResponse('الشبكة غير موجودة في النظام.', [], 404);
             }
 
+            $trackedFields = [
+                'network_name',
+                'network_email',
+                'network_address',
+                'governorate_id',
+                'directorate_id',
+                'network_profile_logo',
+            ];
+            $oldValues = array_intersect_key($network->getAttributes(), array_flip($trackedFields));
             $updated = $this->networkService->update($id, $request);
+            $newValues = array_intersect_key($updated->getAttributes(), array_flip($trackedFields));
+
+            SystemLoggerService::log(
+                module: 'networks',
+                action: 'platform_updated',
+                entityType: 'Network',
+                entityId: (int) $network->network_id,
+                oldData: $oldValues,
+                newData: $newValues,
+                userId: $this->currentUserId(false)
+            );
 
             return $this->successResponse(
                 'تم تحديث بيانات الشبكة من لوحة المنصة بنجاح.',
@@ -87,9 +108,28 @@ class PlatformNetworkManagementController extends BaseController
                 return $this->errorResponse('الشبكة غير موجودة في النظام.', [], 404);
             }
 
-            if (! $this->networkService->delete($id)) {
+            $deleted = $this->networkService->delete($id);
+            if (! $deleted) {
                 return $this->errorResponse('تعذر نقل الشبكة إلى سلة المحذوفات.', [], 422);
             }
+
+            $trashedNetwork = Network::withTrashed()->find($id);
+            SystemLoggerService::log(
+                module: 'networks',
+                action: 'platform_soft_deleted',
+                entityType: 'Network',
+                entityId: $id,
+                oldData: [
+                    'network_name' => $network->network_name,
+                    'status' => $network->status instanceof NetworkStatus
+                        ? $network->status->value
+                        : $network->status,
+                ],
+                newData: [
+                    'deleted_at' => $trashedNetwork?->deleted_at?->toIso8601String(),
+                ],
+                userId: $this->currentUserId(false)
+            );
 
             return $this->successResponse('تم نقل الشبكة إلى سلة المحذوفات بنجاح.');
         } catch (Exception $exception) {
@@ -100,10 +140,33 @@ class PlatformNetworkManagementController extends BaseController
     public function restoreNetwork(int $id): JsonResponse
     {
         try {
+            $trashedNetwork = Network::withTrashed()->find($id);
+            if (! $trashedNetwork || ! $trashedNetwork->trashed()) {
+                return $this->errorResponse('الشبكة غير موجودة في سلة المحذوفات.', [], 404);
+            }
+
             $restored = $this->networkService->restore($id);
             if (! $restored) {
                 return $this->errorResponse('الشبكة غير موجودة في سلة المحذوفات.', [], 404);
             }
+
+            $restoredNetwork = Network::query()->find($id);
+            SystemLoggerService::log(
+                module: 'networks',
+                action: 'platform_restored',
+                entityType: 'Network',
+                entityId: $id,
+                oldData: [
+                    'deleted_at' => $trashedNetwork->deleted_at?->toIso8601String(),
+                ],
+                newData: [
+                    'deleted_at' => null,
+                    'status' => $restoredNetwork?->status instanceof NetworkStatus
+                        ? $restoredNetwork->status->value
+                        : $restoredNetwork?->status,
+                ],
+                userId: $this->currentUserId(false)
+            );
 
             return $this->successResponse('تمت استعادة الشبكة بنجاح.');
         } catch (Exception $exception) {
