@@ -6,6 +6,7 @@ use App\Enums\BanType;
 use App\Interfaces\SecurityBanRepositoryInterface;
 use App\Models\SecurityBan;
 use DateTimeInterface;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * مستودع إدارة الحظر الأمني للمستخدمين والأجهزة (Security Ban Repository).
@@ -66,6 +67,20 @@ class SecurityBanRepository extends BaseRepository implements SecurityBanReposit
             ->active()
             ->latest('ban_id')
             ->first();
+    }
+
+    /**
+     * Return the complete security-ban history for one user.
+     *
+     * @return Collection<int, SecurityBan>
+     */
+    public function getBansForUser(int $userId): Collection
+    {
+        return $this->model->newQuery()
+            ->with(['bannedBy', 'device'])
+            ->forUser($userId)
+            ->orderByDesc('ban_id')
+            ->get();
     }
 
     /**

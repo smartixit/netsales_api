@@ -5,6 +5,7 @@ namespace App\Interfaces;
 use App\Enums\BanType;
 use App\Models\SecurityBan;
 use DateTimeInterface;
+use Illuminate\Database\Eloquent\Collection;
 
 interface SecurityBanRepositoryInterface extends BaseRepositoryInterface
 {
@@ -49,6 +50,13 @@ interface SecurityBanRepositoryInterface extends BaseRepositoryInterface
         string $banReason,
         ?DateTimeInterface $endAt = null
     ): SecurityBan;
+
+    /**
+     * Return all security ban records attached to a user, including lifted history.
+     *
+     * @return Collection<int, SecurityBan>
+     */
+    public function getBansForUser(int $userId): Collection;
 
     /**
      * Lift an existing security ban.

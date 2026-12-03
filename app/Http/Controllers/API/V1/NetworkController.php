@@ -4,6 +4,7 @@ namespace App\Http\Controllers\API\V1;
 
 use App\Http\Requests\API\V1\Common\BatchIdsRequest;
 use App\Http\Requests\API\V1\Common\RejectRequest;
+use App\Http\Requests\API\V1\Network\IndexNetworkRequest;
 use App\Http\Requests\API\V1\Network\StoreNetworkRequest;
 use App\Http\Requests\API\V1\Network\UpdateNetworkRequest;
 use App\Http\Resources\API\V1\Network\NetworkResource;
@@ -51,10 +52,10 @@ class NetworkController extends BaseController
             new OA\Response(response: 200, description: 'تم استرجاع قائمة الشبكات بنجاح'),
         ]
     )]
-    public function index(Request $request): JsonResponse
+    public function index(IndexNetworkRequest $request): JsonResponse
     {
         try {
-            $filters = $request->only(['search', 'status', 'governorate_id', 'per_page']);
+            $filters = $request->validated();
             $user = $this->currentUser();
             if ($user && ! $this->tenantPermissions->allowsPlatform($user, 'networks.view')) {
                 $networkIds = $this->tenantPermissions->authorizedNetworkIds($user, 'networks.view');
@@ -276,10 +277,10 @@ class NetworkController extends BaseController
             new OA\Response(response: 200, description: 'تم استرجاع المحذوفات بنجاح'),
         ]
     )]
-    public function trashed(Request $request): JsonResponse
+    public function trashed(IndexNetworkRequest $request): JsonResponse
     {
         try {
-            $filters = $request->only(['search', 'per_page', 'all']);
+            $filters = $request->validated();
             $user = $this->currentUser();
 
             if ($user && ! $this->tenantPermissions->allowsPlatform($user, 'networks.view')) {

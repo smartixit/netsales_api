@@ -12,6 +12,8 @@ use App\Models\Network;
 use App\Models\NetworkUser;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\UserDevice;
+use App\Models\UserSession;
 use App\Services\TenantPermissionService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
@@ -337,4 +339,285 @@ class PlatformNetworkManagementTest extends TestCase
             'actor_id' => $this->superAdmin->user_id,
         ]);
     }
+
+    public function test_platform_batch_network_status_is_atomic_and_audited(): void
+    {
+        $pending = Network::create([
+            'owner_id' => $this->owner->user_id,
+            'network_name' => 'Pending Batch Network '.uniqid(),
+            'network_phone_number' => $this->owner->user_phone_number,
+            'governorate_id' => $this->network->governorate_id,
+            'directorate_id' => $this->network->directorate_id,
+            'status' => NetworkStatus::PENDING,
+        ]);
+
+        $this->postJson('/api/v1/platform/networks/batch-status', [
+            'ids' => [$this->network->network_id, $pending->network_id],
+            'status' => NetworkStatus::BANNED->value,
+            'reason' => 'قرار إداري مجمع للاختبار',
+        ], $this->headers)->assertStatus(422);
+
+        // A pending registration cannot be transitioned through the general
+        // lifecycle action; the complete batch must roll back.
+        $this->assertSame(NetworkStatus::ACTIVE, $this->network->fresh()->status);
+        $this->assertSame(NetworkStatus::PENDING, $pending->fresh()->status);
+
+        $this->postJson('/api/v1/platform/networks/batch-status', [
+            'ids' => [$this->network->network_id],
+            'status' => NetworkStatus::BANNED->value,
+            'reason' => 'قرار إداري مجمع صالح',
+        ], $this->headers)->assertOk()
+            ->assertJsonPath('data.updated_count', 1)
+            ->assertJsonPath('data.status', NetworkStatus::BANNED->value);
+
+        $this->assertDatabaseHas('system_logs', [
+            'module' => 'networks',
+            'action' => 'platform_bulk_status_changed',
+            'user_id' => $this->superAdmin->user_id,
+        ]);
+    }
+
+    public function test_platform_batch_delete_and_restore_use_platform_audit_trail(): void
+    {
+        $ids = [$this->network->network_id];
+
+        $this->postJson('/api/v1/platform/networks/batch-delete', [
+            'ids' => $ids,
+        ], $this->headers)->assertOk()
+            ->assertJsonPath('data.deleted_count', 1);
+
+        $this->assertSoftDeleted('networks', ['network_id' => $this->network->network_id]);
+        $this->assertDatabaseHas('system_logs', [
+            'module' => 'networks',
+            'action' => 'platform_bulk_soft_deleted',
+            'user_id' => $this->superAdmin->user_id,
+        ]);
+
+        $this->postJson('/api/v1/platform/networks/batch-restore', [
+            'ids' => $ids,
+        ], $this->headers)->assertOk()
+            ->assertJsonPath('data.restored_count', 1);
+
+        $this->assertDatabaseHas('networks', [
+            'network_id' => $this->network->network_id,
+            'deleted_at' => null,
+        ]);
+        $this->assertDatabaseHas('system_logs', [
+            'module' => 'networks',
+            'action' => 'platform_bulk_restored',
+            'user_id' => $this->superAdmin->user_id,
+        ]);
+    }
+
+    public function test_network_directory_accepts_only_allowlisted_remote_sort_and_filter_fields(): void
+    {
+        $other = Network::create([
+            'owner_id' => $this->owner->user_id,
+            'network_name' => 'ZZZ Remote Filter Network '.uniqid(),
+            'network_phone_number' => $this->owner->user_phone_number,
+            'governorate_id' => $this->network->governorate_id,
+            'directorate_id' => $this->network->directorate_id,
+            'status' => NetworkStatus::ACTIVE,
+        ]);
+
+        $this->getJson('/api/v1/networks?per_page=100&column_filters[0][field]=network&column_filters[0][operator]=contains&column_filters[0][value]=ZZZ%20Remote%20Filter&sorts[0][field]=network&sorts[0][direction]=desc', $this->headers)
+            ->assertOk()
+            ->assertJsonFragment(['network_name' => $other->network_name])
+            ->assertJsonMissing(['network_name' => $this->network->network_name]);
+
+        $this->getJson('/api/v1/networks?sorts[0][field]=owner.password&sorts[0][direction]=desc', $this->headers)
+            ->assertStatus(422);
+    }
+
+
+    public function test_platform_member_security_routes_cover_bans_devices_and_sessions_within_the_network(): void
+    {
+        $member = $this->createSecurityTestMember($this->network);
+        $device = UserDevice::query()->create([
+            'user_id' => $member->user_id,
+            'device_uuid' => 'platform-network-security-'.bin2hex(random_bytes(8)),
+            'device_name' => 'Member Windows Device',
+            'device_type' => 'WINDOWS',
+            'is_primary' => true,
+            'status' => 'ACTIVE',
+        ]);
+        $this->createAuthenticatedSession($member);
+        $session = UserSession::query()
+            ->where('user_id', $member->user_id)
+            ->whereNull('revoked_at')
+            ->firstOrFail();
+
+        $base = '/api/v1/platform/networks/'.$this->network->network_id
+            .'/members/'.$member->user_id.'/security';
+
+        $this->getJson($base.'/sessions', $this->headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.session_id', $session->session_id)
+            ->assertJsonPath('data.0.user_id', $member->user_id);
+
+        $this->getJson($base.'/devices', $this->headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.device_id', $device->device_id)
+            ->assertJsonMissingPath('data.0.fcm_token');
+
+        $this->postJson($base.'/sessions/'.$session->session_id.'/terminate', [], $this->headers)
+            ->assertOk();
+        $this->assertNotNull($session->fresh()->revoked_at);
+        $this->getJson($base.'/sessions', $this->headers)
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->createAuthenticatedSession($member);
+        $sessionInvalidatedByUserBan = UserSession::query()
+            ->where('user_id', $member->user_id)
+            ->whereNull('revoked_at')
+            ->firstOrFail();
+
+        $this->postJson($base.'/ban', [
+            'user_id' => $member->user_id,
+            'ban_type' => 'PERMANENT',
+            'ban_reason' => 'Network member security policy violation',
+        ], $this->headers)
+            ->assertOk()
+            ->assertJsonPath('data.user_id', $member->user_id)
+            ->assertJsonPath('data.is_active', true);
+
+        $userBanResponse = $this->getJson($base.'/bans', $this->headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.user_id', $member->user_id)
+            ->assertJsonPath('data.0.is_active', true);
+        $userBanId = $userBanResponse->json('data.0.ban_id');
+
+        $this->assertSame(UserStatus::BANNED, $member->fresh()->status);
+        $this->assertNotNull($sessionInvalidatedByUserBan->fresh()->revoked_at);
+
+        $this->deleteJson($base.'/user-bans/'.$userBanId, [], $this->headers)
+            ->assertOk();
+        $this->assertSame(UserStatus::ACTIVE, $member->fresh()->status);
+
+        $this->postJson($base.'/devices/'.$device->device_id.'/ban', [
+            'user_id' => $member->user_id,
+            'device_id' => $device->device_id,
+            'ban_type' => 'TEMPORARY',
+            'ban_reason' => 'Temporary device security review',
+            'end_at' => now('Asia/Aden')->addDays(2)->toDateTimeString(),
+        ], $this->headers)
+            ->assertOk()
+            ->assertJsonPath('data.device_id', $device->device_id)
+            ->assertJsonPath('data.is_active', true);
+
+        $deviceHistory = $this->getJson($base.'/devices', $this->headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.device_id', $device->device_id)
+            ->assertJsonPath('data.0.security_bans.0.is_active', true);
+        $deviceBanId = $deviceHistory->json('data.0.security_bans.0.ban_id');
+
+        $this->deleteJson($base.'/device-bans/'.$deviceBanId, [], $this->headers)
+            ->assertOk();
+
+        $this->getJson($base.'/devices', $this->headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.status', 'ACTIVE')
+            ->assertJsonPath('data.0.security_bans.0.ban_id', $deviceBanId)
+            ->assertJsonPath('data.0.security_bans.0.is_active', false);
+
+    }
+
+    public function test_platform_member_security_cannot_cross_network_membership_or_device_boundaries(): void
+    {
+        $member = $this->createSecurityTestMember($this->network);
+        $otherMember = $this->createSecurityTestMember($this->network, 'Other Network Test Member');
+        $otherNetwork = Network::create([
+            'owner_id' => $this->owner->user_id,
+            'network_name' => 'Isolated Security Network '.uniqid(),
+            'network_phone_number' => $this->owner->user_phone_number,
+            'governorate_id' => $this->network->governorate_id,
+            'directorate_id' => $this->network->directorate_id,
+            'status' => NetworkStatus::ACTIVE,
+        ]);
+        NetworkUser::query()
+            ->where('network_id', $this->network->network_id)
+            ->where('user_id', $otherMember->user_id)
+            ->delete();
+        NetworkUser::create([
+            'network_id' => $otherNetwork->network_id,
+            'user_id' => $otherMember->user_id,
+            'role_id' => Role::query()
+                ->where('role_key', RoleKey::NETWORK_USER->value)
+                ->firstOrFail()
+                ->role_id,
+            'status' => 'ACTIVE',
+            'last_event_seq' => 1,
+        ]);
+
+        $otherDevice = UserDevice::query()->create([
+            'user_id' => $otherMember->user_id,
+            'device_uuid' => 'isolated-security-'.bin2hex(random_bytes(8)),
+            'device_name' => 'Other Network Device',
+            'device_type' => 'ANDROID',
+            'is_primary' => true,
+            'status' => 'ACTIVE',
+        ]);
+
+        $base = '/api/v1/platform/networks/'.$this->network->network_id
+            .'/members/'.$member->user_id.'/security';
+
+        $this->getJson(
+            '/api/v1/platform/networks/'.$this->network->network_id
+                .'/members/'.$otherMember->user_id.'/security/devices',
+            $this->headers
+        )->assertNotFound();
+
+        $this->postJson($base.'/devices/'.$otherDevice->device_id.'/ban', [
+            'user_id' => $member->user_id,
+            'device_id' => $otherDevice->device_id,
+            'ban_type' => 'PERMANENT',
+            'ban_reason' => 'Cross-network device boundary attempt',
+        ], $this->headers)->assertNotFound();
+
+        $this->postJson(
+            '/api/v1/platform/networks/'.$this->network->network_id
+                .'/members/'.$otherMember->user_id.'/security/ban',
+            [
+                'user_id' => $otherMember->user_id,
+                'ban_type' => 'PERMANENT',
+                'ban_reason' => 'Cross-network member boundary attempt',
+            ],
+            $this->headers
+        )->assertNotFound();
+
+        $this->assertSame(UserStatus::ACTIVE, $otherMember->fresh()->status);
+        $this->assertSame('ACTIVE', $otherDevice->fresh()->status);
+        $this->assertDatabaseMissing('security_bans', [
+            'user_id' => $otherMember->user_id,
+        ]);
+        $this->assertDatabaseMissing('security_bans', [
+            'device_id' => $otherDevice->device_id,
+        ]);
+    }
+
+    private function createSecurityTestMember(Network $network, ?string $name = null): User
+    {
+        $role = Role::query()
+            ->where('role_key', RoleKey::NETWORK_USER->value)
+            ->firstOrFail();
+        $member = $this->createUserWithScope(RoleScope::NETWORK, [
+            'role_id' => null,
+            'user_full_name' => $name ?? ('Security Test Member '.uniqid()),
+            'user_phone_number' => '75'.random_int(10000000, 99999999),
+            'user_password' => bcrypt('password'),
+            'status' => UserStatus::ACTIVE,
+        ]);
+
+        NetworkUser::create([
+            'network_id' => $network->network_id,
+            'user_id' => $member->user_id,
+            'role_id' => $role->role_id,
+            'status' => 'ACTIVE',
+            'last_event_seq' => 1,
+        ]);
+
+        return $member;
+    }
+
 }

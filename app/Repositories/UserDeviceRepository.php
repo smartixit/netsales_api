@@ -27,8 +27,14 @@ class UserDeviceRepository extends BaseRepository implements UserDeviceRepositor
     public function getDevicesForUser(int $userId): Collection
     {
         return $this->model->newQuery()
+            ->with([
+                'securityBans' => fn ($query) => $query
+                    ->with('bannedBy')
+                    ->orderByDesc('ban_id'),
+            ])
             ->forUser($userId)
             ->orderByDesc('last_used_at')
+            ->orderByDesc('device_id')
             ->get();
     }
 

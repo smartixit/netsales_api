@@ -13,6 +13,7 @@ use App\Http\Requests\API\V1\Billing\VerifyPaymentRequest;
 use App\Http\Resources\API\V1\Billing\BillingAccountResource;
 use App\Http\Resources\API\V1\Billing\BillingInvoiceResource;
 use App\Http\Resources\API\V1\Billing\BillingPaymentResource;
+use App\Http\Resources\API\V1\Billing\BillingRefundResource;
 use App\Http\Resources\API\V1\Billing\BillingSubscriptionResource;
 use App\Http\Resources\API\V1\Billing\CurrencyConversionResource;
 use App\Http\Resources\API\V1\Billing\CurrencyExchangeRateResource;
@@ -279,6 +280,47 @@ class BillingFinanceController extends BaseController
             BillingPaymentResource::collection($this->read->payments($request->only([
                 'network_id', 'billing_account_id', 'invoice_id', 'currency_id', 'status', 'search', 'per_page', 'all',
             ])))
+        );
+    }
+
+    #[OA\Get(
+        path: '/api/v1/platform/billing/refunds',
+        summary: 'Platform Refunds',
+        description: 'سجل استردادات المنصة مع التصفية حسب الشبكة والحساب والفاتورة ووسيلة التحصيل والعملة والحالة.',
+        tags: ['Billing'],
+        operationId: 'billingfinance_refunds',
+        parameters: [
+            new OA\Parameter(name: 'network_id', in: 'query', required: false, schema: new OA\Schema(type: 'integer')),
+            new OA\Parameter(name: 'billing_account_id', in: 'query', required: false, schema: new OA\Schema(type: 'integer')),
+            new OA\Parameter(name: 'invoice_id', in: 'query', required: false, schema: new OA\Schema(type: 'integer')),
+            new OA\Parameter(name: 'payment_id', in: 'query', required: false, schema: new OA\Schema(type: 'integer')),
+            new OA\Parameter(name: 'currency_id', in: 'query', required: false, schema: new OA\Schema(type: 'integer')),
+            new OA\Parameter(name: 'status', in: 'query', required: false, schema: new OA\Schema(type: 'string', enum: ['PENDING', 'COMPLETED'])),
+            new OA\Parameter(name: 'search', in: 'query', required: false, schema: new OA\Schema(type: 'string')),
+            new OA\Parameter(name: 'per_page', in: 'query', required: false, schema: new OA\Schema(type: 'integer', default: 20)),
+        ],
+        responses: [
+            new OA\Response(response: 200, description: 'تم استرجاع سجل الاستردادات'),
+            new OA\Response(response: 403, description: 'غير مصرح'),
+            new OA\Response(response: 422, description: 'بيانات غير صالحة'),
+        ]
+    )]
+    public function refunds(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'network_id' => ['sometimes', 'integer', 'min:1'],
+            'billing_account_id' => ['sometimes', 'integer', 'min:1'],
+            'invoice_id' => ['sometimes', 'integer', 'min:1'],
+            'payment_id' => ['sometimes', 'integer', 'min:1'],
+            'currency_id' => ['sometimes', 'integer', 'min:1'],
+            'status' => ['sometimes', 'string', 'in:PENDING,COMPLETED'],
+            'search' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        return $this->successResponse(
+            'تم استرجاع سجل استردادات المنصة.',
+            BillingRefundResource::collection($this->read->refunds($filters))
         );
     }
 

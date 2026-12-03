@@ -319,50 +319,199 @@ class NetworkService
     {
         return DB::transaction(function () use ($id, $targetStatus, $adminUserId, $reason): Network {
             $network = Network::query()->lockForUpdate()->findOrFail($id);
-            $currentStatus = $network->status;
 
-            if ($currentStatus === $targetStatus) {
-                return $network->load(['governorate', 'directorate', 'owner']);
-            }
+            return $this->applyPlatformStatus($network, $targetStatus, $adminUserId, $reason);
+        });
+    }
 
-            $allowed = match ($targetStatus) {
-                NetworkStatus::INACTIVE => in_array($currentStatus, [
-                    NetworkStatus::ACTIVE,
-                    NetworkStatus::BANNED,
-                ], true),
-                NetworkStatus::ACTIVE => $currentStatus === NetworkStatus::INACTIVE,
-                NetworkStatus::BANNED => in_array($currentStatus, [
-                    NetworkStatus::ACTIVE,
-                    NetworkStatus::INACTIVE,
-                ], true),
-                NetworkStatus::PENDING, NetworkStatus::REJECTED => false,
-            };
+    /**
+     * Apply one lifecycle transition atomically to a platform-selected group.
+     *
+     * All rows are locked in primary-key order. A single invalid transition
+     * rolls back the entire batch so the UI never reports a partially applied
+     * status change.
+     *
+     * @param array<int, int> $ids
+     * @return array<int, Network>
+     */
+    public function bulkSetPlatformStatus(
+        array $ids,
+        NetworkStatus $targetStatus,
+        int $adminUserId,
+        string $reason
+    ): array {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        sort($ids, SORT_NUMERIC);
 
-            if (! $allowed) {
+        return DB::transaction(function () use ($ids, $targetStatus, $adminUserId, $reason): array {
+            $networks = Network::query()
+                ->whereIn('network_id', $ids)
+                ->orderBy('network_id')
+                ->lockForUpdate()
+                ->get();
+
+            if ($networks->count() !== count($ids)) {
                 throw ValidationException::withMessages([
-                    'status' => ['انتقال الحالة المطلوب غير مسموح. يجب معالجة طلبات التسجيل عبر مسار الاعتماد أو الرفض.'],
+                    'ids' => ['تحتوي المجموعة على شبكة غير موجودة أو محذوفة مؤقتاً. لم يتم تطبيق أي تغيير.'],
                 ]);
             }
 
-            $oldStatus = $currentStatus->value;
-            $network->update(['status' => $targetStatus]);
+            $updated = [];
+            foreach ($networks as $network) {
+                $updated[] = $this->applyPlatformStatus($network, $targetStatus, $adminUserId, $reason);
+            }
 
             SystemLoggerService::log(
                 module: 'networks',
-                action: 'platform_status_changed',
+                action: 'platform_bulk_status_changed',
                 entityType: 'Network',
-                entityId: (int) $network->network_id,
-                oldData: ['status' => $oldStatus],
                 newData: [
+                    'network_ids' => $ids,
                     'status' => $targetStatus->value,
                     'reason' => $reason,
-                    'transition' => $oldStatus.'>'.$targetStatus->value,
+                    'updated_count' => count($updated),
                 ],
                 userId: $adminUserId
             );
 
-            return $network->fresh()->load(['governorate', 'directorate', 'owner']);
+            return $updated;
         });
+    }
+
+    /**
+     * Soft-delete an explicitly selected group within platform scope.
+     *
+     * @param array<int, int> $ids
+     */
+    public function bulkDeleteForPlatform(array $ids, int $adminUserId): int
+    {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        sort($ids, SORT_NUMERIC);
+
+        return DB::transaction(function () use ($ids, $adminUserId): int {
+            $networks = Network::query()
+                ->whereIn('network_id', $ids)
+                ->orderBy('network_id')
+                ->lockForUpdate()
+                ->get();
+
+            if ($networks->count() !== count($ids)) {
+                throw ValidationException::withMessages([
+                    'ids' => ['تحتوي المجموعة على شبكة غير موجودة أو محذوفة مسبقاً. لم يتم حذف أي شبكة.'],
+                ]);
+            }
+
+            $count = $this->networkRepository->bulkDelete($ids);
+            if ($count !== count($ids)) {
+                throw ValidationException::withMessages([
+                    'ids' => ['تعذر حذف جميع الشبكات المحددة. تم التراجع عن العملية بالكامل.'],
+                ]);
+            }
+
+            SystemLoggerService::log(
+                module: 'networks',
+                action: 'platform_bulk_soft_deleted',
+                entityType: 'Network',
+                oldData: ['network_ids' => $ids],
+                newData: ['deleted_count' => $count],
+                userId: $adminUserId
+            );
+
+            return $count;
+        });
+    }
+
+    /**
+     * Restore an explicitly selected group from the network trash.
+     *
+     * @param array<int, int> $ids
+     */
+    public function bulkRestoreForPlatform(array $ids, int $adminUserId): int
+    {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        sort($ids, SORT_NUMERIC);
+
+        return DB::transaction(function () use ($ids, $adminUserId): int {
+            $networks = Network::onlyTrashed()
+                ->whereIn('network_id', $ids)
+                ->orderBy('network_id')
+                ->lockForUpdate()
+                ->get();
+
+            if ($networks->count() !== count($ids)) {
+                throw ValidationException::withMessages([
+                    'ids' => ['يجب أن تكون جميع الشبكات المحددة موجودة في سلة المحذوفات. لم تتم الاستعادة.'],
+                ]);
+            }
+
+            $count = $this->networkRepository->bulkRestore($ids);
+            if ($count !== count($ids)) {
+                throw ValidationException::withMessages([
+                    'ids' => ['تعذرت استعادة جميع الشبكات المحددة. تم التراجع عن العملية بالكامل.'],
+                ]);
+            }
+
+            SystemLoggerService::log(
+                module: 'networks',
+                action: 'platform_bulk_restored',
+                entityType: 'Network',
+                newData: ['network_ids' => $ids, 'restored_count' => $count],
+                userId: $adminUserId
+            );
+
+            return $count;
+        });
+    }
+
+    private function applyPlatformStatus(
+        Network $network,
+        NetworkStatus $targetStatus,
+        int $adminUserId,
+        string $reason
+    ): Network {
+        $currentStatus = $network->status;
+
+        if ($currentStatus === $targetStatus) {
+            return $network->load(['governorate', 'directorate', 'owner']);
+        }
+
+        $allowed = match ($targetStatus) {
+            NetworkStatus::INACTIVE => in_array($currentStatus, [
+                NetworkStatus::ACTIVE,
+                NetworkStatus::BANNED,
+            ], true),
+            NetworkStatus::ACTIVE => $currentStatus === NetworkStatus::INACTIVE,
+            NetworkStatus::BANNED => in_array($currentStatus, [
+                NetworkStatus::ACTIVE,
+                NetworkStatus::INACTIVE,
+            ], true),
+            NetworkStatus::PENDING, NetworkStatus::REJECTED => false,
+        };
+
+        if (! $allowed) {
+            throw ValidationException::withMessages([
+                'status' => ['انتقال الحالة المطلوب غير مسموح. يجب معالجة طلبات التسجيل عبر مسار الاعتماد أو الرفض. لم يتم تطبيق المجموعة.'],
+            ]);
+        }
+
+        $oldStatus = $currentStatus->value;
+        $network->update(['status' => $targetStatus]);
+
+        SystemLoggerService::log(
+            module: 'networks',
+            action: 'platform_status_changed',
+            entityType: 'Network',
+            entityId: (int) $network->network_id,
+            oldData: ['status' => $oldStatus],
+            newData: [
+                'status' => $targetStatus->value,
+                'reason' => $reason,
+                'transition' => $oldStatus.'>'.$targetStatus->value,
+            ],
+            userId: $adminUserId
+        );
+
+        return $network->fresh()->load(['governorate', 'directorate', 'owner']);
     }
 
     public function approve(int $id, int $adminUserId): Network
