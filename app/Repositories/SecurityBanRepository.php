@@ -69,6 +69,20 @@ class SecurityBanRepository extends BaseRepository implements SecurityBanReposit
     }
 
     /**
+     * Return the complete security-ban history for one user.
+     *
+     * @return Collection<int, SecurityBan>
+     */
+    public function getBansForUser(int $userId): Collection
+    {
+        return $this->model->newQuery()
+            ->with(['bannedBy', 'device'])
+            ->forUser($userId)
+            ->orderByDesc('ban_id')
+            ->get();
+    }
+
+    /**
      * تطبيق حظر أمني على مستخدم.
      */
     public function banUser(
