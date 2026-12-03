@@ -16,6 +16,7 @@ use App\Services\SecurityService;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\ValidationException;
+use OpenApi\Attributes as OA;
 
 /**
  * Platform-scoped security administration for operational network members.
@@ -25,12 +26,17 @@ use Illuminate\Validation\ValidationException;
  * against both the member and network path before the shared security service
  * is allowed to mutate them.
  */
+#[OA\Tag(name: 'Platform Network Member Security', description: 'إدارة الجلسات والأجهزة والحظر الأمني لأعضاء الشبكات من نطاق المنصة')]
 class PlatformNetworkMemberSecurityController extends BaseController
 {
     public function __construct(
         private readonly SecurityService $securityService,
     ) {}
 
+    #[OA\Get(path: '/api/v1/platform/networks/{networkId}/members/{userId}/security/sessions', summary: 'عرض جلسات عضو الشبكة', tags: ['Platform Network Member Security'], operationId: 'platformNetworkMemberSecuritySessions', parameters: [
+            new OA\Parameter(name: 'networkId', in: 'path', required: true, schema: new OA\Schema(type: 'integer')),
+            new OA\Parameter(name: 'userId', in: 'path', required: true, schema: new OA\Schema(type: 'integer')),
+        ], responses: [new OA\Response(response: 200, description: 'تم استرجاع الجلسات'), new OA\Response(response: 404, description: 'الشبكة أو العضوية غير موجودة'), new OA\Response(response: 403, description: 'غير مصرح')])]
     public function sessions(int $networkId, int $userId): JsonResponse
     {
         if (($response = $this->memberNotFound($networkId, $userId)) !== null) {
@@ -53,6 +59,10 @@ class PlatformNetworkMemberSecurityController extends BaseController
         }
     }
 
+    #[OA\Get(path: '/api/v1/platform/networks/{networkId}/members/{userId}/security/devices', summary: 'عرض أجهزة عضو الشبكة وسجل حظرها', tags: ['Platform Network Member Security'], operationId: 'platformNetworkMemberSecurityDevices', parameters: [
+            new OA\Parameter(name: 'networkId', in: 'path', required: true, schema: new OA\Schema(type: 'integer')),
+            new OA\Parameter(name: 'userId', in: 'path', required: true, schema: new OA\Schema(type: 'integer')),
+        ], responses: [new OA\Response(response: 200, description: 'تم استرجاع الأجهزة'), new OA\Response(response: 404, description: 'الشبكة أو العضوية غير موجودة'), new OA\Response(response: 403, description: 'غير مصرح')])]
     public function devices(int $networkId, int $userId): JsonResponse
     {
         if (($response = $this->memberNotFound($networkId, $userId)) !== null) {
@@ -75,6 +85,10 @@ class PlatformNetworkMemberSecurityController extends BaseController
         }
     }
 
+    #[OA\Get(path: '/api/v1/platform/networks/{networkId}/members/{userId}/security/bans', summary: 'عرض سجل الحظر الأمني لعضو الشبكة', tags: ['Platform Network Member Security'], operationId: 'platformNetworkMemberSecurityBans', parameters: [
+            new OA\Parameter(name: 'networkId', in: 'path', required: true, schema: new OA\Schema(type: 'integer')),
+            new OA\Parameter(name: 'userId', in: 'path', required: true, schema: new OA\Schema(type: 'integer')),
+        ], responses: [new OA\Response(response: 200, description: 'تم استرجاع سجل الحظر'), new OA\Response(response: 404, description: 'الشبكة أو العضوية غير موجودة'), new OA\Response(response: 403, description: 'غير مصرح')])]
     public function bans(int $networkId, int $userId): JsonResponse
     {
         if (($response = $this->memberNotFound($networkId, $userId)) !== null) {
@@ -97,6 +111,10 @@ class PlatformNetworkMemberSecurityController extends BaseController
         }
     }
 
+    #[OA\Post(path: '/api/v1/platform/networks/{networkId}/members/{userId}/security/ban', summary: 'حظر حساب عضو الشبكة', tags: ['Platform Network Member Security'], operationId: 'platformNetworkMemberSecurityBanUser', parameters: [
+            new OA\Parameter(name: 'networkId', in: 'path', required: true, schema: new OA\Schema(type: 'integer')),
+            new OA\Parameter(name: 'userId', in: 'path', required: true, schema: new OA\Schema(type: 'integer')),
+        ], requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(required: ['user_id', 'ban_type', 'ban_reason'], properties: [new OA\Property(property: 'user_id', type: 'integer'), new OA\Property(property: 'ban_type', type: 'string', enum: ['PERMANENT', 'TEMPORARY']), new OA\Property(property: 'ban_reason', type: 'string', maxLength: 255), new OA\Property(property: 'end_at', type: 'string', format: 'date-time')])), responses: [new OA\Response(response: 200, description: 'تم حظر العضو'), new OA\Response(response: 404, description: 'العضوية غير موجودة'), new OA\Response(response: 422, description: 'بيانات الحظر غير صالحة')])]
     public function banMember(
         StoreSecurityBanRequest $request,
         int $networkId,
@@ -131,6 +149,7 @@ class PlatformNetworkMemberSecurityController extends BaseController
         }
     }
 
+    #[OA\Post(path: '/api/v1/platform/networks/{networkId}/members/{userId}/security/devices/{deviceId}/ban', summary: 'حظر جهاز عضو الشبكة', tags: ['Platform Network Member Security'], operationId: 'platformNetworkMemberSecurityBanDevice', parameters: [new OA\Parameter(name: 'networkId', in: 'path', required: true, schema: new OA\Schema(type: 'integer')), new OA\Parameter(name: 'userId', in: 'path', required: true, schema: new OA\Schema(type: 'integer')), new OA\Parameter(name: 'deviceId', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))], requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(required: ['user_id', 'device_id', 'ban_type', 'ban_reason'], properties: [new OA\Property(property: 'user_id', type: 'integer'), new OA\Property(property: 'ban_type', type: 'string', enum: ['PERMANENT', 'TEMPORARY']), new OA\Property(property: 'ban_reason', type: 'string', maxLength: 255), new OA\Property(property: 'end_at', type: 'string', format: 'date-time')])), responses: [new OA\Response(response: 200, description: 'تم حظر الجهاز'), new OA\Response(response: 404, description: 'الجهاز لا يتبع العضو المحدد'), new OA\Response(response: 422, description: 'بيانات الحظر غير صالحة')])]
     public function banDevice(
         StoreSecurityBanRequest $request,
         int $networkId,
@@ -172,6 +191,7 @@ class PlatformNetworkMemberSecurityController extends BaseController
         }
     }
 
+    #[OA\Post(path: '/api/v1/platform/networks/{networkId}/members/{userId}/security/sessions/{sessionId}/terminate', summary: 'إنهاء جلسة عضو الشبكة', tags: ['Platform Network Member Security'], operationId: 'platformNetworkMemberSecurityTerminateSession', parameters: [new OA\Parameter(name: 'networkId', in: 'path', required: true, schema: new OA\Schema(type: 'integer')), new OA\Parameter(name: 'userId', in: 'path', required: true, schema: new OA\Schema(type: 'integer')), new OA\Parameter(name: 'sessionId', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))], responses: [new OA\Response(response: 200, description: 'تم إنهاء الجلسة'), new OA\Response(response: 404, description: 'الجلسة لا تتبع العضو'), new OA\Response(response: 403, description: 'غير مصرح')])]
     public function terminateSession(
         int $networkId,
         int $userId,
@@ -206,6 +226,7 @@ class PlatformNetworkMemberSecurityController extends BaseController
         }
     }
 
+    #[OA\Delete(path: '/api/v1/platform/networks/{networkId}/members/{userId}/security/user-bans/{banId}', summary: 'رفع الحظر عن عضو الشبكة', tags: ['Platform Network Member Security'], operationId: 'platformNetworkMemberSecurityUnbanUser', parameters: [new OA\Parameter(name: 'networkId', in: 'path', required: true, schema: new OA\Schema(type: 'integer')), new OA\Parameter(name: 'userId', in: 'path', required: true, schema: new OA\Schema(type: 'integer')), new OA\Parameter(name: 'banId', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))], responses: [new OA\Response(response: 200, description: 'تم رفع الحظر'), new OA\Response(response: 404, description: 'سجل الحظر لا يتبع العضو'), new OA\Response(response: 422, description: 'تعذر رفع الحظر')])]
     public function unbanMember(
         int $networkId,
         int $userId,
@@ -240,6 +261,7 @@ class PlatformNetworkMemberSecurityController extends BaseController
         }
     }
 
+    #[OA\Delete(path: '/api/v1/platform/networks/{networkId}/members/{userId}/security/device-bans/{banId}', summary: 'رفع الحظر عن جهاز عضو الشبكة', tags: ['Platform Network Member Security'], operationId: 'platformNetworkMemberSecurityUnbanDevice', parameters: [new OA\Parameter(name: 'networkId', in: 'path', required: true, schema: new OA\Schema(type: 'integer')), new OA\Parameter(name: 'userId', in: 'path', required: true, schema: new OA\Schema(type: 'integer')), new OA\Parameter(name: 'banId', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))], responses: [new OA\Response(response: 200, description: 'تم رفع الحظر عن الجهاز'), new OA\Response(response: 404, description: 'سجل حظر الجهاز لا يتبع العضو'), new OA\Response(response: 422, description: 'تعذر رفع الحظر')])]
     public function unbanDevice(
         int $networkId,
         int $userId,
