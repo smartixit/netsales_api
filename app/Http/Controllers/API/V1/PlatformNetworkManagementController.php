@@ -165,7 +165,11 @@ class PlatformNetworkManagementController extends BaseController
                 true
             );
 
-            return $this->successResponse('تمت إضافة العضو إلى الشبكة من لوحة المنصة.', $member, 201);
+            return $this->successResponse(
+                'تمت إضافة العضو إلى الشبكة من لوحة المنصة.',
+                new WorkspaceMembershipResource($member->load(['user', 'role'])),
+                201
+            );
         } catch (ValidationException $exception) {
             return $this->validationErrorResponse($exception);
         } catch (Exception $exception) {
@@ -186,7 +190,10 @@ class PlatformNetworkManagementController extends BaseController
                 true
             );
 
-            return $this->successResponse('تم تحديث دور عضو الشبكة بنجاح.', $member);
+            return $this->successResponse(
+                'تم تحديث دور عضو الشبكة بنجاح.',
+                new WorkspaceMembershipResource($member->load(['user', 'role']))
+            );
         } catch (ValidationException $exception) {
             return $this->validationErrorResponse($exception);
         } catch (Exception $exception) {
@@ -207,7 +214,10 @@ class PlatformNetworkManagementController extends BaseController
                 true
             );
 
-            return $this->successResponse('تم تحديث حالة عضوية المستخدم بنجاح.', $member);
+            return $this->successResponse(
+                'تم تحديث حالة عضوية المستخدم بنجاح.',
+                new WorkspaceMembershipResource($member->load(['user', 'role']))
+            );
         } catch (ValidationException $exception) {
             return $this->validationErrorResponse($exception);
         } catch (Exception $exception) {
