@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\NetworkStatus;
 use App\Models\Expense;
 use App\Models\Network;
 use App\Models\NetworkPos;
@@ -793,6 +794,24 @@ class EnsurePermissionMiddleware
                 });
 
             if (! $linkedAuthorizedPos) {
+                if ($permission === 'voucher_packages.create'
+                    && $this->tenantPermissions->allowsNetwork($user, $networkId, $viewPermission)
+                ) {
+                    $network = Network::query()->find($networkId);
+
+                    if ($network && $network->status !== NetworkStatus::ACTIVE) {
+                        throw new AuthorizationException(
+                            'لا يمكن إنشاء باقات الكروت لأن حالة الشبكة الحالية «'
+                            .$network->status->label()
+                            .'». يجب تفعيل الشبكة أولاً.'
+                        );
+                    }
+
+                    throw new AuthorizationException(
+                        'يمكنك عرض هذه الشبكة، لكن صلاحية إنشاء باقات الكروت غير ممنوحة لدورك الحالي.'
+                    );
+                }
+
                 return false;
             }
         }

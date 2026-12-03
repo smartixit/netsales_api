@@ -295,6 +295,36 @@ class VoucherPackageTenantAuthorizationTest extends TestCase
     }
 
     #[Test]
+    public function network_owner_receives_network_status_reason_when_creating_package_in_inactive_network(): void
+    {
+        $this->networkA->status = NetworkStatus::INACTIVE;
+        $this->networkA->save();
+
+        $packageName = 'باقة شبكة متوقفة '.uniqid();
+        $response = $this->withHeaders($this->headersNetA)
+            ->postJson('/api/v1/voucher-packages', [
+                'network_id' => $this->networkA->network_id,
+                'package_name' => $packageName,
+                'package_color' => '0xFFC2185B',
+                'package_balance' => 1073741824,
+                'package_uptime' => 300,
+                'package_validity' => 4320,
+                'package_voucher_count' => 51,
+                'package_voucher_price' => 200.0,
+                'package_default_cash_discount' => 15.0,
+                'package_default_credit_discount' => 10.0,
+                'status' => true,
+            ]);
+
+        $response->assertForbidden();
+        $this->assertStringContainsString('غير مفعّل', (string) $response->json('message'));
+        $this->assertDatabaseMissing('voucher_packages', [
+            'network_id' => $this->networkA->network_id,
+            'package_name' => $packageName,
+        ]);
+    }
+
+    #[Test]
     public function package_index_strictly_isolates_catalog_across_networks()
     {
         // Owner A lists packages - MUST contain Package A and MUST NOT contain Package B
