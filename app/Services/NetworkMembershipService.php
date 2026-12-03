@@ -34,9 +34,18 @@ class NetworkMembershipService
      * @param array<string, mixed> $filters
      * @return CursorPaginator<int, NetworkUser>
      */
-    public function getMembers(int $networkId, int $actorId, array $filters = []): CursorPaginator
-    {
-        $this->authorizeActor($networkId, $actorId, 'network_members.view');
+    public function getMembers(
+        int $networkId,
+        int $actorId,
+        array $filters = [],
+        bool $platformScope = false
+    ): CursorPaginator {
+        $this->authorizeActor(
+            $networkId,
+            $actorId,
+            $platformScope ? 'network_members.platform_view' : 'network_members.view',
+            $platformScope
+        );
 
         $ownerId = (int) Network::query()->whereKey($networkId)->value('owner_id');
         $members = $this->membershipRepository->getMembersForNetwork($networkId, $filters);
@@ -51,9 +60,17 @@ class NetworkMembershipService
     /**
      * @return array{total:int,active:int,suspended:int,invited:int}
      */
-    public function getMembersSummary(int $networkId, int $actorId): array
-    {
-        $this->authorizeActor($networkId, $actorId, 'network_members.view');
+    public function getMembersSummary(
+        int $networkId,
+        int $actorId,
+        bool $platformScope = false
+    ): array {
+        $this->authorizeActor(
+            $networkId,
+            $actorId,
+            $platformScope ? 'network_members.platform_view' : 'network_members.view',
+            $platformScope
+        );
 
         return $this->membershipRepository->getSummaryForNetwork($networkId);
     }
@@ -62,9 +79,17 @@ class NetworkMembershipService
      * جلب الأدوار التشغيلية المسموح بإسنادها داخل هذا النطاق.
      */
     /** @return Collection<int, Role> */
-    public function getAssignableRoles(int $networkId, int $actorId): Collection
-    {
-        $this->authorizeActor($networkId, $actorId, 'network_members.view');
+    public function getAssignableRoles(
+        int $networkId,
+        int $actorId,
+        bool $platformScope = false
+    ): Collection {
+        $this->authorizeActor(
+            $networkId,
+            $actorId,
+            $platformScope ? 'network_members.platform_view' : 'network_members.view',
+            $platformScope
+        );
 
         return Role::query()
             ->where('scope', RoleScope::NETWORK->value)
@@ -85,9 +110,15 @@ class NetworkMembershipService
         string $phoneNumber,
         int $roleId,
         int $actorId,
-        string $status = 'ACTIVE'
+        string $status = 'ACTIVE',
+        bool $platformScope = false
     ): NetworkUser {
-        $this->authorizeActor($networkId, $actorId, 'network_members.create');
+        $this->authorizeActor(
+            $networkId,
+            $actorId,
+            $platformScope ? 'network_members.platform_create' : 'network_members.create',
+            $platformScope
+        );
 
         return DB::transaction(function () use ($networkId, $phoneNumber, $roleId, $actorId, $status): NetworkUser {
             // تسلسل حجز المقاعد داخل الشبكة لمنع تجاوز الحد بطلبات متزامنة.
@@ -160,9 +191,20 @@ class NetworkMembershipService
     /**
      * تعديل الدور المقيد للعضو بالشبكة.
      */
-    public function updateRole(int $networkId, int $userId, int $newRoleId, int $actorId, ?string $reason = null): NetworkUser
-    {
-        $this->authorizeActor($networkId, $actorId, 'network_members.change_role');
+    public function updateRole(
+        int $networkId,
+        int $userId,
+        int $newRoleId,
+        int $actorId,
+        ?string $reason = null,
+        bool $platformScope = false
+    ): NetworkUser {
+        $this->authorizeActor(
+            $networkId,
+            $actorId,
+            $platformScope ? 'network_members.platform_change_role' : 'network_members.change_role',
+            $platformScope
+        );
 
         return DB::transaction(function () use ($networkId, $userId, $newRoleId, $actorId, $reason): NetworkUser {
             $network = Network::query()->lockForUpdate()->findOrFail($networkId);
@@ -208,9 +250,20 @@ class NetworkMembershipService
     /**
      * تحديث حالة العضو (تفعيل / تجميد).
      */
-    public function updateStatus(int $networkId, int $userId, string $newStatus, int $actorId, ?string $reason = null): NetworkUser
-    {
-        $this->authorizeActor($networkId, $actorId, 'network_members.change_status');
+    public function updateStatus(
+        int $networkId,
+        int $userId,
+        string $newStatus,
+        int $actorId,
+        ?string $reason = null,
+        bool $platformScope = false
+    ): NetworkUser {
+        $this->authorizeActor(
+            $networkId,
+            $actorId,
+            $platformScope ? 'network_members.platform_change_status' : 'network_members.change_status',
+            $platformScope
+        );
 
         if (! in_array($newStatus, ['ACTIVE', 'SUSPENDED', 'INVITED'], true)) {
             throw ValidationException::withMessages([
@@ -265,9 +318,19 @@ class NetworkMembershipService
     /**
      * حذف عضوية مستخدم من الشبكة.
      */
-    public function removeMember(int $networkId, int $userId, int $actorId, ?string $reason = null): bool
-    {
-        $this->authorizeActor($networkId, $actorId, 'network_members.delete');
+    public function removeMember(
+        int $networkId,
+        int $userId,
+        int $actorId,
+        ?string $reason = null,
+        bool $platformScope = false
+    ): bool {
+        $this->authorizeActor(
+            $networkId,
+            $actorId,
+            $platformScope ? 'network_members.platform_delete' : 'network_members.delete',
+            $platformScope
+        );
 
         return DB::transaction(function () use ($networkId, $userId, $actorId, $reason): bool {
             $network = Network::query()->lockForUpdate()->findOrFail($networkId);
@@ -370,8 +433,12 @@ class NetworkMembershipService
     /**
      * التحقق من تخويل الفاعل لإدارة عضويات الشبكة.
      */
-    protected function authorizeActor(int $networkId, int $actorId, string $permission): void
-    {
+    protected function authorizeActor(
+        int $networkId,
+        int $actorId,
+        string $permission,
+        bool $platformScope = false
+    ): void {
         $actor = User::query()->findOrFail($actorId);
 
         if (! $actor->isActive()) {
@@ -380,13 +447,23 @@ class NetworkMembershipService
             ]);
         }
 
-        if ($actor->role_scope === RoleScope::PLATFORM->value) {
-            throw ValidationException::withMessages([
-                'actor' => ['حسابات نطاق المنصة لا تدير عضويات NETWORK أو POS.'],
-            ]);
+        Network::query()->findOrFail($networkId);
+
+        if ($platformScope) {
+            if (! $this->tenantPermissions->allowsPlatform($actor, $permission)) {
+                throw ValidationException::withMessages([
+                    'actor' => ['لا تملك صلاحية الإدارة المركزية لعضويات الشبكة.'],
+                ]);
+            }
+
+            return;
         }
 
-        Network::query()->findOrFail($networkId);
+        if ($actor->role_scope === RoleScope::PLATFORM->value) {
+            throw ValidationException::withMessages([
+                'actor' => ['حسابات نطاق المنصة لا تدير عضويات NETWORK أو POS عبر صلاحيات المستأجر.'],
+            ]);
+        }
 
         if (! $this->tenantPermissions->allowsNetwork($actor, $networkId, $permission)) {
             throw ValidationException::withMessages([
