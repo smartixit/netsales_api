@@ -1,0 +1,240 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\NetworkStatus;
+use App\Enums\RoleKey;
+use App\Enums\RoleScope;
+use App\Enums\UserStatus;
+use App\Models\Directorate;
+use App\Models\Governorate;
+use App\Models\Network;
+use App\Models\NetworkMembershipAuditLog;
+use App\Models\NetworkUser;
+use App\Models\Role;
+use App\Models\SystemLog;
+use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Tests\TestCase;
+
+class PlatformNetworkManagementTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    private User $superAdmin;
+
+    /** @var array<string, string> */
+    private array $headers;
+
+    private Network $network;
+
+    private User $owner;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $platformRole = Role::query()
+            ->where('role_key', RoleKey::SUPER_ADMIN->value)
+            ->firstOrFail();
+
+        $this->superAdmin = $this->createUserWithScope(RoleScope::PLATFORM, [
+            'role_id' => $platformRole->role_id,
+            'user_full_name' => 'Platform Network Admin '.uniqid(),
+            'user_phone_number' => '77'.random_int(10000000, 99999999),
+            'user_password' => bcrypt('password'),
+            'status' => UserStatus::ACTIVE,
+        ]);
+        $this->superAdmin->refresh();
+        $this->headers = $this->createAuthenticatedSession($this->superAdmin)['headers'];
+
+        $this->owner = $this->createUserWithScope(RoleScope::NETWORK, [
+            'role_id' => null,
+            'user_full_name' => 'Network Owner '.uniqid(),
+            'user_phone_number' => '78'.random_int(10000000, 99999999),
+            'user_password' => bcrypt('password'),
+            'status' => UserStatus::ACTIVE,
+        ]);
+
+        $governorate = Governorate::query()->first()
+            ?? Governorate::create(['governorate_name' => 'Platform Network Test Governorate']);
+        $directorate = Directorate::query()
+            ->where('governorate_id', $governorate->governorate_id)
+            ->first()
+            ?? Directorate::create([
+                'governorate_id' => $governorate->governorate_id,
+                'directorate_name' => 'Platform Network Test Directorate',
+            ]);
+
+        $this->network = Network::create([
+            'owner_id' => $this->owner->user_id,
+            'network_name' => 'Platform Managed Network '.uniqid(),
+            'network_phone_number' => $this->owner->user_phone_number,
+            'governorate_id' => $governorate->governorate_id,
+            'directorate_id' => $directorate->directorate_id,
+            'status' => NetworkStatus::ACTIVE,
+        ]);
+    }
+
+    public function test_super_admin_can_ban_unban_and_reactivate_a_network_with_audit_history(): void
+    {
+        $this->postJson(
+            '/api/v1/platform/networks/'.$this->network->network_id.'/status',
+            ['status' => NetworkStatus::BANNED->value, 'reason' => 'مخالفة شروط الاستخدام'],
+            $this->headers
+        )->assertOk()
+            ->assertJsonPath('data.status', NetworkStatus::BANNED->value);
+
+        $this->assertDatabaseHas('system_logs', [
+            'module' => 'networks',
+            'action' => 'platform_status_changed',
+            'entity_type' => 'Network',
+            'entity_id' => $this->network->network_id,
+            'user_id' => $this->superAdmin->user_id,
+        ]);
+
+        // Lifting a ban returns the network to the paused state. Reactivation
+        // remains a separate explicit administrative decision.
+        $this->postJson(
+            '/api/v1/platform/networks/'.$this->network->network_id.'/status',
+            ['status' => NetworkStatus::INACTIVE->value, 'reason' => 'تمت معالجة المخالفة'],
+            $this->headers
+        )->assertOk()
+            ->assertJsonPath('data.status', NetworkStatus::INACTIVE->value);
+
+        $this->postJson(
+            '/api/v1/platform/networks/'.$this->network->network_id.'/status',
+            ['status' => NetworkStatus::ACTIVE->value, 'reason' => 'إعادة تفعيل بعد المراجعة'],
+            $this->headers
+        )->assertOk()
+            ->assertJsonPath('data.status', NetworkStatus::ACTIVE->value);
+    }
+
+    public function test_registration_states_cannot_be_changed_by_the_general_status_endpoint(): void
+    {
+        $pending = Network::create([
+            'owner_id' => $this->owner->user_id,
+            'network_name' => 'Pending Platform Network '.uniqid(),
+            'network_phone_number' => $this->owner->user_phone_number,
+            'governorate_id' => $this->network->governorate_id,
+            'directorate_id' => $this->network->directorate_id,
+            'status' => NetworkStatus::PENDING,
+        ]);
+
+        $this->postJson(
+            '/api/v1/platform/networks/'.$pending->network_id.'/status',
+            ['status' => NetworkStatus::ACTIVE->value, 'reason' => 'محاولة تجاوز مسار الاعتماد'],
+            $this->headers
+        )->assertStatus(422);
+
+        $this->assertSame(NetworkStatus::PENDING, $pending->fresh()->status);
+    }
+
+    public function test_support_agent_cannot_use_super_admin_network_lifecycle_permissions(): void
+    {
+        $supportRole = Role::query()
+            ->where('role_key', RoleKey::SUPPORT_AGENT->value)
+            ->firstOrFail();
+
+        $supportAgent = $this->createUserWithScope(RoleScope::PLATFORM, [
+            'role_id' => $supportRole->role_id,
+            'user_full_name' => 'Platform Support '.uniqid(),
+            'user_phone_number' => '79'.random_int(10000000, 99999999),
+            'user_password' => bcrypt('password'),
+            'status' => UserStatus::ACTIVE,
+        ]);
+        $supportHeaders = $this->createAuthenticatedSession($supportAgent)['headers'];
+
+        $this->postJson(
+            '/api/v1/platform/networks/'.$this->network->network_id.'/status',
+            ['status' => NetworkStatus::BANNED->value, 'reason' => 'لا ينبغي السماح للدعم بالحظر'],
+            $supportHeaders
+        )->assertForbidden();
+
+        $this->assertSame(NetworkStatus::ACTIVE, $this->network->fresh()->status);
+    }
+
+    public function test_super_admin_can_view_and_manage_network_members_without_tenant_membership_grants(): void
+    {
+        $ownerRole = Role::query()
+            ->where('role_key', RoleKey::NETWORK_OWNER->value)
+            ->firstOrFail();
+        $userRole = Role::query()
+            ->where('role_key', RoleKey::NETWORK_USER->value)
+            ->firstOrFail();
+        $accountantRole = Role::query()
+            ->where('role_key', RoleKey::NETWORK_ACCOUNTANT->value)
+            ->firstOrFail();
+
+        NetworkUser::create([
+            'network_id' => $this->network->network_id,
+            'user_id' => $this->owner->user_id,
+            'role_id' => $ownerRole->role_id,
+            'status' => 'ACTIVE',
+            'last_event_seq' => 1,
+        ]);
+
+        $member = $this->createUserWithScope(RoleScope::NETWORK, [
+            'role_id' => null,
+            'user_full_name' => 'Managed Member '.uniqid(),
+            'user_phone_number' => '76'.random_int(10000000, 99999999),
+            'user_password' => bcrypt('password'),
+            'status' => UserStatus::ACTIVE,
+        ]);
+
+        $membership = NetworkUser::create([
+            'network_id' => $this->network->network_id,
+            'user_id' => $member->user_id,
+            'role_id' => $userRole->role_id,
+            'status' => 'ACTIVE',
+            'last_event_seq' => 2,
+        ]);
+
+        $base = '/api/v1/platform/networks/'.$this->network->network_id.'/members';
+
+        $this->getJson($base, $this->headers)
+            ->assertOk()
+            ->assertJsonPath('meta.summary.total', 2);
+
+        $this->getJson($base.'/assignable-roles', $this->headers)
+            ->assertOk()
+            ->assertJsonFragment(['role_key' => RoleKey::NETWORK_USER->value])
+            ->assertJsonFragment(['role_key' => RoleKey::NETWORK_ACCOUNTANT->value]);
+
+        $this->putJson($base.'/'.$member->user_id.'/role', [
+            'role_id' => $accountantRole->role_id,
+            'reason' => 'تغيير الدور بناءً على مسؤوليات العمل',
+        ], $this->headers)
+            ->assertOk()
+            ->assertJsonPath('data.role.role_key', RoleKey::NETWORK_ACCOUNTANT->value);
+
+        $this->putJson($base.'/'.$member->user_id.'/status', [
+            'status' => 'SUSPENDED',
+            'reason' => 'تعليق وصول العضو مؤقتاً',
+        ], $this->headers)
+            ->assertOk()
+            ->assertJsonPath('data.status', 'SUSPENDED');
+
+        $this->assertDatabaseHas('network_membership_audit_logs', [
+            'network_id' => $this->network->network_id,
+            'user_id' => $member->user_id,
+            'action' => 'ROLE_CHANGED',
+            'actor_id' => $this->superAdmin->user_id,
+        ]);
+        $this->assertDatabaseHas('network_membership_audit_logs', [
+            'network_id' => $this->network->network_id,
+            'user_id' => $member->user_id,
+            'action' => 'STATUS_CHANGED',
+            'actor_id' => $this->superAdmin->user_id,
+        ]);
+
+        $this->deleteJson($base.'/'.$member->user_id, [
+            'reason' => 'انتهاء الحاجة التشغيلية للعضوية',
+        ], $this->headers)->assertOk();
+
+        $this->assertSoftDeleted('network_users', [
+            'network_id' => $this->network->network_id,
+            'user_id' => $member->user_id,
+        ]);
+    }
+}
