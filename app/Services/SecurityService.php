@@ -77,6 +77,18 @@ class SecurityService
     }
 
     /**
+     * Return the complete security-ban history for a user.
+     *
+     * @return Collection<int, SecurityBan>
+     */
+    public function getUserBans(int $userId): Collection
+    {
+        $this->ensureUserExists($userId);
+
+        return $this->securityBanRepository->getBansForUser($userId);
+    }
+
+    /**
      * تطبيق حظر أمني على مستخدم مع إبطال كافة جلساته المفتوحة فوراً.
      */
     public function banUser(StoreSecurityBanRequest $request, ?int $adminUserId = null): SecurityBan
