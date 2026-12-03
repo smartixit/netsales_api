@@ -337,4 +337,94 @@ class PlatformNetworkManagementTest extends TestCase
             'actor_id' => $this->superAdmin->user_id,
         ]);
     }
+
+    public function test_platform_batch_network_status_is_atomic_and_audited(): void
+    {
+        $pending = Network::create([
+            'owner_id' => $this->owner->user_id,
+            'network_name' => 'Pending Batch Network '.uniqid(),
+            'network_phone_number' => $this->owner->user_phone_number,
+            'governorate_id' => $this->network->governorate_id,
+            'directorate_id' => $this->network->directorate_id,
+            'status' => NetworkStatus::PENDING,
+        ]);
+
+        $this->postJson('/api/v1/platform/networks/batch-status', [
+            'ids' => [$this->network->network_id, $pending->network_id],
+            'status' => NetworkStatus::BANNED->value,
+            'reason' => 'قرار إداري مجمع للاختبار',
+        ], $this->headers)->assertStatus(422);
+
+        // A pending registration cannot be transitioned through the general
+        // lifecycle action; the complete batch must roll back.
+        $this->assertSame(NetworkStatus::ACTIVE, $this->network->fresh()->status);
+        $this->assertSame(NetworkStatus::PENDING, $pending->fresh()->status);
+
+        $this->postJson('/api/v1/platform/networks/batch-status', [
+            'ids' => [$this->network->network_id],
+            'status' => NetworkStatus::BANNED->value,
+            'reason' => 'قرار إداري مجمع صالح',
+        ], $this->headers)->assertOk()
+            ->assertJsonPath('data.updated_count', 1)
+            ->assertJsonPath('data.status', NetworkStatus::BANNED->value);
+
+        $this->assertDatabaseHas('system_logs', [
+            'module' => 'networks',
+            'action' => 'platform_bulk_status_changed',
+            'user_id' => $this->superAdmin->user_id,
+        ]);
+    }
+
+    public function test_platform_batch_delete_and_restore_use_platform_audit_trail(): void
+    {
+        $ids = [$this->network->network_id];
+
+        $this->postJson('/api/v1/platform/networks/batch-delete', [
+            'ids' => $ids,
+        ], $this->headers)->assertOk()
+            ->assertJsonPath('data.deleted_count', 1);
+
+        $this->assertSoftDeleted('networks', ['network_id' => $this->network->network_id]);
+        $this->assertDatabaseHas('system_logs', [
+            'module' => 'networks',
+            'action' => 'platform_bulk_soft_deleted',
+            'user_id' => $this->superAdmin->user_id,
+        ]);
+
+        $this->postJson('/api/v1/platform/networks/batch-restore', [
+            'ids' => $ids,
+        ], $this->headers)->assertOk()
+            ->assertJsonPath('data.restored_count', 1);
+
+        $this->assertDatabaseHas('networks', [
+            'network_id' => $this->network->network_id,
+            'deleted_at' => null,
+        ]);
+        $this->assertDatabaseHas('system_logs', [
+            'module' => 'networks',
+            'action' => 'platform_bulk_restored',
+            'user_id' => $this->superAdmin->user_id,
+        ]);
+    }
+
+    public function test_network_directory_accepts_only_allowlisted_remote_sort_and_filter_fields(): void
+    {
+        $other = Network::create([
+            'owner_id' => $this->owner->user_id,
+            'network_name' => 'ZZZ Remote Filter Network '.uniqid(),
+            'network_phone_number' => $this->owner->user_phone_number,
+            'governorate_id' => $this->network->governorate_id,
+            'directorate_id' => $this->network->directorate_id,
+            'status' => NetworkStatus::ACTIVE,
+        ]);
+
+        $this->getJson('/api/v1/networks?per_page=100&column_filters[0][field]=network&column_filters[0][operator]=contains&column_filters[0][value]=ZZZ%20Remote%20Filter&sorts[0][field]=network&sorts[0][direction]=desc', $this->headers)
+            ->assertOk()
+            ->assertJsonFragment(['network_name' => $other->network_name])
+            ->assertJsonMissing(['network_name' => $this->network->network_name]);
+
+        $this->getJson('/api/v1/networks?sorts[0][field]=owner.password&sorts[0][direction]=desc', $this->headers)
+            ->assertStatus(422);
+    }
+
 }

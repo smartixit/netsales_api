@@ -2,7 +2,6 @@
 
 namespace App\Repositories;
 
-use App\Enums\NetworkStatus;
 use App\Interfaces\NetworkRepositoryInterface;
 use App\Models\Network;
 use App\Models\User;
@@ -69,7 +68,9 @@ class NetworkRepository extends BaseRepository implements NetworkRepositoryInter
         foreach ($groupedFilters as $field => $conditions) {
             $query->where(function (Builder $columnQuery) use ($field, $conditions): void {
                 foreach ($conditions as $index => $condition) {
-                    $apply = fn (Builder $target): mixed => $this->applyColumnCondition($target, $field, $condition);
+                    $apply = function (Builder $target) use ($field, $condition): void {
+                        $this->applyColumnCondition($target, $field, $condition);
+                    };
                     $logic = strtolower((string) ($condition['logic'] ?? 'or'));
 
                     if ($index === 0 || $logic === 'and') {
@@ -90,9 +91,11 @@ class NetworkRepository extends BaseRepository implements NetworkRepositoryInter
         switch ($field) {
             case 'network':
                 $query->where(function (Builder $networkQuery) use ($operator, $value): void {
+                    $negativeTextOperator = in_array($operator, ['not_contains', 'not_starts_with', 'not_ends_with'], true);
+                    $combine = $negativeTextOperator ? 'where' : 'orWhere';
                     $this->applyScalarCondition($networkQuery, 'network_name', $operator, $value);
                     if (in_array($operator, ['contains', 'not_contains', 'starts_with', 'not_starts_with', 'ends_with', 'not_ends_with'], true)) {
-                        $networkQuery->orWhere(function (Builder $uuidQuery) use ($operator, $value): void {
+                        $networkQuery->{$combine}(function (Builder $uuidQuery) use ($operator, $value): void {
                             $this->applyScalarCondition($uuidQuery, 'network_uuid', $operator, $value);
                         });
                     }
@@ -208,8 +211,8 @@ class NetworkRepository extends BaseRepository implements NetworkRepositoryInter
 
         if ($orderedFields === []) {
             $query->orderBy($orderColumn ?? 'network_id', 'desc');
-        } elseif (! in_array('network', $orderedFields, true)) {
-            // network_id is the unique tie-breaker required for deterministic cursor paging.
+        } else {
+            // The primary sort fields are not unique; always append a stable cursor tie-breaker.
             $query->orderBy('network_id', 'asc');
         }
 
@@ -228,31 +231,28 @@ class NetworkRepository extends BaseRepository implements NetworkRepositoryInter
                 $query->orderBy('network_name', $direction);
                 return;
             case 'owner':
-                $query->orderBy(
-                    User::query()
+                $query->addSelect([
+                    'owner_sort_value' => User::query()
                         ->select('user_full_name')
                         ->whereColumn('users.user_id', 'networks.owner_id')
                         ->limit(1),
-                    $direction
-                );
+                ])->orderBy('owner_sort_value', $direction);
                 return;
             case 'phone':
                 $query->orderBy('network_phone_number', $direction);
                 return;
             case 'location':
-                $query->orderBy(
-                    Governorate::query()
+                $query->addSelect([
+                    'governorate_sort_value' => Governorate::query()
                         ->select('governorate_name')
                         ->whereColumn('governorates.governorate_id', 'networks.governorate_id')
                         ->limit(1),
-                    $direction
-                )->orderBy(
-                    Directorate::query()
+                    'directorate_sort_value' => Directorate::query()
                         ->select('directorate_name')
                         ->whereColumn('directorates.directorate_id', 'networks.directorate_id')
                         ->limit(1),
-                    $direction
-                );
+                ])->orderBy('governorate_sort_value', $direction)
+                  ->orderBy('directorate_sort_value', $direction);
                 return;
             case 'status':
                 $query->orderBy('status', $direction);
