@@ -161,6 +161,11 @@ class PlatformNetworkManagementTest extends TestCase
             $supportHeaders
         )->assertForbidden();
 
+        $this->getJson(
+            '/api/v1/platform/networks/'.$this->network->network_id.'/members',
+            $supportHeaders
+        )->assertForbidden();
+
         $this->assertSame(NetworkStatus::ACTIVE, $this->network->fresh()->status);
     }
 
