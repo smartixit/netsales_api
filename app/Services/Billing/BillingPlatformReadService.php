@@ -5,6 +5,7 @@ namespace App\Services\Billing;
 use App\Models\BillingAccount;
 use App\Models\BillingInvoice;
 use App\Models\BillingPayment;
+use App\Models\BillingRefund;
 use App\Models\BillingPaymentMethod;
 use App\Models\BillingSubscription;
 use App\Models\CurrencyConversion;
@@ -127,6 +128,40 @@ class BillingPlatformReadService
         return $this->paginate($query, $filters, 'payment_id');
     }
 
+    public function refunds(array $filters = []): Collection|CursorPaginator
+    {
+        $query = BillingRefund::query()->with([
+            'payment.invoice.billingAccount.network',
+            'creditNote',
+            'currency',
+            'treasuryAccount',
+        ]);
+
+        if (! empty($filters['network_id'])) {
+            $query->whereHas('payment.invoice.billingAccount', fn (Builder $builder) => $builder
+                ->where('network_id', (int) $filters['network_id']));
+        }
+        if (! empty($filters['billing_account_id'])) {
+            $query->whereHas('payment', fn (Builder $builder) => $builder
+                ->where('billing_account_id', (int) $filters['billing_account_id']));
+        }
+        if (! empty($filters['invoice_id'])) {
+            $query->whereHas('payment', fn (Builder $builder) => $builder
+                ->where('invoice_id', (int) $filters['invoice_id']));
+        }
+        if (! empty($filters['payment_id'])) {
+            $query->where('payment_id', (int) $filters['payment_id']);
+        }
+        if (! empty($filters['currency_id'])) {
+            $query->where('currency_id', (int) $filters['currency_id']);
+        }
+        if (! empty($filters['status'])) {
+            $query->where('status', strtoupper((string) $filters['status']));
+        }
+
+        return $this->paginate($query, $filters, 'refund_id');
+    }
+
     public function journalEntries(array $filters = []): Collection|CursorPaginator
     {
         $query = LedgerJournalEntry::query()->with(['currency', 'lines.account']);
@@ -198,6 +233,8 @@ class BillingPlatformReadService
                 $query->where(fn (Builder $builder) => $builder
                     ->where('payment_reference', 'like', "%{$search}%")
                     ->orWhere('external_reference', 'like', "%{$search}%"));
+            } elseif ($key === 'refund_id') {
+                $query->where('refund_reference', 'like', "%{$search}%");
             }
         }
 
