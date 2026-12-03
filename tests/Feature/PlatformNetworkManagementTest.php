@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\NetworkStatus;
 use App\Enums\RoleKey;
 use App\Enums\RoleScope;
+use App\Enums\UserDeviceStatus;
 use App\Enums\UserStatus;
 use App\Models\Directorate;
 use App\Models\Governorate;
@@ -457,7 +458,7 @@ class PlatformNetworkManagementTest extends TestCase
 
         $this->getJson($base.'/devices', $this->headers)
             ->assertOk()
-            ->assertJsonPath('data.0.device_id', $device->device_id)
+            ->assertJsonFragment(['device_id' => $device->device_id])
             ->assertJsonMissingPath('data.0.fcm_token');
 
         $this->postJson($base.'/sessions/'.$session->session_id.'/terminate', [], $this->headers)
@@ -507,19 +508,27 @@ class PlatformNetworkManagementTest extends TestCase
             ->assertJsonPath('data.is_active', true);
 
         $deviceHistory = $this->getJson($base.'/devices', $this->headers)
-            ->assertOk()
-            ->assertJsonPath('data.0.device_id', $device->device_id)
-            ->assertJsonPath('data.0.security_bans.0.is_active', true);
-        $deviceBanId = $deviceHistory->json('data.0.security_bans.0.ban_id');
+            ->assertOk();
+        $deviceHistoryItem = collect($deviceHistory->json('data'))
+            ->firstWhere('device_id', $device->device_id);
+        $this->assertIsArray($deviceHistoryItem);
+        $this->assertTrue(data_get($deviceHistoryItem, 'security_bans.0.is_active'));
+        $deviceBanId = data_get($deviceHistoryItem, 'security_bans.0.ban_id');
 
         $this->deleteJson($base.'/device-bans/'.$deviceBanId, [], $this->headers)
             ->assertOk();
 
-        $this->getJson($base.'/devices', $this->headers)
-            ->assertOk()
-            ->assertJsonPath('data.0.status', 'ACTIVE')
-            ->assertJsonPath('data.0.security_bans.0.ban_id', $deviceBanId)
-            ->assertJsonPath('data.0.security_bans.0.is_active', false);
+        $restoredDeviceHistory = $this->getJson($base.'/devices', $this->headers)
+            ->assertOk();
+        $restoredDevice = collect($restoredDeviceHistory->json('data'))
+            ->firstWhere('device_id', $device->device_id);
+        $this->assertIsArray($restoredDevice);
+        $this->assertSame('ACTIVE', data_get($restoredDevice, 'status'));
+        $this->assertSame(
+            $deviceBanId,
+            data_get($restoredDevice, 'security_bans.0.ban_id')
+        );
+        $this->assertFalse(data_get($restoredDevice, 'security_bans.0.is_active'));
 
     }
 
@@ -587,7 +596,7 @@ class PlatformNetworkManagementTest extends TestCase
         )->assertNotFound();
 
         $this->assertSame(UserStatus::ACTIVE, $otherMember->fresh()->status);
-        $this->assertSame('ACTIVE', $otherDevice->fresh()->status);
+        $this->assertSame(UserDeviceStatus::ACTIVE, $otherDevice->fresh()->status);
         $this->assertDatabaseMissing('security_bans', [
             'user_id' => $otherMember->user_id,
         ]);
