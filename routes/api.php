@@ -28,6 +28,7 @@ use App\Http\Controllers\API\V1\OperationalReportController;
 use App\Http\Controllers\API\V1\OtpController;
 use App\Http\Controllers\API\V1\PosController;
 use App\Http\Controllers\API\V1\PlatformNetworkManagementController;
+use App\Http\Controllers\API\V1\PlatformNetworkMemberSecurityController;
 use App\Http\Controllers\API\V1\PosMembershipController;
 use App\Http\Controllers\API\V1\PosWalletController;
 use App\Http\Controllers\API\V1\Reporting\ReportController;
@@ -282,6 +283,19 @@ Route::prefix('v1')->group(function () {
                 ->whereNumber('networkId')
                 ->middleware('permission:network_members.platform_view')
                 ->name('api.v1.platform.networks.members.assignable_roles');
+
+            Route::get('platform/networks/{networkId}/members/{userId}/security/sessions', [PlatformNetworkMemberSecurityController::class, 'sessions'])
+                ->whereNumber('networkId')->whereNumber('userId')
+                ->middleware('permission:auth.view_sessions')
+                ->name('api.v1.platform.networks.members.security.sessions');
+            Route::get('platform/networks/{networkId}/members/{userId}/security/devices', [PlatformNetworkMemberSecurityController::class, 'devices'])
+                ->whereNumber('networkId')->whereNumber('userId')
+                ->middleware('permission:auth.view_devices')
+                ->name('api.v1.platform.networks.members.security.devices');
+            Route::get('platform/networks/{networkId}/members/{userId}/security/bans', [PlatformNetworkMemberSecurityController::class, 'bans'])
+                ->whereNumber('networkId')->whereNumber('userId')
+                ->middleware('permission:auth.view_sessions')
+                ->name('api.v1.platform.networks.members.security.bans');
         });
 
         Route::middleware(['throttle:api-write', 'platform.user.scope'])->group(function () {
@@ -331,6 +345,27 @@ Route::prefix('v1')->group(function () {
                 ->whereNumber('userId')
                 ->middleware('permission:network_members.platform_delete')
                 ->name('api.v1.platform.networks.members.destroy');
+
+            Route::post('platform/networks/{networkId}/members/{userId}/security/ban', [PlatformNetworkMemberSecurityController::class, 'banMember'])
+                ->whereNumber('networkId')->whereNumber('userId')
+                ->middleware('permission:auth.ban_user')
+                ->name('api.v1.platform.networks.members.security.ban');
+            Route::post('platform/networks/{networkId}/members/{userId}/security/devices/{deviceId}/ban', [PlatformNetworkMemberSecurityController::class, 'banDevice'])
+                ->whereNumber('networkId')->whereNumber('userId')->whereNumber('deviceId')
+                ->middleware('permission:auth.ban_device')
+                ->name('api.v1.platform.networks.members.security.devices.ban');
+            Route::post('platform/networks/{networkId}/members/{userId}/security/sessions/{sessionId}/terminate', [PlatformNetworkMemberSecurityController::class, 'terminateSession'])
+                ->whereNumber('networkId')->whereNumber('userId')->whereNumber('sessionId')
+                ->middleware('permission:auth.terminate_session')
+                ->name('api.v1.platform.networks.members.security.sessions.terminate');
+            Route::delete('platform/networks/{networkId}/members/{userId}/security/user-bans/{banId}', [PlatformNetworkMemberSecurityController::class, 'unbanMember'])
+                ->whereNumber('networkId')->whereNumber('userId')->whereNumber('banId')
+                ->middleware('permission:auth.unban_user')
+                ->name('api.v1.platform.networks.members.security.user_bans.lift');
+            Route::delete('platform/networks/{networkId}/members/{userId}/security/device-bans/{banId}', [PlatformNetworkMemberSecurityController::class, 'unbanDevice'])
+                ->whereNumber('networkId')->whereNumber('userId')->whereNumber('banId')
+                ->middleware('permission:auth.unban_device')
+                ->name('api.v1.platform.networks.members.security.device_bans.lift');
         });
 
         // ==========================================
