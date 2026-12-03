@@ -1,25 +1,25 @@
 <?php
 
-namespace App\\Http\\Controllers\\API\\V1;
+namespace App\Http\Controllers\API\V1;
 
-use App\\Enums\\NetworkStatus;
-use App\\Http\\Requests\\API\\V1\\Membership\\IndexMembershipRequest;
-use App\\Http\\Requests\\API\\V1\\Membership\\RemoveMembershipRequest;
-use App\\Http\\Requests\\API\\V1\\Membership\\StoreMembershipRequest;
-use App\\Http\\Requests\\API\\V1\\Membership\\UpdateMembershipRoleRequest;
-use App\\Http\\Requests\\API\\V1\\Membership\\UpdateMembershipStatusRequest;
-use App\\Http\\Requests\\API\\V1\\Network\\UpdateNetworkRequest;
-use App\\Http\\Requests\\API\\V1\\Network\\UpdatePlatformNetworkStatusRequest;
-use App\\Http\\Resources\\API\\V1\\Membership\\WorkspaceMembershipResource;
-use App\\Http\\Resources\\API\\V1\\Network\\NetworkResource;
-use App\\Http\\Resources\\API\\V1\\RBAC\\RoleResource;
-use App\\Models\\Network;
-use App\\Services\\NetworkMembershipService;
-use App\\Services\\NetworkService;
+use App\Enums\NetworkStatus;
+use App\Http\Requests\API\V1\Membership\IndexMembershipRequest;
+use App\Http\Requests\API\V1\Membership\RemoveMembershipRequest;
+use App\Http\Requests\API\V1\Membership\StoreMembershipRequest;
+use App\Http\Requests\API\V1\Membership\UpdateMembershipRoleRequest;
+use App\Http\Requests\API\V1\Membership\UpdateMembershipStatusRequest;
+use App\Http\Requests\API\V1\Network\UpdateNetworkRequest;
+use App\Http\Requests\API\V1\Network\UpdatePlatformNetworkStatusRequest;
+use App\Http\Resources\API\V1\Membership\WorkspaceMembershipResource;
+use App\Http\Resources\API\V1\Network\NetworkResource;
+use App\Http\Resources\API\V1\RBAC\RoleResource;
+use App\Models\Network;
+use App\Services\NetworkMembershipService;
+use App\Services\NetworkService;
 use Exception;
-use Illuminate\\Database\\Eloquent\\ModelNotFoundException;
-use Illuminate\\Http\\JsonResponse;
-use Illuminate\\Validation\\ValidationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Platform-only network and network-membership administration.
