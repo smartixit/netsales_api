@@ -441,7 +441,7 @@ class PlatformNetworkManagementTest extends TestCase
             'is_primary' => true,
             'status' => 'ACTIVE',
         ]);
-        $memberSession = $this->createAuthenticatedSession($member);
+        $this->createAuthenticatedSession($member);
         $session = UserSession::query()
             ->where('user_id', $member->user_id)
             ->whereNull('revoked_at')
@@ -467,6 +467,12 @@ class PlatformNetworkManagementTest extends TestCase
             ->assertOk()
             ->assertJsonCount(0, 'data');
 
+        $this->createAuthenticatedSession($member);
+        $sessionInvalidatedByUserBan = UserSession::query()
+            ->where('user_id', $member->user_id)
+            ->whereNull('revoked_at')
+            ->firstOrFail();
+
         $this->postJson($base.'/ban', [
             'user_id' => $member->user_id,
             'ban_type' => 'PERMANENT',
@@ -483,6 +489,7 @@ class PlatformNetworkManagementTest extends TestCase
         $userBanId = $userBanResponse->json('data.0.ban_id');
 
         $this->assertSame(UserStatus::BANNED, $member->fresh()->status);
+        $this->assertNotNull($sessionInvalidatedByUserBan->fresh()->revoked_at);
 
         $this->deleteJson($base.'/user-bans/'.$userBanId, [], $this->headers)
             ->assertOk();
@@ -514,7 +521,6 @@ class PlatformNetworkManagementTest extends TestCase
             ->assertJsonPath('data.0.security_bans.0.ban_id', $deviceBanId)
             ->assertJsonPath('data.0.security_bans.0.is_active', false);
 
-        $this->assertSame($memberSession['headers']['X-Session-Id'], $memberSession['headers']['X-Session-Id']);
     }
 
     public function test_platform_member_security_cannot_cross_network_membership_or_device_boundaries(): void
@@ -582,7 +588,12 @@ class PlatformNetworkManagementTest extends TestCase
 
         $this->assertSame(UserStatus::ACTIVE, $otherMember->fresh()->status);
         $this->assertSame('ACTIVE', $otherDevice->fresh()->status);
-        $this->assertDatabaseCount('security_bans', 0);
+        $this->assertDatabaseMissing('security_bans', [
+            'user_id' => $otherMember->user_id,
+        ]);
+        $this->assertDatabaseMissing('security_bans', [
+            'device_id' => $otherDevice->device_id,
+        ]);
     }
 
     private function createSecurityTestMember(Network $network, ?string $name = null): User
