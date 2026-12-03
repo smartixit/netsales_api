@@ -117,6 +117,43 @@ class SecurityController extends BaseController
     }
 
     /**
+     * جلب سجل الحظر الأمني للمستخدم مع حالة كل سجل والفاعل الذي أنشأه.
+     */
+    #[OA\Get(
+        path: '/api/v1/security/users/{id}/bans',
+        summary: 'عرض سجل الحظر الأمني للمستخدم',
+        description: 'استرجاع سجل الحظر الدائم والمؤقت للمستخدم، بما يشمل السجلات المرفوعة والمنتهية، مع معرف الحظر اللازم لتنفيذ فك الحظر المصرح به.',
+        tags: ['Security'],
+        parameters: [
+            new OA\Parameter(name: 'id', in: 'path', required: true, description: 'معرف المستخدم', schema: new OA\Schema(type: 'integer')),
+        ],
+        responses: [
+            new OA\Response(response: 200, description: 'تم استرجاع سجل الحظر بنجاح'),
+            new OA\Response(response: 422, description: 'المستخدم غير موجود'),
+            new OA\Response(response: 403, description: 'غير مصرح'),
+        ]
+    )]
+    public function getUserBans(int $id): JsonResponse
+    {
+        try {
+            $bans = $this->securityService->getUserBans($id);
+
+            return $this->successResponse(
+                'تم جلب سجل الحظر الأمني للمستخدم بنجاح.',
+                SecurityBanResource::collection($bans)
+            );
+        } catch (ValidationException $exception) {
+            return $this->validationErrorResponse($exception);
+        } catch (Exception $exception) {
+            return $this->errorResponse(
+                'تعذر جلب سجل الحظر الأمني: '.$exception->getMessage(),
+                [],
+                422
+            );
+        }
+    }
+
+    /**
      * حظر مستخدم أمنياً وإنهاء كافة جلساته النشطة فوراً.
      */
     #[OA\Post(
