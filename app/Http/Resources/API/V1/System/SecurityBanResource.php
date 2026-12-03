@@ -32,6 +32,7 @@ class SecurityBanResource extends JsonResource
                 ? $this->ban_type->label()
                 : (BanType::tryFrom((string) $this->ban_type)?->label()),
             'ban_reason' => $this->ban_reason,
+            'is_active' => $this->isCurrentlyActive(),
             'start_at' => $this->start_at ? Carbon::parse($this->start_at)->toDateTimeString() : null,
             'end_at' => $this->end_at ? Carbon::parse($this->end_at)->toDateTimeString() : null,
             'created_at' => $this->created_at ? Carbon::parse($this->created_at)->toDateTimeString() : null,
