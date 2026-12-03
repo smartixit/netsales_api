@@ -277,10 +277,10 @@ class NetworkController extends BaseController
             new OA\Response(response: 200, description: 'تم استرجاع المحذوفات بنجاح'),
         ]
     )]
-    public function trashed(Request $request): JsonResponse
+    public function trashed(IndexNetworkRequest $request): JsonResponse
     {
         try {
-            $filters = $request->only(['search', 'per_page', 'all']);
+            $filters = $request->validated();
             $user = $this->currentUser();
 
             if ($user && ! $this->tenantPermissions->allowsPlatform($user, 'networks.view')) {
