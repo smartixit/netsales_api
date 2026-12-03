@@ -282,6 +282,16 @@ Route::prefix('v1')->group(function () {
         });
 
         Route::middleware(['throttle:api-write', 'platform.user.scope'])->group(function () {
+            Route::post('platform/networks/batch-status', [PlatformNetworkManagementController::class, 'bulkUpdateStatus'])
+                ->middleware('permission:networks.platform_set_status')
+                ->name('api.v1.platform.networks.batch_status');
+            Route::post('platform/networks/batch-delete', [PlatformNetworkManagementController::class, 'bulkDeleteNetworks'])
+                ->middleware('permission:networks.platform_delete')
+                ->name('api.v1.platform.networks.batch_delete');
+            Route::post('platform/networks/batch-restore', [PlatformNetworkManagementController::class, 'bulkRestoreNetworks'])
+                ->middleware('permission:networks.platform_restore')
+                ->name('api.v1.platform.networks.batch_restore');
+
             Route::put('platform/networks/{id}', [PlatformNetworkManagementController::class, 'updateNetwork'])
                 ->whereNumber('id')
                 ->middleware('permission:networks.platform_edit')

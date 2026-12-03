@@ -4,6 +4,8 @@ namespace App\Http\Controllers\API\V1;
 
 use App\Enums\NetworkStatus;
 use App\Http\Requests\API\V1\Membership\IndexMembershipRequest;
+use App\Http\Requests\API\V1\Network\BatchPlatformNetworkIdsRequest;
+use App\Http\Requests\API\V1\Network\BatchPlatformNetworkStatusRequest;
 use App\Http\Requests\API\V1\Membership\RemoveMembershipRequest;
 use App\Http\Requests\API\V1\Membership\StoreMembershipRequest;
 use App\Http\Requests\API\V1\Membership\UpdateMembershipRoleRequest;
@@ -172,6 +174,69 @@ class PlatformNetworkManagementController extends BaseController
             return $this->successResponse('تمت استعادة الشبكة بنجاح.');
         } catch (Exception $exception) {
             return $this->errorResponse('تعذر استعادة الشبكة: '.$exception->getMessage(), [], 422);
+        }
+    }
+
+    public function bulkUpdateStatus(BatchPlatformNetworkStatusRequest $request): JsonResponse
+    {
+        try {
+            $updated = $this->networkService->bulkSetPlatformStatus(
+                $request->getIds(),
+                NetworkStatus::from($request->validated('status')),
+                $this->currentUserId(false),
+                $request->validated('reason')
+            );
+
+            return $this->successResponse('تم تنفيذ تغيير الحالة على جميع الشبكات المحددة وتوثيق النتائج.', [
+                'updated_count' => count($updated),
+                'network_ids' => array_map(
+                    static fn (Network $network): int => (int) $network->network_id,
+                    $updated
+                ),
+                'status' => $request->validated('status'),
+            ]);
+        } catch (ValidationException $exception) {
+            return $this->validationErrorResponse($exception);
+        } catch (Exception $exception) {
+            return $this->errorResponse('تعذر تغيير حالات الشبكات المحددة: '.$exception->getMessage(), [], 422);
+        }
+    }
+
+    public function bulkDeleteNetworks(BatchPlatformNetworkIdsRequest $request): JsonResponse
+    {
+        try {
+            $count = $this->networkService->bulkDeleteForPlatform(
+                $request->getIds(),
+                $this->currentUserId(false)
+            );
+
+            return $this->successResponse('تم نقل جميع الشبكات المحددة إلى سلة المحذوفات.', [
+                'deleted_count' => $count,
+                'network_ids' => $request->getIds(),
+            ]);
+        } catch (ValidationException $exception) {
+            return $this->validationErrorResponse($exception);
+        } catch (Exception $exception) {
+            return $this->errorResponse('تعذر حذف مجموعة الشبكات: '.$exception->getMessage(), [], 422);
+        }
+    }
+
+    public function bulkRestoreNetworks(BatchPlatformNetworkIdsRequest $request): JsonResponse
+    {
+        try {
+            $count = $this->networkService->bulkRestoreForPlatform(
+                $request->getIds(),
+                $this->currentUserId(false)
+            );
+
+            return $this->successResponse('تمت استعادة جميع الشبكات المحددة من سلة المحذوفات.', [
+                'restored_count' => $count,
+                'network_ids' => $request->getIds(),
+            ]);
+        } catch (ValidationException $exception) {
+            return $this->validationErrorResponse($exception);
+        } catch (Exception $exception) {
+            return $this->errorResponse('تعذرت استعادة مجموعة الشبكات: '.$exception->getMessage(), [], 422);
         }
     }
 
