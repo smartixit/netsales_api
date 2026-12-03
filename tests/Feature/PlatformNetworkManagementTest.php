@@ -182,12 +182,25 @@ class PlatformNetworkManagementTest extends TestCase
             'status' => UserStatus::ACTIVE,
         ]);
 
-        $membership = NetworkUser::create([
+        NetworkUser::create([
             'network_id' => $this->network->network_id,
             'user_id' => $member->user_id,
             'role_id' => $userRole->role_id,
             'status' => 'ACTIVE',
-            'last_event_seq' => 2,
+            'last_event_seq' => 1,
+        ]);
+
+        // Establish the membership's first event so subsequent changes advance
+        // the existing per-network audit sequence rather than starting at zero.
+        \App\Models\NetworkMembershipAuditLog::query()->create([
+            'network_id' => $this->network->network_id,
+            'user_id' => $member->user_id,
+            'event_seq' => 1,
+            'action' => 'ASSIGNED',
+            'actor_id' => $this->superAdmin->user_id,
+            'old_state' => null,
+            'new_state' => ['role_id' => $userRole->role_id, 'status' => 'ACTIVE'],
+            'created_at' => now('Asia/Aden'),
         ]);
 
         $base = '/api/v1/platform/networks/'.$this->network->network_id.'/members';
@@ -232,9 +245,15 @@ class PlatformNetworkManagementTest extends TestCase
             'reason' => 'انتهاء الحاجة التشغيلية للعضوية',
         ], $this->headers)->assertOk();
 
-        $this->assertSoftDeleted('network_users', [
+        $this->assertDatabaseMissing('network_users', [
             'network_id' => $this->network->network_id,
             'user_id' => $member->user_id,
+        ]);
+        $this->assertDatabaseHas('network_membership_audit_logs', [
+            'network_id' => $this->network->network_id,
+            'user_id' => $member->user_id,
+            'action' => 'REMOVED',
+            'actor_id' => $this->superAdmin->user_id,
         ]);
     }
 }
