@@ -104,7 +104,8 @@ class PlatformNetworkManagementController extends BaseController
     public function destroyNetwork(int $id): JsonResponse
     {
         try {
-            if (! $this->networkService->findById($id)) {
+            $network = $this->networkService->findById($id);
+            if (! $network) {
                 return $this->errorResponse('الشبكة غير موجودة في النظام.', [], 404);
             }
 
