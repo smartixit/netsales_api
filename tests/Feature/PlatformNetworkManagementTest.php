@@ -112,6 +112,13 @@ class PlatformNetworkManagementTest extends TestCase
         )->assertOk()
             ->assertJsonPath('data.status', NetworkStatus::INACTIVE->value);
 
+        $this->assertFalse(
+            $tenantPermissions->allowsNetwork($this->owner, $this->network->network_id, 'networks.edit')
+        );
+        $this->assertTrue(
+            $tenantPermissions->allowsNetwork($this->owner, $this->network->network_id, 'networks.view')
+        );
+
         $this->postJson(
             '/api/v1/platform/networks/'.$this->network->network_id.'/status',
             ['status' => NetworkStatus::ACTIVE->value, 'reason' => 'إعادة تفعيل بعد المراجعة'],
