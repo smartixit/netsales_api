@@ -29,7 +29,6 @@ class UserDeviceRepository extends BaseRepository implements UserDeviceRepositor
         return $this->model->newQuery()
             ->with([
                 'securityBans' => fn ($query) => $query
-                    ->activeBans()
                     ->with('bannedBy')
                     ->orderByDesc('ban_id'),
             ])
