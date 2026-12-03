@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\NetworkStatus;
 use App\Enums\RoleKey;
 use App\Enums\RoleScope;
+use App\Enums\UserDeviceStatus;
 use App\Enums\UserStatus;
 use App\Models\Directorate;
 use App\Models\Governorate;
@@ -457,7 +458,7 @@ class PlatformNetworkManagementTest extends TestCase
 
         $this->getJson($base.'/devices', $this->headers)
             ->assertOk()
-            ->assertJsonPath('data.0.device_id', $device->device_id)
+            ->assertJsonFragment(['device_id' => $device->device_id])
             ->assertJsonMissingPath('data.0.fcm_token');
 
         $this->postJson($base.'/sessions/'.$session->session_id.'/terminate', [], $this->headers)
@@ -587,7 +588,7 @@ class PlatformNetworkManagementTest extends TestCase
         )->assertNotFound();
 
         $this->assertSame(UserStatus::ACTIVE, $otherMember->fresh()->status);
-        $this->assertSame('ACTIVE', $otherDevice->fresh()->status);
+        $this->assertSame(UserDeviceStatus::ACTIVE, $otherDevice->fresh()->status);
         $this->assertDatabaseMissing('security_bans', [
             'user_id' => $otherMember->user_id,
         ]);

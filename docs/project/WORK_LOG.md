@@ -1324,4 +1324,4 @@ This log documents all executed tasks, code changes, and verification command ou
 - **Security and data contract:** No migration, payload field, financial calculation, permission grant, role grant, or API route changed. The server remains authoritative; no client-side check replaces Laravel authorization.
 - **Verification:** Changes and regression tests added to paired branches. Local Flutter/Dart and PHP/PHPUnit/Pint runtimes are not available through this GitHub editing session; exact-head GitHub Actions results must be checked before merge.
 - **Status:** Implementation submitted on paired pull requests; unmerged pending CI and review.
-
+- **CI-only regression-test correction:** The full-suite run exposed two unrelated stale assertions in `PlatformNetworkManagementTest`: device-list ordering assumed a session-created device could not precede a manually created device, and the device-status assertion compared an Eloquent Enum cast to a string. Updated the test to locate the device by ID and assert `UserDeviceStatus::ACTIVE` directly; no platform/security production behavior was changed.
