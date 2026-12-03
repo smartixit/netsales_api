@@ -141,6 +141,14 @@ class PlatformNetworkManagementTest extends TestCase
         )->assertOk()
             ->assertJsonPath('data.network_name', $updatedName);
 
+        $this->assertDatabaseHas('system_logs', [
+            'module' => 'networks',
+            'action' => 'platform_updated',
+            'entity_type' => 'Network',
+            'entity_id' => $this->network->network_id,
+            'user_id' => $this->superAdmin->user_id,
+        ]);
+
         $this->deleteJson(
             '/api/v1/platform/networks/'.$this->network->network_id,
             [],
@@ -149,6 +157,13 @@ class PlatformNetworkManagementTest extends TestCase
 
         $this->assertSoftDeleted('networks', [
             'network_id' => $this->network->network_id,
+        ]);
+        $this->assertDatabaseHas('system_logs', [
+            'module' => 'networks',
+            'action' => 'platform_soft_deleted',
+            'entity_type' => 'Network',
+            'entity_id' => $this->network->network_id,
+            'user_id' => $this->superAdmin->user_id,
         ]);
 
         $this->postJson(
@@ -161,6 +176,13 @@ class PlatformNetworkManagementTest extends TestCase
             'network_id' => $this->network->network_id,
             'network_name' => $updatedName,
             'deleted_at' => null,
+        ]);
+        $this->assertDatabaseHas('system_logs', [
+            'module' => 'networks',
+            'action' => 'platform_restored',
+            'entity_type' => 'Network',
+            'entity_id' => $this->network->network_id,
+            'user_id' => $this->superAdmin->user_id,
         ]);
     }
 
