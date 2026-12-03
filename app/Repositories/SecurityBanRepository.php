@@ -6,6 +6,7 @@ use App\Enums\BanType;
 use App\Interfaces\SecurityBanRepositoryInterface;
 use App\Models\SecurityBan;
 use DateTimeInterface;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * مستودع إدارة الحظر الأمني للمستخدمين والأجهزة (Security Ban Repository).
