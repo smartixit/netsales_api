@@ -189,6 +189,9 @@ Route::prefix('v1')->group(function () {
             Route::middleware(['throttle:api-read', 'permission:auth.view_devices'])
                 ->get('users/{id}/devices', [SecurityController::class, 'getUserDevices'])
                 ->whereNumber('id')->name('api.v1.security.user_devices');
+            Route::middleware(['throttle:api-read', 'permission:auth.view_sessions'])
+                ->get('users/{id}/bans', [SecurityController::class, 'getUserBans'])
+                ->whereNumber('id')->name('api.v1.security.user_bans');
             Route::middleware(['throttle:api-write'])->group(function () {
                 Route::post('ban-user', [SecurityController::class, 'banUser'])
                     ->middleware('permission:auth.ban_user')->name('api.v1.security.ban_user');
