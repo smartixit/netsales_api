@@ -1,9 +1,9 @@
 <?php
 
-namespace App\\Http\\Requests\\API\\V1\\Network;
+namespace App\Http\Requests\API\V1\Network;
 
-use Illuminate\\Foundation\\Http\\FormRequest;
-use Illuminate\\Validation\\Rule;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdatePlatformNetworkStatusRequest extends FormRequest
 {
