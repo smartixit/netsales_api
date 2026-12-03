@@ -927,6 +927,57 @@
                 ]
             }
         },
+        "/api/v1/auth/profile": {
+            "put": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "تحديث بيانات الملف الشخصي للحساب الحالي",
+                "description": "تحديث بيانات الحساب الشخصي للمستخدم المصادق عليه دون صلاحيات إدارة المستخدمين.",
+                "operationId": "2cfe739e8023645a5207cdee0daef783",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "user_full_name": {
+                                        "type": "string",
+                                        "example": "الاسم الكامل"
+                                    },
+                                    "user_phone_number": {
+                                        "type": "string",
+                                        "example": "772957881"
+                                    },
+                                    "user_email": {
+                                        "type": "string",
+                                        "example": "user@example.com",
+                                        "nullable": true
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "تم تحديث الملف الشخصي بنجاح"
+                    },
+                    "401": {
+                        "description": "الجلسة غير مصادق عليها"
+                    },
+                    "422": {
+                        "description": "بيانات الملف الشخصي غير صالحة أو مكررة"
+                    }
+                },
+                "security": [
+                    {
+                        "sessionAuth": []
+                    }
+                ]
+            }
+        },
         "/api/v1/auth/devices": {
             "get": {
                 "tags": [
@@ -3939,6 +3990,50 @@
                         }
                     }
                 },
+                "responses": {
+                    "200": {
+                        "description": "تم تنفيذ العملية بنجاح"
+                    },
+                    "401": {
+                        "description": "غير مصادق عليه"
+                    },
+                    "403": {
+                        "description": "غير مصرح"
+                    },
+                    "404": {
+                        "description": "المورد غير موجود"
+                    },
+                    "422": {
+                        "description": "بيانات غير صالحة"
+                    }
+                }
+            }
+        },
+        "/api/v1/platform/billing/accounts/{billingAccountId}/prices/{priceId}/trial-eligibility": {
+            "get": {
+                "tags": [
+                    "Platform Billing"
+                ],
+                "summary": "Preview platform trial eligibility and purchase readiness",
+                "operationId": "platform_billing_trial_eligibility_preview",
+                "parameters": [
+                    {
+                        "name": "billingAccountId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "priceId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "تم تنفيذ العملية بنجاح"
