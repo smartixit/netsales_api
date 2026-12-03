@@ -95,9 +95,16 @@ class PlatformUserAdministrationSecurityTest extends TestCase
             ->assertJsonPath('data.devices.0.device_id', $device->device_id)
             ->assertJsonPath('data.devices.0.security_bans.0.device_id', $device->device_id)
             ->assertJsonPath('data.devices.0.security_bans.0.ban_type', 'TEMPORARY')
+            ->assertJsonPath('data.devices.0.security_bans.0.is_active', true)
             ->assertJsonPath('data.devices.0.status', 'BANNED');
 
         $banId = $detail->json('data.devices.0.security_bans.0.ban_id');
+
+        $this->getJson('/api/v1/security/users/'.$target->user_id.'/devices', $session['headers'])
+            ->assertOk()
+            ->assertJsonPath('data.0.device_id', $device->device_id)
+            ->assertJsonPath('data.0.security_bans.0.ban_id', $banId)
+            ->assertJsonPath('data.0.security_bans.0.is_active', true);
 
         $this->deleteJson('/api/v1/security/bans/'.$banId, [], $session['headers'])
             ->assertUnprocessable()
@@ -115,6 +122,47 @@ class PlatformUserAdministrationSecurityTest extends TestCase
             ->assertJsonPath('data.devices.0.security_bans.0.ban_id', $banId)
             ->assertJsonPath('data.devices.0.security_bans.0.device_id', $device->device_id)
             ->assertJsonPath('data.devices.0.security_bans.0.end_at', fn ($value) => $value !== null);
+
+        $this->getJson('/api/v1/security/users/'.$target->user_id.'/devices', $session['headers'])
+            ->assertOk()
+            ->assertJsonCount(1, 'data.0.security_bans')
+            ->assertJsonPath('data.0.security_bans.0.ban_id', $banId)
+            ->assertJsonPath('data.0.security_bans.0.is_active', false);
+    }
+
+    public function test_user_ban_history_exposes_ban_ids_and_active_state_for_platform_administration(): void
+    {
+        $admin = $this->makePlatformUser(RoleKey::SUPER_ADMIN, 'Platform Security Admin');
+        $target = $this->makePlatformUser(RoleKey::SUPPORT_AGENT, 'Security History Target');
+        $session = $this->createAuthenticatedSession($admin);
+
+        $this->postJson('/api/v1/security/ban-user', [
+            'user_id' => $target->user_id,
+            'ban_type' => 'PERMANENT',
+            'ban_reason' => 'Security investigation requires account restriction',
+        ], $session['headers'])->assertOk();
+
+        $history = $this->getJson(
+            '/api/v1/security/users/'.$target->user_id.'/bans',
+            $session['headers']
+        )->assertOk()
+            ->assertJsonPath('data.0.user_id', $target->user_id)
+            ->assertJsonPath('data.0.ban_type', 'PERMANENT')
+            ->assertJsonPath('data.0.is_active', true);
+
+        $banId = $history->json('data.0.ban_id');
+        $this->assertIsInt($banId);
+
+        $this->deleteJson('/api/v1/security/bans/'.$banId, [], $session['headers'])
+            ->assertOk();
+
+        $this->getJson(
+            '/api/v1/security/users/'.$target->user_id.'/bans',
+            $session['headers']
+        )->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.ban_id', $banId)
+            ->assertJsonPath('data.0.is_active', false);
     }
 
     public function test_accountant_without_users_view_cannot_read_users(): void
