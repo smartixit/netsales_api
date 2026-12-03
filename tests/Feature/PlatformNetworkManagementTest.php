@@ -120,6 +120,43 @@ class PlatformNetworkManagementTest extends TestCase
             ->assertJsonPath('data.status', NetworkStatus::ACTIVE->value);
     }
 
+    public function test_super_admin_can_edit_soft_delete_and_restore_a_network(): void
+    {
+        $updatedName = 'Edited Platform Network '.uniqid();
+
+        $this->putJson(
+            '/api/v1/platform/networks/'.$this->network->network_id,
+            [
+                'network_name' => $updatedName,
+                'network_address' => 'العنوان الإداري الجديد',
+            ],
+            $this->headers
+        )->assertOk()
+            ->assertJsonPath('data.network_name', $updatedName);
+
+        $this->deleteJson(
+            '/api/v1/platform/networks/'.$this->network->network_id,
+            [],
+            $this->headers
+        )->assertOk();
+
+        $this->assertSoftDeleted('networks', [
+            'network_id' => $this->network->network_id,
+        ]);
+
+        $this->postJson(
+            '/api/v1/platform/networks/'.$this->network->network_id.'/restore',
+            [],
+            $this->headers
+        )->assertOk();
+
+        $this->assertDatabaseHas('networks', [
+            'network_id' => $this->network->network_id,
+            'network_name' => $updatedName,
+            'deleted_at' => null,
+        ]);
+    }
+
     public function test_registration_states_cannot_be_changed_by_the_general_status_endpoint(): void
     {
         $pending = Network::create([
