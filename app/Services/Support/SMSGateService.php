@@ -29,10 +29,14 @@ use Illuminate\Support\Facades\Log;
 class SMSGateService
 {
     /** @var array<string, mixed> */
+    /** @var array<string, mixed> */
     protected array $config;
 
     protected SystemSettingService $systemSettingService;
 
+    /**
+     * @param array<string, mixed>|null $customConfig
+     */
     /**
      * @param array<string, mixed>|null $customConfig
      */
@@ -323,6 +327,7 @@ class SMSGateService
      * التحقق من سريان توكن الـ Bearer وتجديده تلقائياً عند انتهائه.
      */
     /** @param array<string, mixed> $settings */
+    /** @param array<string, mixed> $settings */
     public function ensureValidToken(array &$settings, string $tokenOwnerType = 'system', ?int $tokenOwnerId = null): void
     {
         $token = $settings['api_token'] ?? null;
@@ -348,6 +353,7 @@ class SMSGateService
     /**
      * تجديد التوكن: المحاولة الأولى عبر refresh_token، والمحاولة الثانية السقوط على Basic Auth.
      */
+    /** @param array<string, mixed> $settings */
     /** @param array<string, mixed> $settings */
     public function refreshToken(array &$settings, string $tokenOwnerType = 'system', ?int $tokenOwnerId = null): void
     {
@@ -409,6 +415,10 @@ class SMSGateService
 
     /**
      * حفظ التوكن الجديد في قاعدة البيانات للمالك المعني (الشبكة أو إعدادات النظام).
+     */
+    /**
+     * @param array<string, mixed> $data
+     * @param array<string, mixed> $settings
      */
     /**
      * @param array<string, mixed> $data
@@ -559,7 +569,7 @@ class SMSGateService
 
         $typeEnum = $messageType instanceof SmsMessageType
             ? $messageType
-            : (is_string($messageType) ? SmsMessageType::tryFrom($messageType) : null);
+            : SmsMessageType::tryFrom($messageType);
 
         if ($typeEnum === null) {
             return false;
