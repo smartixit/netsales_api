@@ -71,7 +71,7 @@ class NetworkSmsSettingsOwnershipTest extends TestCase
             'network_id' => $first->network_id,
             'is_enabled' => true,
             'notify_receipt' => true,
-            'use_custom_gateway' => false,
+            'use_custom_gateway' => true,
         ]);
         $secondSetting = NetworkSmsSetting::create([
             'network_id' => $second->network_id,
@@ -107,7 +107,8 @@ class NetworkSmsSettingsOwnershipTest extends TestCase
         $this->getJson("/api/v1/sms-settings/networks/{$withoutSettings->network_id}", $headers)
             ->assertOk()
             ->assertJsonPath('data.is_enabled', false)
-            ->assertJsonPath('data.effective_gateway.is_custom', false);
+            ->assertJsonPath('data.use_custom_gateway', true)
+            ->assertJsonPath('data.effective_gateway', null);
 
         $this->assertDatabaseMissing('network_sms_settings', [
             'network_id' => $withoutSettings->network_id,
@@ -119,6 +120,28 @@ class NetworkSmsSettingsOwnershipTest extends TestCase
         $this->putJson(
             "/api/v1/sms-settings/networks/{$other->network_id}",
             ['is_enabled' => false],
+            $headers
+        )->assertForbidden();
+
+        // Gateway selection is a PLATFORM-owned policy, never a provider setting.
+        $this->putJson(
+            "/api/v1/sms-settings/networks/{$first->network_id}",
+            ['use_custom_gateway' => false],
+            $headers
+        )->assertUnprocessable();
+        $this->putJson(
+            "/api/v1/sms-settings/networks/{$first->network_id}",
+            ['use_custom_gateway' => true],
+            $headers
+        )->assertUnprocessable();
+        $this->assertDatabaseHas('network_sms_settings', [
+            'network_id' => $first->network_id,
+            'use_custom_gateway' => true,
+        ]);
+
+        $this->putJson(
+            "/api/v1/platform/sms-settings/networks/{$first->network_id}/gateway",
+            ['use_custom_gateway' => false],
             $headers
         )->assertForbidden();
         $this->postJson(
