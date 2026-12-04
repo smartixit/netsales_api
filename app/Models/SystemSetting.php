@@ -78,7 +78,7 @@ class SystemSetting extends Model
     {
         $key = (string) ($this->attributes['setting_key'] ?? '');
 
-        return preg_match('/(?:^|_)(?:password|api_token|refresh_token|client_secret|secret|api_key|device_id)$/i', $key) === 1;
+        return preg_match('/(?:^|_)(?:password|username|api_token|refresh_token|access_token|client_secret|secret|api_key|device_id)$/i', $key) === 1;
     }
 
     protected function typedValue(): Attribute
