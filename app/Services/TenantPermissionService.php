@@ -248,7 +248,7 @@ final class TenantPermissionService
 
     public function allowsNetworkOwnerPermission(User $user, string $permission): bool
     {
-        if (! $user->isActive() || $user->role_scope !== RoleScope::NETWORK->value) {
+        if (! $user->isActive() || $user->role_scope === RoleScope::PLATFORM->value) {
             return false;
         }
 
