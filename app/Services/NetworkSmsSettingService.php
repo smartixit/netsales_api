@@ -146,7 +146,7 @@ class NetworkSmsSettingService
         UpdateNetworkSmsSettingRequest $request
     ): array {
         return DB::transaction(function () use ($networkId, $ownerId, $request): array {
-            $network = $this->ownedNetwork($networkId, $ownerId);
+            $network = $this->ownedNetwork($networkId, $ownerId, true);
             $network->ensureActive();
 
             $setting = $this->smsSettingRepository->getOrCreateForNetwork($networkId);
@@ -198,7 +198,7 @@ class NetworkSmsSettingService
         int $ownerId,
         TestNetworkSmsRequest $request
     ): array {
-        $network = $this->ownedNetwork($networkId, $ownerId);
+        $network = $this->ownedNetwork($networkId, $ownerId, true);
         $network->ensureActive();
 
         if (! $this->smsGateService->isSmsEnabled()) {
@@ -206,7 +206,8 @@ class NetworkSmsSettingService
         }
 
         $phone = $request->getPhoneNumber();
-        $message = "🔔 رسالة تجريبية من نظام NetSales: تم اختبار بوابة الرسائل لشبكة ({$network->network_name}).";
+        $message = $request->getCustomMessage()
+            ?? "🔔 رسالة تجريبية من نظام NetSales: تم اختبار بوابة الرسائل لشبكة ({$network->network_name}).";
 
         $sent = $this->smsGateService->sendSms(
             phoneNumbers: $phone,
@@ -228,12 +229,17 @@ class NetworkSmsSettingService
         ];
     }
 
-    private function ownedNetwork(int $networkId, int $ownerId): Network
+    private function ownedNetwork(int $networkId, int $ownerId, bool $lockForUpdate = false): Network
     {
-        $network = Network::query()
+        $query = Network::query()
             ->where('owner_id', $ownerId)
-            ->where('network_id', $networkId)
-            ->first();
+            ->where('network_id', $networkId);
+
+        if ($lockForUpdate) {
+            $query->lockForUpdate();
+        }
+
+        $network = $query->first();
 
         if (! $network) {
             throw ValidationException::withMessages([
