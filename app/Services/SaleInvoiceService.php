@@ -778,7 +778,7 @@ class SaleInvoiceService
                         type: NotificationType::WALLET_DEPOSIT,
                         push: true,
                         sms: true,
-                        networkId: $networkId,
+                        networkId: (int) $pos->network_id,
                         smsMessageType: SmsMessageType::SALE_INVOICE,
                         title: '💚 تحصيل فاتورة مبيعات مباشرة',
                         message: "تحصيل فاتورة مبيعات مباشرة من نقطة بيع (#{$pos->pos_name}) - إجمالي: ({$formattedTotalInvoiceAmount})، نقد محصل: ({$formattedPaidAmount})، آجل متبقي: ({$formattedRemainingAmount})",
