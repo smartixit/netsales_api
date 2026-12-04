@@ -192,7 +192,7 @@ class WalletAutoCreationTest extends TestCase
         $this->assertNull($wallet);
     }
 
-    public function test_network_operational_messages_prohibited_from_system_gateway_fallback(): void
+    public function test_network_operational_messages_use_system_gateway_when_custom_gateway_is_disabled(): void
     {
         $gov = Governorate::firstOrCreate(['governorate_name' => 'Ibb']);
         $dir = Directorate::firstOrCreate(['governorate_id' => $gov->governorate_id, 'directorate_name' => 'Al-Mashannah']);
@@ -219,17 +219,17 @@ class WalletAutoCreationTest extends TestCase
         $this->assertNotNull($adminConfig);
         $this->assertEquals('system', $adminOwner);
 
-        // 2. Network operational messages without custom gateway are blocked (return null)
+        // 2. Without a custom gateway, attributed operational messages use the system gateway.
         [$operationalConfig, $ownerTypeOp] = $smsGateService->resolveGatewaySettings($network->network_id, messageType: SmsMessageType::RECEIPT);
-        $this->assertNull($operationalConfig);
-        $this->assertEquals('none', $ownerTypeOp);
+        $this->assertNotNull($operationalConfig);
+        $this->assertEquals('system', $ownerTypeOp);
 
-        // 3. Un-attributed message without networkId and not sovereign is also blocked (no system fallback)
+        // 3. Un-attributed operational messages remain blocked because no network can be resolved.
         [$nullConfig, $nullOwner] = $smsGateService->resolveGatewaySettings(null, messageType: SmsMessageType::RECEIPT);
         $this->assertNull($nullConfig);
         $this->assertEquals('none', $nullOwner);
 
-        // 4. Policy check verifies that operational messages without custom gateway are prohibited
+        // 4. Sovereign messages bypass provider/network settings but remain subject to the platform switch.
         $this->assertFalse($smsGateService->smsAllowedFor(null, SmsMessageType::RECEIPT));
         $this->assertTrue($smsGateService->smsAllowedFor(null, SmsMessageType::OTP));
         $this->assertTrue($smsGateService->smsAllowedFor(null, SmsMessageType::ADMIN_BROADCAST));
