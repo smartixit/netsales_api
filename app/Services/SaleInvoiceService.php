@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\InvoicePaymentStatus;
 use App\Enums\NotificationType;
 use App\Enums\SaleType;
+use App\Enums\SmsMessageType;
 use App\Enums\WalletOperationType;
 use App\Http\Requests\API\V1\SaleInvoice\StoreSaleInvoiceRequest;
 use App\Http\Requests\API\V1\SaleInvoice\UpdateSaleInvoiceRequest;
@@ -422,7 +423,7 @@ class SaleInvoiceService
             ): void {
                 if (! $isCashSale) {
                     $posWallet->refresh();
-                    $this->posWalletService->sendWalletSms($posWallet, 'payment', (float) $totalInvoiceAmount, $posBalanceAfter);
+                    $this->posWalletService->sendWalletSms($posWallet, 'payment', (float) $totalInvoiceAmount, $posBalanceAfter, SmsMessageType::SALE_INVOICE);
                 }
 
                 if ($posRecipientId) {
@@ -751,7 +752,7 @@ class SaleInvoiceService
             ): void {
                 if ($remainingAmount > 0.001) {
                     $posWallet->refresh();
-                    $this->posWalletService->sendWalletSms($posWallet, 'payment', (float) $remainingAmount, $posBalanceAfter ?? 0.0);
+                    $this->posWalletService->sendWalletSms($posWallet, 'payment', (float) $remainingAmount, $posBalanceAfter ?? 0.0, SmsMessageType::SALE_INVOICE);
 
                     if ($posRecipientId) {
                         $this->notificationService->sendDirect(
