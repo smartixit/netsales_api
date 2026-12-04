@@ -65,8 +65,7 @@ class NetworkSmsSettingService
 
     /**
      * Toggle SMS for all networks owned by this provider atomically.
-     */
-    /**
+     *
      * @return array{enabled: bool, updated_networks: int}
      */
     public function updateGlobal(int $ownerId, bool $enabled): array
