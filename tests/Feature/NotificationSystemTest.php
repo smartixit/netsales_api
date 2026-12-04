@@ -286,4 +286,26 @@ class NotificationSystemTest extends TestCase
         $this->assertFalse($smsGateService->smsAllowedFor(null, messageType: null));
         $this->assertFalse($smsGateService->smsAllowedFor(1, messageType: null));
     }
+
+    public function test_sms_dispatch_requires_an_explicit_message_type(): void
+    {
+        Queue::fake();
+
+        /** @var NotificationService $service */
+        $service = app(NotificationService::class);
+
+        $service->sendDirect(
+            userId: (int) $this->user->user_id,
+            type: NotificationType::GENERAL_INFO,
+            title: 'رسالة غير مصنفة',
+            message: 'يجب ألا تتحول الرسالة غير المصنفة إلى بث إداري سيادي.',
+            inApp: false,
+            push: false,
+            sms: true
+        );
+
+        Queue::assertNotPushed(SendSmsNotificationJob::class);
+    }
+
+
 }
