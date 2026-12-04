@@ -110,28 +110,34 @@ class NetworkSmsSettingsOwnershipTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.updated_networks', 3);
 
-        $this->assertFalse((bool) $firstSetting->fresh()->is_enabled);
-        $this->assertFalse((bool) $secondSetting->fresh()->is_enabled);
-        $this->assertFalse((bool) NetworkSmsSetting::query()
+        $firstSetting->refresh();
+        $secondSetting->refresh();
+        $otherSetting->refresh();
+        $withoutSettingsRow = NetworkSmsSetting::query()
             ->where('network_id', $withoutSettings->network_id)
-            ->firstOrFail()
-            ->is_enabled);
+            ->firstOrFail();
+
+        $this->assertFalse((bool) $firstSetting->is_enabled);
+        $this->assertFalse((bool) $secondSetting->is_enabled);
+        $this->assertFalse((bool) $withoutSettingsRow->is_enabled);
 
         // The bulk switch changes only is_enabled, never the per-type preferences.
-        $this->assertTrue((bool) $firstSetting->fresh()->notify_receipt);
-        $this->assertTrue((bool) $secondSetting->fresh()->notify_payment);
-        $this->assertTrue((bool) $otherSetting->fresh()->is_enabled);
-        $this->assertTrue((bool) $otherSetting->fresh()->notify_receipt);
+        $this->assertTrue((bool) $firstSetting->notify_receipt);
+        $this->assertTrue((bool) $secondSetting->notify_payment);
+        $this->assertTrue((bool) $otherSetting->is_enabled);
+        $this->assertTrue((bool) $otherSetting->notify_receipt);
 
         $this->putJson('/api/v1/sms-settings/global', ['enabled' => true], $headers)
             ->assertOk();
 
-        $this->assertTrue((bool) $firstSetting->fresh()->is_enabled);
-        $this->assertTrue((bool) $secondSetting->fresh()->is_enabled);
-        $this->assertTrue((bool) NetworkSmsSetting::query()
-            ->where('network_id', $withoutSettings->network_id)
-            ->firstOrFail()
-            ->is_enabled);
-        $this->assertTrue((bool) $otherSetting->fresh()->is_enabled);
+        $firstSetting->refresh();
+        $secondSetting->refresh();
+        $otherSetting->refresh();
+        $withoutSettingsRow->refresh();
+
+        $this->assertTrue((bool) $firstSetting->is_enabled);
+        $this->assertTrue((bool) $secondSetting->is_enabled);
+        $this->assertTrue((bool) $withoutSettingsRow->is_enabled);
+        $this->assertTrue((bool) $otherSetting->is_enabled);
     }
 }
