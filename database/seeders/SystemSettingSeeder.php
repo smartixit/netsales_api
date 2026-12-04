@@ -398,14 +398,14 @@ class SystemSettingSeeder extends Seeder
                 'setting_category' => 'NOTIFICATION',
                 'setting_key' => 'mail_username',
                 'setting_value_type' => 'TEXT',
-                'setting_value' => config('mail.mailers.smtp.username', ''),
+                'setting_value' => (config('mail.mailers.smtp.username') ?? ''),
                 'setting_desc' => 'اسم المستخدم لحساب خادم البريد الإلكتروني SMTP',
             ],
             [
                 'setting_category' => 'NOTIFICATION',
                 'setting_key' => 'mail_password',
                 'setting_value_type' => 'TEXT',
-                'setting_value' => config('mail.mailers.smtp.password', ''),
+                'setting_value' => (config('mail.mailers.smtp.password') ?? ''),
                 'setting_desc' => 'كلمة المرور أو App Password لحساب خادم البريد الإلكتروني',
             ],
             [
@@ -472,14 +472,14 @@ class SystemSettingSeeder extends Seeder
                 'setting_category' => 'BACKUP',
                 'setting_key' => 'google_drive_client_id',
                 'setting_value_type' => 'TEXT',
-                'setting_value' => config('services.google_drive.client_id', ''),
+                'setting_value' => (config('services.google_drive.client_id') ?? ''),
                 'setting_desc' => 'معرّف العميل Google OAuth Client ID لحساب Google Drive',
             ],
             [
                 'setting_category' => 'BACKUP',
                 'setting_key' => 'google_drive_client_secret',
                 'setting_value_type' => 'TEXT',
-                'setting_value' => config('services.google_drive.client_secret', ''),
+                'setting_value' => (config('services.google_drive.client_secret') ?? ''),
                 'setting_desc' => 'المفتاح السري Google OAuth Client Secret لحساب Google Drive',
             ],
             [
