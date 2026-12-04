@@ -13,6 +13,25 @@ use Tests\TestCase;
 
 class SMSGateGatewayResolutionTest extends TestCase
 {
+    /**
+     * Build a setting with protected policy attributes assigned explicitly,
+     * matching the production rule that gateway mode is not mass assignable.
+     *
+     * @param array<string, mixed> $attributes
+     */
+    private function networkSetting(array $attributes): NetworkSmsSetting
+    {
+        $useCustomGateway = $attributes['use_custom_gateway'] ?? null;
+        unset($attributes['use_custom_gateway']);
+
+        $setting = new NetworkSmsSetting($attributes);
+        if ($useCustomGateway !== null) {
+            $setting->use_custom_gateway = (bool) $useCustomGateway;
+        }
+
+        return $setting;
+    }
+
     private function gatewayFor(NetworkSmsSetting $setting): SMSGateService
     {
         $networkSettings = $this->createMock(NetworkSmsSettingRepositoryInterface::class);
@@ -36,7 +55,7 @@ class SMSGateGatewayResolutionTest extends TestCase
 
     public function test_network_uses_system_gateway_when_custom_gateway_is_disabled(): void
     {
-        $service = $this->gatewayFor(new NetworkSmsSetting([
+        $service = $this->gatewayFor($this->networkSetting([
             'network_id' => 41,
             'use_custom_gateway' => false,
         ]));
