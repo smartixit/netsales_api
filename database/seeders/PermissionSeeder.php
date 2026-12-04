@@ -286,7 +286,7 @@ class PermissionSeeder extends Seeder
             ],
             'sms_settings' => [
                 'view' => 'عرض إعدادات الرسائل النصية',
-                'update_global' => 'تعديل إعدادات SMS العامة',
+                'update_global' => 'تفعيل الرسائل لجميع شبكات المزود',
                 'update_network' => 'تعديل إعدادات SMS لشبكة',
                 'test_network' => 'اختبار بوابة SMS لشبكة',
             ],
