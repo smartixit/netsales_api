@@ -108,7 +108,6 @@ jobs:
           app/Services/Support/SMSGateService.php
           app/Http/Controllers/API/V1/NetworkSmsSettingController.php
           app/Services/SaleInvoiceService.php
-          app/Services/Support/SMSGateService.php
           app/Models/SystemSetting.php
           app/Http/Resources/API/V1/Setting/SystemSettingResource.php
           database/seeders/SystemSettingSeeder.php
