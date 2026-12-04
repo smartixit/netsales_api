@@ -92,49 +92,67 @@ class EmailNotificationService
     }
 
     /**
-     * ضبط إعدادات خادم البريد SMTP ديناميكياً من كائن SystemSettingService مع السقوط على .env
+     * تطبيق إعدادات ناقل البريد من SystemSetting.
+     *
+     * mail_username و mail_password يصلان هنا بعد فك تشفيرهما بواسطة SystemSetting.
      */
     protected function configureDynamicMailer(): void
     {
+        $mailer = strtolower(trim($this->systemSettingService->getString('mail_mailer', config('mail.default', 'log'))));
+        $supportedMailers = ['smtp', 'sendmail', 'log'];
+        if (! in_array($mailer, $supportedMailers, true)) {
+            $mailer = (string) config('mail.default', 'log');
+        }
+
+        config(['mail.default' => $mailer]);
+
+        if ($mailer !== 'smtp') {
+            Mail::purge($mailer);
+
+            return;
+        }
+
         $host = $this->systemSettingService->getString('mail_host');
         $port = $this->systemSettingService->getInt('mail_port');
         $username = $this->systemSettingService->getString('mail_username');
         $password = $this->systemSettingService->getString('mail_password');
-        $encryption = $this->systemSettingService->getString('mail_encryption');
+        $encryption = strtolower(trim($this->systemSettingService->getString('mail_encryption')));
         $fromAddress = $this->systemSettingService->getString('mail_from_address');
         $fromName = $this->systemSettingService->getString('mail_from_name');
 
-        $hasCustomSmtp = false;
+        $scheme = match ($encryption) {
+            'ssl' => 'smtps',
+            'tls' => 'smtp',
+            default => null,
+        };
 
-        if (! empty($host)) {
-            config(['mail.mailers.smtp.host' => $host]);
-            $hasCustomSmtp = true;
+        $smtpConfig = [
+            'url' => null,
+            'scheme' => $scheme,
+        ];
+
+        if ($host !== '') {
+            $smtpConfig['host'] = $host;
         }
-        if (! empty($port)) {
-            config(['mail.mailers.smtp.port' => $port]);
-            $hasCustomSmtp = true;
+        if ($port > 0) {
+            $smtpConfig['port'] = $port;
         }
-        if (! empty($username)) {
-            config(['mail.mailers.smtp.username' => $username]);
-            $hasCustomSmtp = true;
+        if ($username !== '') {
+            $smtpConfig['username'] = $username;
         }
-        if (! empty($password)) {
-            config(['mail.mailers.smtp.password' => $password]);
-            $hasCustomSmtp = true;
+        if ($password !== '') {
+            $smtpConfig['password'] = $password;
         }
-        if (! empty($encryption)) {
-            config(['mail.mailers.smtp.encryption' => $encryption]);
-            $hasCustomSmtp = true;
-        }
-        if (! empty($fromAddress)) {
+
+        config(['mail.mailers.smtp' => array_merge(config('mail.mailers.smtp', []), $smtpConfig)]);
+
+        if ($fromAddress !== '') {
             config(['mail.from.address' => $fromAddress]);
         }
-        if (! empty($fromName)) {
+        if ($fromName !== '') {
             config(['mail.from.name' => $fromName]);
         }
 
-        if ($hasCustomSmtp) {
-            Mail::purge('smtp');
-        }
+        Mail::purge('smtp');
     }
 }
