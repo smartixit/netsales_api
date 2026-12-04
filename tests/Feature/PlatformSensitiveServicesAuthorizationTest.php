@@ -33,7 +33,9 @@ class PlatformSensitiveServicesAuthorizationTest extends TestCase
         $headers = $this->createAuthenticatedSession($support)['headers'];
 
         $this->getJson('/api/v1/backups/settings', $headers)->assertForbidden();
-        $this->getJson('/api/v1/sms-settings', $headers)->assertForbidden();
+        $this->getJson('/api/v1/sms-settings', $headers)
+            ->assertOk()
+            ->assertJsonPath('data.provider.enabled', false);
         $this->getJson('/api/v1/scheduled-tasks', $headers)->assertForbidden();
         $this->getJson('/api/v1/scheduled-tasks/stats', $headers)->assertForbidden();
         $this->postJson('/api/v1/scheduled-tasks/catchup', [], $headers)->assertForbidden();
@@ -161,7 +163,7 @@ class PlatformSensitiveServicesAuthorizationTest extends TestCase
         $this->postJson('/api/v1/backups/run', [], $headers)->assertForbidden();
     }
 
-    public function test_operational_network_owner_cannot_access_platform_global_services(): void
+    public function test_operational_network_owner_can_access_provider_sms_settings_but_not_platform_global_services(): void
     {
         $owner = $this->makeUserWithRole(RoleKey::NETWORK_OWNER);
         $headers = $this->createAuthenticatedSession($owner)['headers'];
