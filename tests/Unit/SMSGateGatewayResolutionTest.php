@@ -162,7 +162,7 @@ class SMSGateGatewayResolutionTest extends TestCase
             'use_custom_gateway' => false,
         ]);
         $networkSettings = $this->createMock(NetworkSmsSettingRepositoryInterface::class);
-        $networkSettings->expects($this->once())
+        $networkSettings->expects($this->exactly(2))
             ->method('findByNetworkId')
             ->with(41)
             ->willReturn($networkSetting);
