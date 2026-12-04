@@ -5,6 +5,7 @@ namespace App\Http\Resources\API\V1\Setting;
 use App\Enums\SettingCategory;
 use App\Enums\ValueType;
 use App\Models\SystemSetting;
+use App\Models\SystemSetting;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -12,6 +13,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * @mixin SystemSetting
  */
+/** @mixin SystemSetting */
 class SystemSettingResource extends JsonResource
 {
     /**
