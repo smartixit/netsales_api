@@ -310,7 +310,7 @@ class SMSGateService
             return [$this->config, 'system', null];
         }
 
-        // الرسائل التشغيلية تتبع اختيار الشبكة صراحةً: بوابة النظام افتراضياً أو البوابة الخاصة عند اختيارها.
+        // Operational messages follow the gateway explicitly selected by the platform for this network.
         if ($networkId === null) {
             return [null, 'none', null];
         }
