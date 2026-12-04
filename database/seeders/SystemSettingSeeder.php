@@ -5,7 +5,7 @@ namespace Database\Seeders;
 use App\Interfaces\SystemSettingRepositoryInterface;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
+use App\Models\SystemSetting;
 
 class SystemSettingSeeder extends Seeder
 {
@@ -538,11 +538,10 @@ class SystemSettingSeeder extends Seeder
         ];
 
         foreach ($settings as $setting) {
-            DB::table('system_settings')->updateOrInsert(
+            SystemSetting::query()->updateOrCreate(
                 ['setting_key' => $setting['setting_key']],
                 array_merge($setting, [
                     'updated_at' => now('Asia/Aden'),
-                    'created_at' => now('Asia/Aden'),
                 ])
             );
         }
