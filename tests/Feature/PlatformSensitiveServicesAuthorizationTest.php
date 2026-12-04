@@ -33,9 +33,7 @@ class PlatformSensitiveServicesAuthorizationTest extends TestCase
         $headers = $this->createAuthenticatedSession($support)['headers'];
 
         $this->getJson('/api/v1/backups/settings', $headers)->assertForbidden();
-        $this->getJson('/api/v1/sms-settings', $headers)
-            ->assertOk()
-            ->assertJsonPath('data.provider.enabled', false);
+        $this->getJson('/api/v1/sms-settings', $headers)->assertForbidden();
         $this->getJson('/api/v1/scheduled-tasks', $headers)->assertForbidden();
         $this->getJson('/api/v1/scheduled-tasks/stats', $headers)->assertForbidden();
         $this->postJson('/api/v1/scheduled-tasks/catchup', [], $headers)->assertForbidden();
@@ -170,7 +168,9 @@ class PlatformSensitiveServicesAuthorizationTest extends TestCase
 
         $this->getJson('/api/v1/backups', $headers)->assertForbidden();
         $this->getJson('/api/v1/sms-settings', $headers)->assertOk();
-        $this->putJson('/api/v1/sms-settings/global', ['enabled' => true], $headers)->assertForbidden();
+        $this->putJson('/api/v1/sms-settings/global', ['enabled' => true], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.updated_networks', 1);
         $this->getJson('/api/v1/scheduled-tasks', $headers)->assertForbidden();
         $this->postJson('/api/v1/admin/notifications/send', [], $headers)->assertForbidden();
         $this->postJson('/api/v1/admin/notifications/user', [], $headers)->assertForbidden();
