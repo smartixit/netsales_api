@@ -28,10 +28,10 @@ class NetworkSmsSettingController extends BaseController
         path: '/api/v1/sms-settings', summary: 'index', tags: ['SMS Settings'], operationId: 'sms_settings_index',
         responses: [new OA\Response(response: 200, description: 'تم تنفيذ العملية بنجاح'), new OA\Response(response: 401, description: 'غير مصادق عليه'), new OA\Response(response: 403, description: 'غير مصرح'), new OA\Response(response: 404, description: 'المورد غير موجود'), new OA\Response(response: 422, description: 'بيانات غير صالحة')]
     )]
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         try {
-            $overview = $this->smsSettingService->getOverview();
+            $overview = $this->smsSettingService->getOverview((int) $request->user()->user_id);
 
             return $this->successResponse('تم جلب إعدادات الرسائل النصية بنجاح.', $overview);
         } catch (ValidationException $e) {
@@ -53,13 +53,13 @@ class NetworkSmsSettingController extends BaseController
     {
         try {
             $enabled = $request->boolean('enabled');
-            $this->smsSettingService->updateGlobal($enabled);
+            $result = $this->smsSettingService->updateGlobal((int) $request->user()->user_id, $enabled);
 
             return $this->successResponse(
                 $enabled
                     ? 'تم تفعيل خدمة الرسائل النصية لجميع الشبكات.'
                     : 'تم إيقاف خدمة الرسائل النصية بالكامل.',
-                ['enabled' => $enabled]
+                $result
             );
         } catch (ValidationException $e) {
             return $this->validationErrorResponse($e);
@@ -76,10 +76,10 @@ class NetworkSmsSettingController extends BaseController
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))],
         responses: [new OA\Response(response: 200, description: 'تم تنفيذ العملية بنجاح'), new OA\Response(response: 401, description: 'غير مصادق عليه'), new OA\Response(response: 403, description: 'غير مصرح'), new OA\Response(response: 404, description: 'المورد غير موجود'), new OA\Response(response: 422, description: 'بيانات غير صالحة')]
     )]
-    public function show(int $id): JsonResponse
+    public function show(Request $request, int $id): JsonResponse
     {
         try {
-            $details = $this->smsSettingService->getByNetworkId($id);
+            $details = $this->smsSettingService->getByNetworkId($id, (int) $request->user()->user_id);
 
             return $this->successResponse('تم جلب إعدادات رسائل الشبكة بنجاح.', $details);
         } catch (ValidationException $e) {
@@ -101,7 +101,7 @@ class NetworkSmsSettingController extends BaseController
     public function update(UpdateNetworkSmsSettingRequest $request, int $id): JsonResponse
     {
         try {
-            $updated = $this->smsSettingService->updateForNetwork($id, $request);
+            $updated = $this->smsSettingService->updateForNetwork($id, (int) $request->user()->user_id, $request);
 
             return $this->successResponse('تم حفظ إعدادات الرسائل النصية للشبكة بنجاح.', $updated);
         } catch (ValidationException $e) {
@@ -123,7 +123,7 @@ class NetworkSmsSettingController extends BaseController
     public function test(TestNetworkSmsRequest $request, int $id): JsonResponse
     {
         try {
-            $result = $this->smsSettingService->testSmsForNetwork($id, $request);
+            $result = $this->smsSettingService->testSmsForNetwork($id, (int) $request->user()->user_id, $request);
 
             return $this->successResponse('تم إرسال الرسالة النصية التجريبية بنجاح.', $result);
         } catch (ValidationException $e) {
