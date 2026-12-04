@@ -128,7 +128,7 @@ class SMSGateService
      * @param  int  $priority  الأولوية (0 عادي، 1 عالي)
      * @param  int  $ttl  فترة بقاء الرسالة بالثواني
      * @param  int|null  $recipientId  معرف الشبكة (لتطبيق سياستها واستخدام بوابتها الخاصة)
-     * @param  bool  $bypassPolicy  تجاوز القيود (لرموز OTP ورسائل النظام العاجلة)
+     * @param  bool  $bypassMessageTypePolicy  تجاوز سياسة نوع الإشعار فقط لاختبار البوابة
      * @param  string|null  $messageType  نوع الرسالة (receipt, payment, expense, etc.)
      */
     public function sendSms(
@@ -178,7 +178,7 @@ class SMSGateService
         }
 
         // 2. تحديد إعدادات البوابة والمالك (الشبكة أو النظام)
-        [$effectiveConfig, $tokenOwnerType, $tokenOwnerId] = $this->resolveGatewaySettings($recipientId, $bypassPolicy, $messageType);
+        [$effectiveConfig, $tokenOwnerType, $tokenOwnerId] = $this->resolveGatewaySettings($recipientId, $messageType);
 
         if ($effectiveConfig === null) {
             Log::error('SMSGate Send Blocked: No gateway configuration is available for the selected network.', [
@@ -279,7 +279,7 @@ class SMSGateService
      *
      * @return array{0: array|null, 1: string, 2: int|null} [settings, tokenOwnerType, tokenOwnerId]
      */
-    public function resolveGatewaySettings(?int $networkId, bool $bypassPolicy = false, SmsMessageType|string|null $messageType = null): array
+    public function resolveGatewaySettings(?int $networkId, SmsMessageType|string|null $messageType = null): array
     {
         // حظر تام لأي رسالة مجهولة أو غير مصنفة النوع: لا تُعامل إطلاقاً كرسالة عامة أو سيادية
         if ($messageType === null) {
@@ -491,7 +491,6 @@ class SMSGateService
             priority: 1,
             ttl: 300,
             recipientId: $recipientId,
-            bypassPolicy: true,
             messageType: SmsMessageType::OTP
         );
     }
