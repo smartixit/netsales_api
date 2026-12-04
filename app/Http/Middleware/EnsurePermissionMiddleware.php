@@ -741,12 +741,10 @@ class EnsurePermissionMiddleware
                     return false;
                 }
                 $networkIds[] = (int) $discount->network_id;
-                if ($discount->pos_id !== null) {
-                    $posTargets[] = [
-                        'network_id' => (int) $discount->network_id,
-                        'pos_id' => (int) $discount->pos_id,
-                    ];
-                }
+                $posTargets[] = [
+                    'network_id' => (int) $discount->network_id,
+                    'pos_id' => (int) $discount->pos_id,
+                ];
             }
         } elseif (str_starts_with($routeName, 'api.v1.voucher_packages.')) {
             $packageId = (int) ($request->route('id') ?? 0);
@@ -781,12 +779,10 @@ class EnsurePermissionMiddleware
                 }
                 foreach ($records as $record) {
                     $networkIds[] = (int) $record->network_id;
-                    if ($record->pos_id !== null) {
-                        $posTargets[] = [
-                            'network_id' => (int) $record->network_id,
-                            'pos_id' => (int) $record->pos_id,
-                        ];
-                    }
+                    $posTargets[] = [
+                        'network_id' => (int) $record->network_id,
+                        'pos_id' => (int) $record->pos_id,
+                    ];
                 }
             } else {
                 $records = VoucherPackage::withTrashed()->whereIn('package_id', $ids)->get();
