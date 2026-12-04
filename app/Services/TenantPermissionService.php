@@ -248,19 +248,18 @@ final class TenantPermissionService
 
     public function allowsNetworkOwnerPermission(User $user, string $permission): bool
     {
-        if (! $user->isActive() || $user->role_scope === RoleScope::PLATFORM->value) {
+        $role = $user->role;
+
+        if (! $user->isActive()
+            || $user->role_scope !== RoleScope::NETWORK->value
+            || $role?->role_key !== RoleKey::NETWORK_OWNER->value
+            || $role->scope !== RoleScope::NETWORK
+            || ! $role->isActive()
+        ) {
             return false;
         }
 
-        $hasPrimaryOwnerRole = $user->role?->role_key === RoleKey::NETWORK_OWNER->value
-            && $user->role->scope === RoleScope::NETWORK
-            && (bool) $user->role->status;
-        $ownsAnyNetwork = Network::query()
-            ->where('owner_id', $user->user_id)
-            ->exists();
-
-        return ($hasPrimaryOwnerRole || $ownsAnyNetwork)
-            && $this->roleAllows(RoleKey::NETWORK_OWNER, RoleScope::NETWORK, $permission);
+        return $this->roleAllows(RoleKey::NETWORK_OWNER, RoleScope::NETWORK, $permission);
     }
 
     public function allowsAnyPos(User $user, string $permission): bool
