@@ -115,4 +115,46 @@ class SMSGateGatewayResolutionTest extends TestCase
         $this->assertNull($ownerId);
         $this->assertSame('https://system-gateway.example', $config['base_url']);
     }
+
+    public function test_platform_emergency_switch_blocks_sovereign_messages(): void
+    {
+        $networkSettings = Mockery::mock(NetworkSmsSettingRepositoryInterface::class);
+        $platformSettings = Mockery::mock(SystemSettingService::class);
+        $platformSettings->shouldReceive('getBool')
+            ->with('sms_enabled', true)
+            ->once()
+            ->andReturn(false);
+
+        $service = new SMSGateService(
+            customConfig: ['base_url' => 'https://system-gateway.example'],
+            systemSettingService: $platformSettings,
+            networkSmsSettingRepository: $networkSettings,
+            systemSettingRepository: Mockery::mock(SystemSettingRepositoryInterface::class),
+            userRepository: Mockery::mock(UserRepositoryInterface::class),
+        );
+
+        $this->assertFalse($service->smsAllowedFor(41, SmsMessageType::OTP));
+    }
+
+    public function test_sovereign_messages_bypass_network_switches_but_not_platform_switch(): void
+    {
+        $networkSettings = Mockery::mock(NetworkSmsSettingRepositoryInterface::class);
+        $platformSettings = Mockery::mock(SystemSettingService::class);
+        $platformSettings->shouldReceive('getBool')
+            ->with('sms_enabled', true)
+            ->once()
+            ->andReturn(true);
+
+        $service = new SMSGateService(
+            customConfig: ['base_url' => 'https://system-gateway.example'],
+            systemSettingService: $platformSettings,
+            networkSmsSettingRepository: $networkSettings,
+            systemSettingRepository: Mockery::mock(SystemSettingRepositoryInterface::class),
+            userRepository: Mockery::mock(UserRepositoryInterface::class),
+        );
+
+        $this->assertTrue($service->smsAllowedFor(41, SmsMessageType::OTP));
+    }
+
+
 }
