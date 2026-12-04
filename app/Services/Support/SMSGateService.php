@@ -181,7 +181,7 @@ class SMSGateService
         [$effectiveConfig, $tokenOwnerType, $tokenOwnerId] = $this->resolveGatewaySettings($recipientId, $bypassPolicy, $messageType);
 
         if ($effectiveConfig === null) {
-            Log::info('SMSGate Send Blocked: Network has no configured custom gateway and fallback to system gateway is prohibited.', [
+            Log::error('SMSGate Send Blocked: No gateway configuration is available for the selected network.', [
                 'network_id' => $recipientId,
                 'message_type' => $messageType instanceof SmsMessageType ? $messageType->value : $messageType,
             ]);
@@ -189,7 +189,19 @@ class SMSGateService
             return false;
         }
 
-        // 3. ضمان توكن Bearer صالح دائماً وتجديده (عبر refresh_token أو السقوط على basic auth)
+        if ($tokenOwnerType === 'network'
+            && empty($effectiveConfig['api_token'])
+            && empty($effectiveConfig['refresh_token'])
+            && (empty($effectiveConfig['username']) || empty($effectiveConfig['password']))
+        ) {
+            Log::error('SMSGate Send Blocked: Custom gateway is selected but its credentials are incomplete. System gateway fallback is forbidden.', [
+                'network_id' => $recipientId,
+            ]);
+
+            return false;
+        }
+
+        // 3. ضمان توكن Bearer صالح دائماً وتجديده عبر Refresh Token أو Basic Auth
         $this->ensureValidToken($effectiveConfig, $tokenOwnerType, $tokenOwnerId);
 
         $baseUrl = $this->cleanBaseUrl($effectiveConfig['base_url'] ?? null);
@@ -287,19 +299,20 @@ class SMSGateService
             return [$this->config, 'system', null];
         }
 
-        // الرسائل التشغيلية للشبكات: تتطلب حصراً معرف شبكة وإعدادات بوابة خاصة فعالة
-        if ($networkId !== null) {
-            /** @var NetworkSmsSetting|null $networkSetting */
-            $networkSetting = $this->networkSmsSettingRepository->findByNetworkId($networkId);
-
-            // إذا كانت الشبكة قد فعّلت بوابة خاصة ولديها توكن أو بيانات مصادقة
-            if ($networkSetting && $networkSetting->use_custom_gateway && (! empty($networkSetting->api_token) || ! empty($networkSetting->username))) {
-                return [$networkSetting->toGatewayConfigArray(), 'network', $networkId];
-            }
+        // الرسائل التشغيلية تتبع اختيار الشبكة صراحةً: بوابة النظام افتراضياً أو البوابة الخاصة عند اختيارها.
+        if ($networkId === null) {
+            return [null, 'none', null];
         }
 
-        // عزل مالي وأمني للمستأجرين: يُحظر نهائياً استخدام بوابة النظام العامة لأي رسائل تشغيلية أو مجهولة الهوية
-        return [null, 'none', null];
+        /** @var NetworkSmsSetting|null $networkSetting */
+        $networkSetting = $this->networkSmsSettingRepository->findByNetworkId($networkId);
+
+        if ($networkSetting?->use_custom_gateway) {
+            // لا يوجد fallback: حتى عند غياب الاعتماديات نعيد إعداد الشبكة ليُرفض الإرسال بوضوح.
+            return [$networkSetting->toGatewayConfigArray(), 'network', $networkId];
+        }
+
+        return [$this->config, 'system', null];
     }
 
     /**
