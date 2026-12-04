@@ -6,6 +6,7 @@ use App\Interfaces\SystemSettingRepositoryInterface;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Crypt;
 
 class SystemSettingSeeder extends Seeder
 {
@@ -405,7 +406,7 @@ class SystemSettingSeeder extends Seeder
                 'setting_category' => 'NOTIFICATION',
                 'setting_key' => 'mail_password',
                 'setting_value_type' => 'TEXT',
-                'setting_value' => trim((string) config('mail.mailers.smtp.password', '')),
+                'setting_value' => Crypt::encryptString(trim((string) config('mail.mailers.smtp.password', ''))),
                 'setting_desc' => 'كلمة المرور أو App Password لحساب خادم البريد الإلكتروني',
             ],
             [
@@ -479,7 +480,7 @@ class SystemSettingSeeder extends Seeder
                 'setting_category' => 'BACKUP',
                 'setting_key' => 'google_drive_client_secret',
                 'setting_value_type' => 'TEXT',
-                'setting_value' => (config('services.google_drive.client_secret') ?? ''),
+                'setting_value' => Crypt::encryptString((string) (config('services.google_drive.client_secret') ?? '')),
                 'setting_desc' => 'المفتاح السري Google OAuth Client Secret لحساب Google Drive',
             ],
             [
