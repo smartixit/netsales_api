@@ -94,6 +94,8 @@ class NetworkSmsSetting extends Model
     }
 
     protected $hidden = [
+        'api_token',
+        'refresh_token',
         'password',
     ];
 
