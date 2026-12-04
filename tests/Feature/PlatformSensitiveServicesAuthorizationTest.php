@@ -169,7 +169,8 @@ class PlatformSensitiveServicesAuthorizationTest extends TestCase
         $headers = $this->createAuthenticatedSession($owner)['headers'];
 
         $this->getJson('/api/v1/backups', $headers)->assertForbidden();
-        $this->getJson('/api/v1/sms-settings', $headers)->assertForbidden();
+        $this->getJson('/api/v1/sms-settings', $headers)->assertOk();
+        $this->putJson('/api/v1/sms-settings/global', ['enabled' => true], $headers)->assertForbidden();
         $this->getJson('/api/v1/scheduled-tasks', $headers)->assertForbidden();
         $this->postJson('/api/v1/admin/notifications/send', [], $headers)->assertForbidden();
         $this->postJson('/api/v1/admin/notifications/user', [], $headers)->assertForbidden();
