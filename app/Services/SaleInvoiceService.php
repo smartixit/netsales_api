@@ -449,6 +449,9 @@ class SaleInvoiceService
                         userId: $networkRecipientId,
                         type: NotificationType::WALLET_DEPOSIT,
                         push: true,
+                        sms: true,
+                        networkId: (int) $invoice->network_id,
+                        smsMessageType: SmsMessageType::SALE_INVOICE,
                         title: $isCashSale
                             ? '💚 تحصيل مبيعات كروت نقدية'
                             : ($paidAmount > 0.001
@@ -774,6 +777,9 @@ class SaleInvoiceService
                         userId: $networkRecipientId,
                         type: NotificationType::WALLET_DEPOSIT,
                         push: true,
+                        sms: true,
+                        networkId: $networkId,
+                        smsMessageType: SmsMessageType::SALE_INVOICE,
                         title: '💚 تحصيل فاتورة مبيعات مباشرة',
                         message: "تحصيل فاتورة مبيعات مباشرة من نقطة بيع (#{$pos->pos_name}) - إجمالي: ({$formattedTotalInvoiceAmount})، نقد محصل: ({$formattedPaidAmount})، آجل متبقي: ({$formattedRemainingAmount})",
                     );
