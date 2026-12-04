@@ -57,10 +57,6 @@ class EnsurePermissionMiddleware
             throw new AuthorizationException('لا تملك صلاحية تشغيل نبضة المهام في مساحة العمل النشطة.');
         }
 
-        if ($this->tenantPermissions->allowsPlatform($user, $permission)) {
-            return $next($request);
-        }
-
         if (str_starts_with($permission, 'sms_settings.')) {
             $networkId = (int) ($request->route('id') ?? 0);
 
@@ -92,6 +88,12 @@ class EnsurePermissionMiddleware
 
             return $next($request);
         }
+
+
+        if ($this->tenantPermissions->allowsPlatform($user, $permission)) {
+            return $next($request);
+        }
+
 
         if (str_starts_with($permission, 'network_members.')) {
             $networkId = (int) ($request->route('networkId') ?? 0);
