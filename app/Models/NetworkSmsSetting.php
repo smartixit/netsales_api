@@ -87,6 +87,8 @@ class NetworkSmsSetting extends Model
             'skip_phone_validation' => 'boolean',
             'device_active_within' => 'integer',
             'token_expires_at' => 'datetime',
+            'api_token' => 'encrypted',
+            'refresh_token' => 'encrypted',
             'password' => 'encrypted',
         ];
     }
