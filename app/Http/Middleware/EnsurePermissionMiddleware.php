@@ -77,6 +77,8 @@ class EnsurePermissionMiddleware
                     ->where('owner_id', $user->user_id)
                     ->exists();
                 $roleHasPermission = $user->role?->role_key === \App\Enums\RoleKey::NETWORK_OWNER->value
+                    && $user->role->scope === \App\Enums\RoleScope::NETWORK->value
+                    && (bool) $user->role->status
                     && $user->role->permissions()
                         ->where('permission_key', $permission)
                         ->where('status', true)
