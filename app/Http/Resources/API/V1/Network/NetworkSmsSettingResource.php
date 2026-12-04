@@ -29,7 +29,6 @@ class NetworkSmsSettingResource extends JsonResource
             'notify_low_balance' => (bool) $this->notify_low_balance,
             'notify_daily_summary' => (bool) $this->notify_daily_summary,
             'notify_monthly_summary' => (bool) $this->notify_monthly_summary,
-            'notify_subscription_expiry' => (bool) $this->notify_subscription_expiry,
             'use_custom_gateway' => (bool) $this->use_custom_gateway,
             'custom_gateway' => [
                 'server_type' => $this->server_type ?? 'cloud',
@@ -39,7 +38,6 @@ class NetworkSmsSettingResource extends JsonResource
                 'has_api_token' => ! empty($this->api_token),
                 'username' => $this->username,
                 'has_password' => ! empty($this->password),
-                'password' => $this->password,
                 'device_id' => $this->device_id,
                 'sim_number' => (int) ($this->sim_number ?? 1),
                 'skip_phone_validation' => (bool) ($this->skip_phone_validation ?? false),
