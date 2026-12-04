@@ -87,6 +87,16 @@ class NetworkSmsSettingsOwnershipTest extends TestCase
         ]);
 
         $headers = $this->createAuthenticatedSession($owner)['headers'];
+        $posUser = $this->createUserWithScope(RoleScope::POS, [
+            'role_id' => null,
+            'user_full_name' => 'POS User '.uniqid(),
+            'user_phone_number' => '7'.random_int(100000000, 999999999),
+            'user_password' => bcrypt('password'),
+            'status' => UserStatus::ACTIVE,
+        ]);
+        $posHeaders = $this->createAuthenticatedSession($posUser)['headers'];
+
+        $this->getJson('/api/v1/sms-settings', $posHeaders)->assertForbidden();
 
         $this->getJson('/api/v1/sms-settings', $headers)
             ->assertOk()
