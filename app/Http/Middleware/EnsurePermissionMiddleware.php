@@ -76,13 +76,8 @@ class EnsurePermissionMiddleware
                 $ownsAnyNetwork = Network::query()
                     ->where('owner_id', $user->user_id)
                     ->exists();
-                $roleHasPermission = $user->role?->role_key === \App\Enums\RoleKey::NETWORK_OWNER->value
-                    && $user->role->permissions()
-                        ->where('permission_key', $permission)
-                        ->where('status', true)
-                        ->exists();
-
-                $authorized = $ownsAnyNetwork && $roleHasPermission;
+                $authorized = $ownsAnyNetwork
+                    && $this->tenantPermissions->allowsAnyNetwork($user, $permission);
             }
 
             if (! $authorized) {
