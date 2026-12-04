@@ -55,7 +55,7 @@ class PosController extends BaseController
     public function index(Request $request): JsonResponse
     {
         try {
-            $filters = $request->only(['search', 'status', 'governorate_id', 'directorate_id', 'per_page', 'all']);
+            $filters = $request->only(['search', 'status', 'governorate_id', 'directorate_id', 'per_page', 'cursor', 'all']);
             $user = $this->currentUser();
             if ($user && ! $this->tenantPermissions->allowsPlatform($user, 'pos.view')) {
                 $posIds = $this->tenantPermissions->authorizedPosIds($user, 'pos.view');
