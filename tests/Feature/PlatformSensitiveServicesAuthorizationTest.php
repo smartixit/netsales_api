@@ -32,6 +32,7 @@ class PlatformSensitiveServicesAuthorizationTest extends TestCase
         $support = $this->makeUserWithRole(RoleKey::SUPPORT_AGENT);
         $headers = $this->createAuthenticatedSession($support)['headers'];
 
+        // Provider SMS settings are operational-only; platform support roles must be rejected.
         $this->getJson('/api/v1/backups/settings', $headers)->assertForbidden();
         $this->getJson('/api/v1/sms-settings', $headers)->assertForbidden();
         $this->getJson('/api/v1/scheduled-tasks', $headers)->assertForbidden();
