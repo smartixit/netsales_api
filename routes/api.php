@@ -1054,6 +1054,14 @@ Route::prefix('v1')->group(function () {
                 ->middleware('permission:directorates.force_delete')->name('api.v1.directorates.batch_force_delete');
         });
 
+        // Platform-only gateway authorization; intentionally outside operational.scope.
+        Route::prefix('platform/sms-settings')->middleware('platform.user.scope')->group(function () {
+            Route::put('networks/{id}/gateway', [NetworkSmsSettingController::class, 'updateGatewayMode'])
+                ->whereNumber('id')
+                ->middleware(['throttle:api-write', 'permission:sms_settings.manage_gateway'])
+                ->name('api.v1.platform.sms_settings.update_gateway');
+        });
+
         // 23. إعدادات وبوابات الرسائل النصية للشبكات (Network SMS Settings)
         Route::prefix('sms-settings')->middleware('operational.scope')->group(function () {
             Route::middleware(['throttle:api-read', 'permission:sms_settings.view'])->group(function () {
