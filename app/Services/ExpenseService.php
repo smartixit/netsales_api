@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\SmsMessageType;
 use App\Enums\WalletOperationType;
 use App\Http\Requests\API\V1\Expense\StoreExpenseItemRequest;
 use App\Http\Requests\API\V1\Expense\StoreExpenseRequest;
@@ -158,7 +159,8 @@ class ExpenseService
                 'payment',
                 (float) $totalAmount,
                 $balanceAfter,
-                'مصروف تشغيلي'
+                'مصروف تشغيلي',
+                SmsMessageType::EXPENSE
             );
 
             $expense->load(['network', 'createdBy', 'items', 'attachments']);
