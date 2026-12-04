@@ -114,7 +114,11 @@ jobs:
           app/Services/NetworkWalletService.php
           app/Services/PosWalletService.php
           app/Services/RequestService.php
+          app/Models/SystemSetting.php
+          app/Http/Resources/API/V1/Setting/SystemSettingResource.php
+          database/seeders/SystemSettingSeeder.php
           tests/Unit/SMSGateGatewayResolutionTest.php
+          tests/Unit/SystemSettingSecretEncryptionTest.php
           tests/Feature/NetworkSmsSettingsOwnershipTest.php
           --no-progress --memory-limit=1G --error-format=table
 
