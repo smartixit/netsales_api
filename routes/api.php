@@ -1055,7 +1055,7 @@ Route::prefix('v1')->group(function () {
         });
 
         // 23. إعدادات وبوابات الرسائل النصية للشبكات (Network SMS Settings)
-        Route::prefix('sms-settings')->middleware('platform.user.scope')->group(function () {
+        Route::prefix('sms-settings')->middleware('operational.scope')->group(function () {
             Route::middleware(['throttle:api-read', 'permission:sms_settings.view'])->group(function () {
                 Route::get('/', [NetworkSmsSettingController::class, 'index'])->name('api.v1.sms_settings.overview');
                 Route::get('networks/{id}', [NetworkSmsSettingController::class, 'show'])->whereNumber('id')->name('api.v1.sms_settings.network');
