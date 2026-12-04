@@ -101,7 +101,7 @@ class SMSGateGatewayResolutionTest extends TestCase
 
     public function test_network_uses_its_custom_gateway_when_explicitly_selected(): void
     {
-        $service = $this->gatewayFor(new NetworkSmsSetting([
+        $service = $this->gatewayFor($this->networkSetting([
             'network_id' => 41,
             'use_custom_gateway' => true,
             'base_url' => 'https://network-gateway.example',
@@ -123,7 +123,7 @@ class SMSGateGatewayResolutionTest extends TestCase
 
     public function test_selected_but_unconfigured_custom_gateway_never_falls_back_to_system(): void
     {
-        $service = $this->gatewayFor(new NetworkSmsSetting([
+        $service = $this->gatewayFor($this->networkSetting([
             'network_id' => 41,
             'use_custom_gateway' => true,
         ]));
@@ -143,7 +143,7 @@ class SMSGateGatewayResolutionTest extends TestCase
 
     public function test_expired_gateway_token_without_refresh_or_basic_credentials_is_rejected(): void
     {
-        $service = $this->gatewayFor(new NetworkSmsSetting([
+        $service = $this->gatewayFor($this->networkSetting([
             'network_id' => 41,
             'use_custom_gateway' => true,
         ]));
@@ -161,7 +161,7 @@ class SMSGateGatewayResolutionTest extends TestCase
 
     public function test_sovereign_messages_always_use_the_system_gateway(): void
     {
-        $service = $this->gatewayFor(new NetworkSmsSetting([
+        $service = $this->gatewayFor($this->networkSetting([
             'network_id' => 41,
             'use_custom_gateway' => true,
             'base_url' => 'https://network-gateway.example',
@@ -217,7 +217,7 @@ class SMSGateGatewayResolutionTest extends TestCase
 
     public function test_enabled_network_without_custom_gateway_is_allowed_through_system_gateway(): void
     {
-        $networkSetting = new NetworkSmsSetting([
+        $networkSetting = $this->networkSetting([
             'network_id' => 41,
             'is_enabled' => true,
             'notify_receipt' => true,
@@ -260,7 +260,7 @@ class SMSGateGatewayResolutionTest extends TestCase
 
     public function test_gateway_test_bypasses_message_type_but_still_requires_network_activation(): void
     {
-        $disabledTypeSetting = new NetworkSmsSetting([
+        $disabledTypeSetting = $this->networkSetting([
             'network_id' => 41,
             'is_enabled' => true,
             'notify_receipt' => false,
@@ -291,7 +291,7 @@ class SMSGateGatewayResolutionTest extends TestCase
 
     public function test_gateway_test_does_not_bypass_disabled_network(): void
     {
-        $disabledNetworkSetting = new NetworkSmsSetting([
+        $disabledNetworkSetting = $this->networkSetting([
             'network_id' => 41,
             'is_enabled' => false,
             'notify_receipt' => false,
