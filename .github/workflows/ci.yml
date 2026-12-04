@@ -2,7 +2,7 @@ name: Laravel CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, feat/network-owner-sms-settings-api]
   pull_request:
   workflow_dispatch:
 
