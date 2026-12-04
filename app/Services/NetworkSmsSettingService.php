@@ -205,6 +205,11 @@ class NetworkSmsSettingService
             throw new Exception('خدمة الرسائل النصية معطّلة على مستوى المنصة.');
         }
 
+        $networkSmsSetting = $this->networkSmsSettingRepository->findByNetworkId($networkId);
+        if (! $networkSmsSetting?->is_enabled) {
+            throw new Exception('فعّل الرسائل النصية لهذه الشبكة قبل اختبار البوابة.');
+        }
+
         $phone = $request->getPhoneNumber();
         $message = $request->getCustomMessage()
             ?? "🔔 رسالة تجريبية من نظام NetSales: تم اختبار بوابة الرسائل لشبكة ({$network->network_name}).";
@@ -214,7 +219,7 @@ class NetworkSmsSettingService
             message: $message,
             priority: 10,
             recipientId: $networkId,
-            bypassPolicy: true,
+            bypassMessageTypePolicy: true,
             messageType: SmsMessageType::RECEIPT
         );
 
