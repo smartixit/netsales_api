@@ -105,6 +105,16 @@ class NetworkSmsSettingsOwnershipTest extends TestCase
         // A provider cannot inspect another provider's network.
         $this->getJson("/api/v1/sms-settings/networks/{$other->network_id}", $headers)
             ->assertForbidden();
+        $this->putJson(
+            "/api/v1/sms-settings/networks/{$other->network_id}",
+            ['is_enabled' => false],
+            $headers
+        )->assertForbidden();
+        $this->postJson(
+            "/api/v1/sms-settings/networks/{$other->network_id}/test",
+            ['phone_number' => '777123456'],
+            $headers
+        )->assertForbidden();
 
         $this->putJson('/api/v1/sms-settings/global', ['enabled' => false], $headers)
             ->assertOk()
