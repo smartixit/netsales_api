@@ -42,7 +42,7 @@ class NetworkSmsSettingController extends BaseController
     }
 
     /**
-     * تبديل المفتاح العام للرسائل (سيّد مطلق يطغى على الشبكات)
+     * تفعيل أو تعطيل الرسائل لجميع شبكات مزود الشبكة
      */
     #[OA\Put(
         path: '/api/v1/sms-settings/global', summary: 'updateGlobal', tags: ['SMS Settings'], operationId: 'sms_settings_updateGlobal',
@@ -58,7 +58,7 @@ class NetworkSmsSettingController extends BaseController
             return $this->successResponse(
                 $enabled
                     ? 'تم تفعيل خدمة الرسائل النصية لجميع الشبكات.'
-                    : 'تم إيقاف خدمة الرسائل النصية بالكامل.',
+                    : 'تم إيقاف الرسائل النصية لجميع شبكاتك.',
                 $result
             );
         } catch (ValidationException $e) {
