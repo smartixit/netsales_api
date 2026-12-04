@@ -43,7 +43,6 @@ class SMSGateGatewayResolutionTest extends TestCase
 
         [$config, $ownerType, $ownerId] = $service->resolveGatewaySettings(
             41,
-            false,
             SmsMessageType::RECEIPT
         );
 
@@ -65,7 +64,6 @@ class SMSGateGatewayResolutionTest extends TestCase
 
         [$config, $ownerType, $ownerId] = $service->resolveGatewaySettings(
             41,
-            false,
             SmsMessageType::RECEIPT
         );
 
@@ -85,7 +83,6 @@ class SMSGateGatewayResolutionTest extends TestCase
 
         [$config, $ownerType, $ownerId] = $service->resolveGatewaySettings(
             41,
-            false,
             SmsMessageType::RECEIPT
         );
 
@@ -106,7 +103,6 @@ class SMSGateGatewayResolutionTest extends TestCase
 
         [$config, $ownerType, $ownerId] = $service->resolveGatewaySettings(
             41,
-            false,
             SmsMessageType::OTP
         );
 
@@ -186,7 +182,6 @@ class SMSGateGatewayResolutionTest extends TestCase
 
         [$config, $ownerType, $ownerId] = $service->resolveGatewaySettings(
             41,
-            false,
             SmsMessageType::RECEIPT
         );
 
