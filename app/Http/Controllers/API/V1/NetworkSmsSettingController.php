@@ -158,7 +158,10 @@ class NetworkSmsSettingController extends BaseController
 
             $updated = $this->smsSettingService->updateGatewayModeAsPlatformAdmin(
                 $id,
-                (bool) $validated['use_custom_gateway']
+                (bool) $validated['use_custom_gateway'],
+                (int) $request->user()->user_id,
+                $request->ip(),
+                $request->userAgent()
             );
 
             return $this->successResponse('تم تحديث بوابة الرسائل المعتمدة للشبكة بنجاح.', $updated);
