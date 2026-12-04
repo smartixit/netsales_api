@@ -51,7 +51,6 @@ class SystemSetting extends Model
     }
 
     // Scopes
-    /** @param Builder<SystemSetting> $query */
     /** @param Builder<SystemSetting> $query
      *  @return Builder<SystemSetting>
      */
