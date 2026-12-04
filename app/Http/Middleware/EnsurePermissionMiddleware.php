@@ -67,6 +67,7 @@ class EnsurePermissionMiddleware
                     ->exists();
 
                 $authorized = $ownsNetwork
+                    && $this->tenantPermissions->allowsNetworkOwnerPermission($user, $permission)
                     && $this->tenantPermissions->allowsNetwork($user, $networkId, $permission);
             } else {
                 $ownsAnyNetwork = Network::query()
