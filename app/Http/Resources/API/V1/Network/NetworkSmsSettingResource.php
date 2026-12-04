@@ -36,6 +36,7 @@ class NetworkSmsSettingResource extends JsonResource
                 'auth_type' => $this->auth_type ?? 'bearer',
                 'api_token' => $this->api_token ? '••••••••' : null,
                 'has_api_token' => ! empty($this->api_token),
+                'has_refresh_token' => ! empty($this->refresh_token),
                 'username' => $this->username,
                 'has_password' => ! empty($this->password),
                 'device_id' => $this->device_id,
