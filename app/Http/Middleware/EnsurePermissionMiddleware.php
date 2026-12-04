@@ -57,6 +57,14 @@ class EnsurePermissionMiddleware
             throw new AuthorizationException('لا تملك صلاحية تشغيل نبضة المهام في مساحة العمل النشطة.');
         }
 
+        if ($permission === 'sms_settings.manage_gateway') {
+            if (! $this->tenantPermissions->allowsPlatform($user, $permission)) {
+                throw new AuthorizationException('تغيير بوابة الرسائل متاح لمسؤول المنصة فقط.');
+            }
+
+            return $next($request);
+        }
+
         if (str_starts_with($permission, 'sms_settings.')) {
             $networkId = (int) ($request->route('id') ?? 0);
 
