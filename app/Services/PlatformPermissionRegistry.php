@@ -25,7 +25,6 @@ final class PlatformPermissionRegistry
         'system_logs',
         'settings',
         'backups',
-        'sms_settings',
         'scheduled_tasks',
         'dashboard',
         'bank_accounts',
