@@ -152,4 +152,48 @@ class SMSGateGatewayResolutionTest extends TestCase
 
         $this->assertTrue($service->smsAllowedFor(41, SmsMessageType::OTP));
     }
+
+    public function test_enabled_network_without_custom_gateway_is_allowed_through_system_gateway(): void
+    {
+        $networkSetting = new NetworkSmsSetting([
+            'network_id' => 41,
+            'is_enabled' => true,
+            'notify_receipt' => true,
+            'use_custom_gateway' => false,
+        ]);
+        $networkSettings = $this->createMock(NetworkSmsSettingRepositoryInterface::class);
+        $networkSettings->expects($this->once())
+            ->method('findByNetworkId')
+            ->with(41)
+            ->willReturn($networkSetting);
+        $platformSettings = $this->createMock(SystemSettingService::class);
+        $platformSettings->method('getBool')
+            ->with('sms_enabled', true)
+            ->willReturn(true);
+
+        $service = new SMSGateService(
+            customConfig: [
+                'base_url' => 'https://system-gateway.example',
+                'api_token' => 'system-token',
+            ],
+            systemSettingService: $platformSettings,
+            networkSmsSettingRepository: $networkSettings,
+            systemSettingRepository: $this->createMock(SystemSettingRepositoryInterface::class),
+            userRepository: $this->createMock(UserRepositoryInterface::class),
+        );
+
+        $this->assertTrue($service->smsAllowedFor(41, SmsMessageType::RECEIPT));
+
+        [$config, $ownerType, $ownerId] = $service->resolveGatewaySettings(
+            41,
+            false,
+            SmsMessageType::RECEIPT
+        );
+
+        $this->assertSame('system', $ownerType);
+        $this->assertNull($ownerId);
+        $this->assertSame('https://system-gateway.example', $config['base_url']);
+    }
+
+
 }
