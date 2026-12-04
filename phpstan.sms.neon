@@ -1,0 +1,16 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: 6
+    paths:
+        - app/Services/NetworkSmsSettingService.php
+        - app/Services/Support/SMSGateService.php
+        - app/Http/Controllers/API/V1/NetworkSmsSettingController.php
+        - app/Models/SystemSetting.php
+        - app/Http/Resources/API/V1/Setting/SystemSettingResource.php
+        - database/seeders/SystemSettingSeeder.php
+        - tests/Unit/SMSGateGatewayResolutionTest.php
+        - tests/Unit/SystemSettingSecretEncryptionTest.php
+        - tests/Feature/NetworkSmsSettingsOwnershipTest.php
+    tmpDir: storage/framework/cache/phpstan-sms
