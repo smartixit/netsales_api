@@ -21,6 +21,8 @@ class SystemSettingResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $isSensitive = preg_match('/(password|token|secret|api[_-]?key|device[_-]?id)/i', (string) $this->setting_key) === 1;
+
         return [
             'setting_id' => $this->setting_id,
             'setting_category' => $this->setting_category instanceof SettingCategory ? $this->setting_category->value : $this->setting_category,
@@ -32,8 +34,8 @@ class SystemSettingResource extends JsonResource
             'setting_value_type_label' => $this->setting_value_type instanceof ValueType
                 ? $this->setting_value_type->label()
                 : (ValueType::tryFrom((string) $this->setting_value_type)?->label()),
-            'setting_value' => $this->setting_value,
-            'typed_value' => $this->typed_value,
+            'setting_value' => $isSensitive ? null : $this->setting_value,
+            'typed_value' => $isSensitive ? null : $this->typed_value,
             'setting_desc' => $this->setting_desc,
             'created_at' => $this->created_at ? Carbon::parse($this->created_at)->toDateTimeString() : null,
             'updated_at' => $this->updated_at ? Carbon::parse($this->updated_at)->toDateTimeString() : null,
