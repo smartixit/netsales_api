@@ -297,7 +297,7 @@ class NetworkSmsSettingService
 
     private function defaultSetting(): NetworkSmsSetting
     {
-        return new NetworkSmsSetting([
+        $setting = new NetworkSmsSetting([
             'is_enabled' => false,
             'notify_receipt' => false,
             'notify_payment' => false,
@@ -308,7 +308,6 @@ class NetworkSmsSettingService
             'notify_low_balance' => false,
             'notify_daily_summary' => false,
             'notify_monthly_summary' => false,
-            'use_custom_gateway' => true,
             'server_type' => 'cloud',
             'base_url' => 'https://api.sms-gate.app',
             'auth_type' => 'bearer',
@@ -316,6 +315,11 @@ class NetworkSmsSettingService
             'skip_phone_validation' => false,
             'device_active_within' => 0,
         ]);
+
+        // This policy is intentionally not mass assignable to network providers.
+        $setting->use_custom_gateway = true;
+
+        return $setting;
     }
 
     /**
