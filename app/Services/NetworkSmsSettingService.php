@@ -122,6 +122,7 @@ class NetworkSmsSettingService
                 'base_url' => $setting->base_url ?? 'https://api.sms-gate.app',
                 'auth_type' => $setting->auth_type ?? 'bearer',
                 'has_api_token' => ! empty($setting->api_token),
+                'has_refresh_token' => ! empty($setting->refresh_token),
                 'username' => $setting->username,
                 'has_password' => ! empty($setting->password),
                 'device_id' => $setting->device_id,
