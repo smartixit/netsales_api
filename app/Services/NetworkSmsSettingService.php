@@ -216,6 +216,15 @@ class NetworkSmsSettingService
             throw new Exception('فعّل الرسائل النصية لهذه الشبكة قبل اختبار البوابة.');
         }
 
+        if ($networkSmsSetting->use_custom_gateway) {
+            $hasToken = filled($networkSmsSetting->api_token) || filled($networkSmsSetting->refresh_token);
+            $hasBasicCredentials = filled($networkSmsSetting->username) && filled($networkSmsSetting->password);
+
+            if (! $hasToken && ! $hasBasicCredentials) {
+                throw new Exception('بوابة الشبكة الخاصة محددة، لكن بيانات اعتمادها غير مكتملة.');
+            }
+        }
+
         $phone = $request->getPhoneNumber();
         $message = $request->getCustomMessage()
             ?? "🔔 رسالة تجريبية من نظام NetSales: تم اختبار بوابة الرسائل لشبكة ({$network->network_name}).";
