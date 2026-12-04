@@ -21,6 +21,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * @property int $user_id
  * @property int|null $role_id
+ * @property UserStatus $status
  * @property-read Role|null $role
  */
 class User extends Authenticatable
