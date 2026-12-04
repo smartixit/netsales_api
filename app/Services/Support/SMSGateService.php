@@ -318,11 +318,17 @@ class SMSGateService
         /** @var NetworkSmsSetting|null $networkSetting */
         $networkSetting = $this->networkSmsSettingRepository->findByNetworkId($networkId);
 
-        if ($networkSetting?->use_custom_gateway) {
-            // لا يوجد fallback: حتى عند غياب الاعتماديات نعيد إعداد الشبكة ليُرفض الإرسال بوضوح.
+        // A missing tenant setting is never consent to consume the platform gateway.
+        if ($networkSetting === null) {
+            return [null, 'none', null];
+        }
+
+        if ($networkSetting->use_custom_gateway) {
+            // No fallback: a selected custom gateway must either work or fail closed.
             return [$networkSetting->toGatewayConfigArray(), 'network', $networkId];
         }
 
+        // false is an explicit PLATFORM decision authorizing the shared system gateway.
         return [$this->config, 'system', null];
     }
 
