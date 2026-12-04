@@ -29,14 +29,10 @@ use Illuminate\Support\Facades\Log;
 class SMSGateService
 {
     /** @var array<string, mixed> */
-    /** @var array<string, mixed> */
     protected array $config;
 
     protected SystemSettingService $systemSettingService;
 
-    /**
-     * @param array<string, mixed>|null $customConfig
-     */
     /**
      * @param array<string, mixed>|null $customConfig
      */
