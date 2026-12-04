@@ -201,6 +201,10 @@ class NetworkSmsSettingService
         $network = $this->ownedNetwork($networkId, $ownerId);
         $network->ensureActive();
 
+        if (! $this->smsGateService->isSmsEnabled()) {
+            throw new Exception('خدمة الرسائل النصية معطّلة على مستوى المنصة.');
+        }
+
         $phone = $request->getPhoneNumber();
         $message = "🔔 رسالة تجريبية من نظام NetSales: تم اختبار بوابة الرسائل لشبكة ({$network->network_name}).";
 
