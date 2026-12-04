@@ -28,10 +28,14 @@ use Illuminate\Support\Facades\Log;
  */
 class SMSGateService
 {
+    /** @var array<string, mixed> */
     protected array $config;
 
     protected SystemSettingService $systemSettingService;
 
+    /**
+     * @param array<string, mixed>|null $customConfig
+     */
     public function __construct(
         ?array $customConfig = null,
         ?SystemSettingService $systemSettingService = null,
@@ -277,7 +281,7 @@ class SMSGateService
     /**
      * تحديد مصدر إعدادات البوابة: بوابة النظام العامة أم بوابة خاصة بالشبكة.
      *
-     * @return array{0: array|null, 1: string, 2: int|null} [settings, tokenOwnerType, tokenOwnerId]
+     * @return array{0: array<string, mixed>|null, 1: string, 2: int|null} [settings, tokenOwnerType, tokenOwnerId]
      */
     public function resolveGatewaySettings(?int $networkId, SmsMessageType|string|null $messageType = null): array
     {
@@ -288,7 +292,7 @@ class SMSGateService
 
         $typeEnum = $messageType instanceof SmsMessageType
             ? $messageType
-            : (is_string($messageType) ? SmsMessageType::tryFrom($messageType) : null);
+            : SmsMessageType::tryFrom($messageType);
 
         if ($typeEnum === null) {
             return [null, 'none', null];
@@ -318,6 +322,7 @@ class SMSGateService
     /**
      * التحقق من سريان توكن الـ Bearer وتجديده تلقائياً عند انتهائه.
      */
+    /** @param array<string, mixed> $settings */
     public function ensureValidToken(array &$settings, string $tokenOwnerType = 'system', ?int $tokenOwnerId = null): void
     {
         $token = $settings['api_token'] ?? null;
@@ -343,6 +348,7 @@ class SMSGateService
     /**
      * تجديد التوكن: المحاولة الأولى عبر refresh_token، والمحاولة الثانية السقوط على Basic Auth.
      */
+    /** @param array<string, mixed> $settings */
     public function refreshToken(array &$settings, string $tokenOwnerType = 'system', ?int $tokenOwnerId = null): void
     {
         $baseUrl = $this->cleanBaseUrl($settings['base_url'] ?? null);
@@ -403,6 +409,10 @@ class SMSGateService
 
     /**
      * حفظ التوكن الجديد في قاعدة البيانات للمالك المعني (الشبكة أو إعدادات النظام).
+     */
+    /**
+     * @param array<string, mixed> $data
+     * @param array<string, mixed> $settings
      */
     protected function storeNewTokens(array $data, array &$settings, string $tokenOwnerType = 'system', ?int $tokenOwnerId = null): void
     {
@@ -582,6 +592,5 @@ class SMSGateService
 
         return $setting->isMessageTypeEnabled($typeEnum->value);
 
-        return false;
     }
 }
