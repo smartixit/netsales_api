@@ -537,7 +537,11 @@ class SMSGateService
     /**
      * التحقق من سياسة تفعيل الإرسال الهرمية للشبكة ونوع الرسالة.
      */
-    public function smsAllowedFor(?int $networkId, SmsMessageType|string|null $messageType = null): bool
+    public function smsAllowedFor(
+        ?int $networkId,
+        SmsMessageType|string|null $messageType = null,
+        bool $bypassMessageTypePolicy = false
+    ): bool
     {
         // حظر تام لأي رسالة مجهولة أو غير محددة النوع
         if ($messageType === null) {
@@ -569,9 +573,15 @@ class SMSGateService
 
         /** @var NetworkSmsSetting|null $setting */
         $setting = $this->networkSmsSettingRepository->findByNetworkId($networkId);
-        if ($setting !== null) {
-            return $setting->isMessageTypeEnabled($typeEnum?->value ?? (is_string($messageType) ? $messageType : null));
+        if ($setting === null || ! $setting->is_enabled) {
+            return false;
         }
+
+        if ($bypassMessageTypePolicy) {
+            return true;
+        }
+
+        return $setting->isMessageTypeEnabled($typeEnum->value);
 
         return false;
     }
