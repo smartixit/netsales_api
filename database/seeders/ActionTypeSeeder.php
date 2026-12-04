@@ -124,6 +124,7 @@ class ActionTypeSeeder extends Seeder
             'update_global' => 'تعديل إعداد SMS العام',
             'update_network' => 'تعديل إعداد SMS للشبكة',
             'test_network' => 'اختبار بوابة SMS للشبكة',
+            'manage_gateway' => 'تحديد بوابة الرسائل المعتمدة للشبكة من المنصة',
             'run_catchup' => 'تشغيل الاستدراك المجدول',
             'run_activity_tick' => 'تشغيل نبضة مهام التطبيق',
         ];

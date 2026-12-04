@@ -54,7 +54,6 @@ class NetworkSmsSetting extends Model
         'notify_low_balance',
         'notify_daily_summary',
         'notify_monthly_summary',
-        'use_custom_gateway',
         'server_type',
         'base_url',
         'auth_type',
@@ -87,11 +86,15 @@ class NetworkSmsSetting extends Model
             'skip_phone_validation' => 'boolean',
             'device_active_within' => 'integer',
             'token_expires_at' => 'datetime',
+            'api_token' => 'encrypted',
+            'refresh_token' => 'encrypted',
             'password' => 'encrypted',
         ];
     }
 
     protected $hidden = [
+        'api_token',
+        'refresh_token',
         'password',
     ];
 

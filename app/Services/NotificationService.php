@@ -247,8 +247,14 @@ class NotificationService
 
             // 3. قناة الرسائل النصية القصيرة (SMS)
             $smsTargetPhone = $phoneNumberOverride ?: $user->user_phone_number;
-            if ($sms && ! empty($smsTargetPhone) && $this->systemSettingService->getBool('sms_enabled', true)) {
-                $isFinancialMovement = $smsMessageType && in_array($smsMessageType, [SmsMessageType::RECEIPT, SmsMessageType::PAYMENT], true);
+            if ($sms && ! empty($smsTargetPhone) && $smsMessageType !== null && $this->systemSettingService->getBool('sms_enabled', true)) {
+                $isFinancialMovement = in_array($smsMessageType, [
+                    SmsMessageType::RECEIPT,
+                    SmsMessageType::PAYMENT,
+                    SmsMessageType::POS_WITHDRAW,
+                    SmsMessageType::EXPENSE,
+                    SmsMessageType::SALE_INVOICE,
+                ], true);
                 $smsBody = $isFinancialMovement ? $message : ((! empty($title) && $title !== $message) ? "{$title}\n{$message}" : $message);
 
                 SendSmsNotificationJob::dispatch(
@@ -256,7 +262,7 @@ class NotificationService
                     message: $smsBody,
                     priority: 1,
                     recipientId: $networkId,
-                    messageType: $smsMessageType ?? SmsMessageType::ADMIN_BROADCAST,
+                    messageType: $smsMessageType,
                     deliveryKey: $deliveryKey.':sms:'.$user->user_id
                 );
             }

@@ -312,7 +312,7 @@ class PosWalletService
 
             $wallet->refresh()->load(['network', 'pos']);
 
-            $this->sendWalletSms($wallet, 'payment', (float) $amount);
+            $this->sendWalletSms($wallet, 'payment', (float) $amount, smsMessageType: SmsMessageType::POS_WITHDRAW);
 
             return [
                 'wallet' => $wallet,
@@ -794,7 +794,13 @@ class PosWalletService
      * @param  float  $amount  مبلغ الحركة
      * @param  float|null  $currentBalance  الرصيد الفعلي بعد الحركة (إن لم يحدد يُؤخذ من المحفظة)
      */
-    public function sendWalletSms(PosWallet $wallet, string $action, float $amount, ?float $currentBalance = null): void
+    public function sendWalletSms(
+        PosWallet $wallet,
+        string $action,
+        float $amount,
+        ?float $currentBalance = null,
+        ?SmsMessageType $smsMessageType = null
+    ): void
     {
         $wallet->loadMissing(['pos', 'network']);
 
@@ -825,7 +831,7 @@ class PosWalletService
             push: true,
             sms: true,
             networkId: $wallet->network_id,
-            smsMessageType: ($action === 'receipt') ? SmsMessageType::RECEIPT : SmsMessageType::PAYMENT,
+            smsMessageType: $smsMessageType ?? (($action === 'receipt') ? SmsMessageType::RECEIPT : SmsMessageType::PAYMENT),
             phoneNumberOverride: $phoneNumber
         );
     }

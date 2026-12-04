@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\RoleKey;
 use App\Enums\RoleScope;
+use App\Enums\UserStatus;
 use App\Enums\NetworkStatus;
 use App\Models\Network;
 use App\Models\NetworkUser;
@@ -158,7 +159,7 @@ final class TenantPermissionService
      */
     public function mayAttemptPosPermission(User $user, string $permission): bool
     {
-        if (! $user->isActive() || $user->role_scope === RoleScope::PLATFORM->value) {
+        if ($user->status !== UserStatus::ACTIVE || $user->role_scope === RoleScope::PLATFORM->value) {
             return false;
         }
 
@@ -243,6 +244,22 @@ final class TenantPermissionService
     public function allowsAnyNetwork(User $user, string $permission): bool
     {
         return $this->authorizedNetworkIds($user, $permission) !== [];
+    }
+
+    public function allowsNetworkOwnerPermission(User $user, string $permission): bool
+    {
+        if (! $user->isActive() || $user->role_scope === RoleScope::PLATFORM->value) {
+            return false;
+        }
+
+        // In NetSales, NETWORK identities have no global role_id. Ownership of
+        // at least one network is the provider identity; membership alone is insufficient.
+        $ownsAnyNetwork = Network::query()
+            ->where('owner_id', $user->user_id)
+            ->exists();
+
+        return $ownsAnyNetwork
+            && $this->roleAllows(RoleKey::NETWORK_OWNER, RoleScope::NETWORK, $permission);
     }
 
     public function allowsAnyPos(User $user, string $permission): bool

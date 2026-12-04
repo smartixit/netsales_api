@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\SmsMessageType;
 use App\Enums\WalletOperationType;
 use App\Http\Requests\API\V1\Expense\StoreExpenseItemRequest;
 use App\Http\Requests\API\V1\Expense\StoreExpenseRequest;
@@ -158,7 +159,8 @@ class ExpenseService
                 'payment',
                 (float) $totalAmount,
                 $balanceAfter,
-                'مصروف تشغيلي'
+                'مصروف تشغيلي',
+                SmsMessageType::EXPENSE
             );
 
             $expense->load(['network', 'createdBy', 'items', 'attachments']);
@@ -244,7 +246,8 @@ class ExpenseService
                             'payment',
                             (float) $diff,
                             $balanceAfter,
-                            'تسوية زيادة مصروف'
+                            'تسوية زيادة مصروف',
+                            SmsMessageType::EXPENSE
                         );
                     } else {
                         // انخفاض في المصروف -> استرداد وإيداع الفائض في المحفظة
@@ -265,7 +268,8 @@ class ExpenseService
                             'receipt',
                             (float) $refund,
                             $balanceAfter,
-                            'تسوية استرداد مصروف'
+                            'تسوية استرداد مصروف',
+                            SmsMessageType::EXPENSE
                         );
                     }
                 }
@@ -332,7 +336,8 @@ class ExpenseService
                         'receipt',
                         $amount,
                         $balanceAfter,
-                        'استرداد حذف مصروف'
+                        'استرداد حذف مصروف',
+                        SmsMessageType::EXPENSE
                     );
                 }
             }
@@ -384,7 +389,8 @@ class ExpenseService
                     'payment',
                     $amount,
                     $balanceAfter,
-                    'إعادة قيد مصروف مستعاد'
+                    'إعادة قيد مصروف مستعاد',
+                    SmsMessageType::EXPENSE
                 );
             }
 
@@ -425,7 +431,8 @@ class ExpenseService
                             'receipt',
                             $amount,
                             $balanceAfter,
-                            'استرداد حذف نهائي لمصروف'
+                            'استرداد حذف نهائي لمصروف',
+                            SmsMessageType::EXPENSE
                         );
                     }
                 }
@@ -552,7 +559,8 @@ class ExpenseService
                 'payment',
                 (float) $amount,
                 $balanceAfter,
-                'إضافة بند مصروف'
+                'إضافة بند مصروف',
+                SmsMessageType::EXPENSE
             );
 
             return $item;
@@ -615,7 +623,8 @@ class ExpenseService
                 'receipt',
                 (float) $amount,
                 $balanceAfter,
-                'استرداد حذف بند مصروف'
+                'استرداد حذف بند مصروف',
+                SmsMessageType::EXPENSE
             );
 
             return true;

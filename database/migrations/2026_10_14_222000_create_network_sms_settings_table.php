@@ -14,21 +14,21 @@ return new class extends Migration
         Schema::create('network_sms_settings', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('network_id')->unique('uq_network_sms_settings_network_id');
-            $table->boolean('is_enabled')->default(true);
+            $table->boolean('is_enabled')->default(false);
 
             // مفاتيح التحكم الدقيقة بأنواع الرسائل المالية والتشغيلية في NetSales
-            $table->boolean('notify_receipt')->default(true);             // سند قبض لنقطة البيع (لكم سند قبض بمبلغ... رصيدكم...)
-            $table->boolean('notify_payment')->default(true);             // سند دفع/قيد على نقطة البيع (عليكم سند دفع بمبلغ... رصيدكم...)
-            $table->boolean('notify_pos_withdraw')->default(true);        // سحب نقطة البيع من رصيد المحفظة
-            $table->boolean('notify_expense')->default(true);             // إشعار مدير الشبكة عند تسجيل أو تسوية مصروف يمس المحفظة
-            $table->boolean('notify_sale_invoice')->default(true);        // إشعار فواتير بيع كروت الشبكة
-            $table->boolean('notify_voucher_request')->default(true);     // إشعار طلبات الرصيد والبطائق لنقاط البيع
-            $table->boolean('notify_low_balance')->default(true);         // تنبيه هبوط رصيد المحفظة تحت الحد الائتماني
-            $table->boolean('notify_daily_summary')->default(true);       // إرسال الملخص المالي اليومي للشبكة
-            $table->boolean('notify_monthly_summary')->default(true);     // إرسال التقرير المالي الختامي الشهري للشبكة
+            $table->boolean('notify_receipt')->default(false);             // سند قبض لنقطة البيع (لكم سند قبض بمبلغ... رصيدكم...)
+            $table->boolean('notify_payment')->default(false);             // سند دفع/قيد على نقطة البيع (عليكم سند دفع بمبلغ... رصيدكم...)
+            $table->boolean('notify_pos_withdraw')->default(false);        // سحب نقطة البيع من رصيد المحفظة
+            $table->boolean('notify_expense')->default(false);             // إشعار مدير الشبكة عند تسجيل أو تسوية مصروف يمس المحفظة
+            $table->boolean('notify_sale_invoice')->default(false);        // إشعار فواتير بيع كروت الشبكة
+            $table->boolean('notify_voucher_request')->default(false);     // إشعار طلبات الرصيد والبطائق لنقاط البيع
+            $table->boolean('notify_low_balance')->default(false);         // تنبيه هبوط رصيد المحفظة تحت الحد الائتماني
+            $table->boolean('notify_daily_summary')->default(false);       // إرسال الملخص المالي اليومي للشبكة
+            $table->boolean('notify_monthly_summary')->default(false);     // إرسال التقرير المالي الختامي الشهري للشبكة
 
             // وضع البوابة: false = استخدام بوابة النظام العامة، true = بوابة خاصة بالشبكة
-            $table->boolean('use_custom_gateway')->default(false);
+            $table->boolean('use_custom_gateway')->default(true);
 
             // إعدادات بوابة SMSGate الخاصة بالشبكة
             $table->string('server_type', 20)->default('cloud');

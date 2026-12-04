@@ -25,13 +25,13 @@ final class PlatformPermissionRegistry
         'system_logs',
         'settings',
         'backups',
-        'sms_settings',
         'scheduled_tasks',
         'dashboard',
         'bank_accounts',
     ];
 
     public const PLATFORM_PERMISSION_KEYS = [
+        'sms_settings.manage_gateway',
         'networks.approve',
         'networks.reject',
         'networks.platform_edit',
@@ -59,6 +59,7 @@ final class PlatformPermissionRegistry
      * They must never be delegated through the global user_permissions pivot.
      */
     public const SUPER_ADMIN_ONLY_PERMISSION_KEYS = [
+        'sms_settings.manage_gateway',
         'networks.view_pos_agreements',
         'networks.view_pos_link_events',
         'networks.platform_edit',

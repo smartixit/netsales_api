@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\NotificationType;
 use App\Enums\RequestStatus;
 use App\Enums\SaleType;
+use App\Enums\SmsMessageType;
 use App\Http\Requests\API\V1\Request\ApproveRequestRequest;
 use App\Http\Requests\API\V1\Request\StoreRequestRequest;
 use App\Http\Requests\API\V1\Request\UpdateRequestRequest;
@@ -220,13 +221,16 @@ class RequestService
             $createdRequest->load(['network', 'pos', 'createdBy', 'items.voucherPackage']);
 
             // إشعار صاحب الشبكة بطلب الكروت الجديد عبر الإشعارات وFCM Push
-            if ($network && $network->approved_by) {
+            if ($network && $network->owner_id) {
                 $posName = $pos?->pos_name ?? 'نقطة البيع';
                 $formattedAmount = number_format($totalAmount, 2);
                 $this->notificationService->sendDirect(
-                    userId: (int) $network->approved_by,
+                    userId: (int) $network->owner_id,
                     type: NotificationType::VOUCHER_REQUEST_CREATED,
                     push: true,
+                    sms: true,
+                    networkId: $networkId,
+                    smsMessageType: SmsMessageType::VOUCHER_REQUEST,
                     title: '📥 طلب كروت جديد',
                     message: "قامت نقطة بيع ({$posName}) بإنشاء طلب كروت رقم #{$createdRequest->request_uuid} بإجمالي {$formattedAmount} ر.ي."
                 );
@@ -524,12 +528,16 @@ class RequestService
                 $posUserId = (int) $request->created_by;
                 $invoiceNum = $invoice->invoice_uuid ?? $invoice->invoice_id;
                 $requestUuid = $request->request_uuid;
+                $networkId = (int) $request->network_id;
 
-                DB::afterCommit(function () use ($posUserId, $requestUuid, $invoiceNum): void {
+                DB::afterCommit(function () use ($posUserId, $requestUuid, $invoiceNum, $networkId): void {
                     $this->notificationService->sendDirect(
                         userId: $posUserId,
                         type: NotificationType::VOUCHER_REQUEST_APPROVED,
                         push: true,
+                        sms: true,
+                        networkId: $networkId,
+                        smsMessageType: SmsMessageType::VOUCHER_REQUEST,
                         title: '✅ اعتماد طلب الكروت',
                         message: "تم اعتماد طلب الكروت رقم #{$requestUuid} بنجاح، وتوليد فاتورة مبيعات رقم #{$invoiceNum}."
                     );
@@ -574,12 +582,16 @@ class RequestService
             if ($request->created_by) {
                 $posUserId = (int) $request->created_by;
                 $requestUuid = $request->request_uuid;
+                $networkId = (int) $request->network_id;
 
-                DB::afterCommit(function () use ($posUserId, $requestUuid, $reason): void {
+                DB::afterCommit(function () use ($posUserId, $requestUuid, $reason, $networkId): void {
                     $this->notificationService->sendDirect(
                         userId: $posUserId,
                         type: NotificationType::VOUCHER_REQUEST_REJECTED,
                         push: true,
+                        sms: true,
+                        networkId: $networkId,
+                        smsMessageType: SmsMessageType::VOUCHER_REQUEST,
                         title: '❌ رفض طلب الكروت',
                         message: "تم رفض طلب الكروت رقم #{$requestUuid}. سبب الرفض: {$reason}"
                     );
@@ -618,12 +630,16 @@ class RequestService
             $networkRecipientId = (int) ($request->network?->owner_id);
             if ($networkRecipientId) {
                 $requestUuid = $request->request_uuid;
+                $networkId = (int) $request->network_id;
 
-                DB::afterCommit(function () use ($networkRecipientId, $requestUuid): void {
+                DB::afterCommit(function () use ($networkRecipientId, $requestUuid, $networkId): void {
                     $this->notificationService->sendDirect(
                         userId: $networkRecipientId,
                         type: NotificationType::VOUCHER_REQUEST_CANCELLED,
                         push: true,
+                        sms: true,
+                        networkId: $networkId,
+                        smsMessageType: SmsMessageType::VOUCHER_REQUEST,
                         title: 'ℹ️ إلغاء طلب كروت',
                         message: "تم إلغاء طلب الكروت رقم #{$requestUuid} من قبل مقدم الطلب."
                     );

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\InvoicePaymentStatus;
 use App\Enums\NotificationType;
 use App\Enums\SaleType;
+use App\Enums\SmsMessageType;
 use App\Enums\WalletOperationType;
 use App\Http\Requests\API\V1\SaleInvoice\StoreSaleInvoiceRequest;
 use App\Http\Requests\API\V1\SaleInvoice\UpdateSaleInvoiceRequest;
@@ -422,7 +423,7 @@ class SaleInvoiceService
             ): void {
                 if (! $isCashSale) {
                     $posWallet->refresh();
-                    $this->posWalletService->sendWalletSms($posWallet, 'payment', (float) $totalInvoiceAmount, $posBalanceAfter);
+                    $this->posWalletService->sendWalletSms($posWallet, 'payment', (float) $totalInvoiceAmount, $posBalanceAfter, SmsMessageType::SALE_INVOICE);
                 }
 
                 if ($posRecipientId) {
@@ -448,6 +449,9 @@ class SaleInvoiceService
                         userId: $networkRecipientId,
                         type: NotificationType::WALLET_DEPOSIT,
                         push: true,
+                        sms: true,
+                        networkId: (int) $invoice->network_id,
+                        smsMessageType: SmsMessageType::SALE_INVOICE,
                         title: $isCashSale
                             ? '💚 تحصيل مبيعات كروت نقدية'
                             : ($paidAmount > 0.001
@@ -751,7 +755,7 @@ class SaleInvoiceService
             ): void {
                 if ($remainingAmount > 0.001) {
                     $posWallet->refresh();
-                    $this->posWalletService->sendWalletSms($posWallet, 'payment', (float) $remainingAmount, $posBalanceAfter ?? 0.0);
+                    $this->posWalletService->sendWalletSms($posWallet, 'payment', (float) $remainingAmount, $posBalanceAfter ?? 0.0, SmsMessageType::SALE_INVOICE);
 
                     if ($posRecipientId) {
                         $this->notificationService->sendDirect(
@@ -773,6 +777,9 @@ class SaleInvoiceService
                         userId: $networkRecipientId,
                         type: NotificationType::WALLET_DEPOSIT,
                         push: true,
+                        sms: true,
+                        networkId: (int) $pos->network_id,
+                        smsMessageType: SmsMessageType::SALE_INVOICE,
                         title: '💚 تحصيل فاتورة مبيعات مباشرة',
                         message: "تحصيل فاتورة مبيعات مباشرة من نقطة بيع (#{$pos->pos_name}) - إجمالي: ({$formattedTotalInvoiceAmount})، نقد محصل: ({$formattedPaidAmount})، آجل متبقي: ({$formattedRemainingAmount})",
                     );

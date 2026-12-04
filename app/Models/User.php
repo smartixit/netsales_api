@@ -18,6 +18,12 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * @property int $user_id
+ * @property int|null $role_id
+ * @property UserStatus $status
+ * @property-read Role|null $role
+ */
 class User extends Authenticatable
 {
     use ExactDateSerialization;
@@ -73,6 +79,7 @@ class User extends Authenticatable
     }
 
     // Relationships
+    /** @return BelongsTo<Role, $this> */
     public function role(): BelongsTo
     {
         return $this->belongsTo(Role::class, 'role_id', 'role_id');

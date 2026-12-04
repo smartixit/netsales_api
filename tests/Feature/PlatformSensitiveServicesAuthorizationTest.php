@@ -32,11 +32,43 @@ class PlatformSensitiveServicesAuthorizationTest extends TestCase
         $support = $this->makeUserWithRole(RoleKey::SUPPORT_AGENT);
         $headers = $this->createAuthenticatedSession($support)['headers'];
 
+        // Provider SMS settings are operational-only; platform support roles must be rejected.
         $this->getJson('/api/v1/backups/settings', $headers)->assertForbidden();
         $this->getJson('/api/v1/sms-settings', $headers)->assertForbidden();
+        $this->putJson('/api/v1/platform/sms-settings/networks/1/gateway', ['use_custom_gateway' => false], $headers)->assertForbidden();
         $this->getJson('/api/v1/scheduled-tasks', $headers)->assertForbidden();
         $this->getJson('/api/v1/scheduled-tasks/stats', $headers)->assertForbidden();
         $this->postJson('/api/v1/scheduled-tasks/catchup', [], $headers)->assertForbidden();
+    }
+
+    public function test_only_super_admin_can_change_network_sms_gateway_mode_and_change_is_audited(): void
+    {
+        $admin = $this->makeUserWithRole(RoleKey::SUPER_ADMIN);
+        $owner = $this->makeUserWithRole(RoleKey::NETWORK_OWNER);
+        $network = Network::query()
+            ->where('owner_id', $owner->user_id)
+            ->firstOrFail();
+        $headers = $this->createAuthenticatedSession($admin)['headers'];
+
+        $this->putJson(
+            "/api/v1/platform/sms-settings/networks/{$network->network_id}/gateway",
+            ['use_custom_gateway' => false],
+            $headers
+        )->assertOk()
+            ->assertJsonPath('data.use_custom_gateway', false);
+
+        $this->assertDatabaseHas('network_sms_settings', [
+            'network_id' => $network->network_id,
+            'use_custom_gateway' => false,
+        ]);
+
+        $this->assertDatabaseHas('system_logs', [
+            'user_id' => $admin->user_id,
+            'module' => 'sms_settings',
+            'action' => 'gateway_mode_updated',
+            'entity_type' => 'network',
+            'entity_id' => $network->network_id,
+        ]);
     }
 
     public function test_operational_network_owner_can_run_only_the_bounded_activity_tick(): void
@@ -161,13 +193,16 @@ class PlatformSensitiveServicesAuthorizationTest extends TestCase
         $this->postJson('/api/v1/backups/run', [], $headers)->assertForbidden();
     }
 
-    public function test_operational_network_owner_cannot_access_platform_global_services(): void
+    public function test_operational_network_owner_can_access_provider_sms_settings_but_not_platform_global_services(): void
     {
         $owner = $this->makeUserWithRole(RoleKey::NETWORK_OWNER);
         $headers = $this->createAuthenticatedSession($owner)['headers'];
 
         $this->getJson('/api/v1/backups', $headers)->assertForbidden();
-        $this->getJson('/api/v1/sms-settings', $headers)->assertForbidden();
+        $this->getJson('/api/v1/sms-settings', $headers)->assertOk();
+        $this->putJson('/api/v1/sms-settings/global', ['enabled' => true], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.updated_networks', 1);
         $this->getJson('/api/v1/scheduled-tasks', $headers)->assertForbidden();
         $this->postJson('/api/v1/admin/notifications/send', [], $headers)->assertForbidden();
         $this->postJson('/api/v1/admin/notifications/user', [], $headers)->assertForbidden();

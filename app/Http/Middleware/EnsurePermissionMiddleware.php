@@ -57,9 +57,50 @@ class EnsurePermissionMiddleware
             throw new AuthorizationException('لا تملك صلاحية تشغيل نبضة المهام في مساحة العمل النشطة.');
         }
 
+        if ($permission === 'sms_settings.manage_gateway') {
+            if (! $this->tenantPermissions->allowsPlatform($user, $permission)) {
+                throw new AuthorizationException('تغيير بوابة الرسائل متاح لمسؤول المنصة فقط.');
+            }
+
+            return $next($request);
+        }
+
+        if (str_starts_with($permission, 'sms_settings.')) {
+            $networkId = (int) ($request->route('id') ?? 0);
+
+            if ($networkId > 0) {
+                $ownsNetwork = Network::query()
+                    ->where('network_id', $networkId)
+                    ->where('owner_id', $user->user_id)
+                    ->exists();
+
+                $authorized = $ownsNetwork
+                    && $this->tenantPermissions->allowsNetworkOwnerPermission($user, $permission)
+                    && $this->tenantPermissions->allowsNetwork($user, $networkId, $permission);
+            } else {
+                $ownsAnyNetwork = Network::query()
+                    ->where('owner_id', $user->user_id)
+                    ->exists();
+                $roleHasPermission = $this->tenantPermissions
+                    ->allowsNetworkOwnerPermission($user, $permission);
+
+                $authorized = $roleHasPermission && $ownsAnyNetwork;
+            }
+
+            if (! $authorized) {
+                throw new AuthorizationException('لا تملك صلاحية إدارة إعدادات الرسائل لشبكاتك.');
+            }
+
+            $request->attributes->set('tenant_permission', $permission);
+
+            return $next($request);
+        }
+
+
         if ($this->tenantPermissions->allowsPlatform($user, $permission)) {
             return $next($request);
         }
+
 
         if (str_starts_with($permission, 'network_members.')) {
             $networkId = (int) ($request->route('networkId') ?? 0);
@@ -706,12 +747,10 @@ class EnsurePermissionMiddleware
                     return false;
                 }
                 $networkIds[] = (int) $discount->network_id;
-                if ($discount->pos_id !== null) {
-                    $posTargets[] = [
-                        'network_id' => (int) $discount->network_id,
-                        'pos_id' => (int) $discount->pos_id,
-                    ];
-                }
+                $posTargets[] = [
+                    'network_id' => (int) $discount->network_id,
+                    'pos_id' => (int) $discount->pos_id,
+                ];
             }
         } elseif (str_starts_with($routeName, 'api.v1.voucher_packages.')) {
             $packageId = (int) ($request->route('id') ?? 0);
@@ -746,12 +785,10 @@ class EnsurePermissionMiddleware
                 }
                 foreach ($records as $record) {
                     $networkIds[] = (int) $record->network_id;
-                    if ($record->pos_id !== null) {
-                        $posTargets[] = [
-                            'network_id' => (int) $record->network_id,
-                            'pos_id' => (int) $record->pos_id,
-                        ];
-                    }
+                    $posTargets[] = [
+                        'network_id' => (int) $record->network_id,
+                        'pos_id' => (int) $record->pos_id,
+                    ];
                 }
             } else {
                 $records = VoucherPackage::withTrashed()->whereIn('package_id', $ids)->get();

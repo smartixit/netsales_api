@@ -68,7 +68,7 @@ class NetworkSmsSettingRepository extends BaseRepository implements NetworkSmsSe
                 'notify_low_balance' => false,
                 'notify_daily_summary' => false,
                 'notify_monthly_summary' => false,
-                'use_custom_gateway' => false,
+                'use_custom_gateway' => true,
                 'server_type' => 'cloud',
                 'base_url' => 'https://api.sms-gate.app',
                 'auth_type' => 'bearer',

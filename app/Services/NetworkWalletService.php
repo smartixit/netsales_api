@@ -342,7 +342,8 @@ class NetworkWalletService
         string $action,
         float $amount,
         ?float $currentBalance = null,
-        ?string $reason = null
+        ?string $reason = null,
+        ?SmsMessageType $smsMessageType = null
     ): void {
         $wallet->loadMissing('network');
 
@@ -372,7 +373,7 @@ class NetworkWalletService
             push: true,
             sms: true,
             networkId: $wallet->network_id,
-            smsMessageType: ($action === 'receipt') ? SmsMessageType::RECEIPT : SmsMessageType::PAYMENT,
+            smsMessageType: $smsMessageType ?? (($action === 'receipt') ? SmsMessageType::RECEIPT : SmsMessageType::PAYMENT),
             phoneNumberOverride: $phoneNumber
         );
     }

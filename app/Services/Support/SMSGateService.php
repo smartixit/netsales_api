@@ -28,10 +28,14 @@ use Illuminate\Support\Facades\Log;
  */
 class SMSGateService
 {
+    /** @var array<string, mixed> */
     protected array $config;
 
     protected SystemSettingService $systemSettingService;
 
+    /**
+     * @param array<string, mixed>|null $customConfig
+     */
     public function __construct(
         ?array $customConfig = null,
         ?SystemSettingService $systemSettingService = null,
@@ -128,7 +132,7 @@ class SMSGateService
      * @param  int  $priority  الأولوية (0 عادي، 1 عالي)
      * @param  int  $ttl  فترة بقاء الرسالة بالثواني
      * @param  int|null  $recipientId  معرف الشبكة (لتطبيق سياستها واستخدام بوابتها الخاصة)
-     * @param  bool  $bypassPolicy  تجاوز القيود (لرموز OTP ورسائل النظام العاجلة)
+     * @param  bool  $bypassMessageTypePolicy  تجاوز سياسة نوع الإشعار فقط لاختبار البوابة
      * @param  string|null  $messageType  نوع الرسالة (receipt, payment, expense, etc.)
      */
     public function sendSms(
@@ -137,11 +141,11 @@ class SMSGateService
         int $priority = 0,
         int $ttl = 1440,
         ?int $recipientId = null,
-        bool $bypassPolicy = false,
+        bool $bypassMessageTypePolicy = false,
         SmsMessageType|string|null $messageType = null
     ): bool {
         // 0. فحص سياسة التفعيل: المفتاح العام ثم مفاتيح الشبكة والنوع المحدد
-        if (! $bypassPolicy && ! $this->smsAllowedFor($recipientId, $messageType)) {
+        if (! $this->smsAllowedFor($recipientId, $messageType, $bypassMessageTypePolicy)) {
             Log::info('SMSGate Send Blocked: SMS disabled by policy.', [
                 'network_id' => $recipientId,
                 'message_type' => $messageType,
@@ -178,10 +182,10 @@ class SMSGateService
         }
 
         // 2. تحديد إعدادات البوابة والمالك (الشبكة أو النظام)
-        [$effectiveConfig, $tokenOwnerType, $tokenOwnerId] = $this->resolveGatewaySettings($recipientId, $bypassPolicy, $messageType);
+        [$effectiveConfig, $tokenOwnerType, $tokenOwnerId] = $this->resolveGatewaySettings($recipientId, $messageType);
 
         if ($effectiveConfig === null) {
-            Log::info('SMSGate Send Blocked: Network has no configured custom gateway and fallback to system gateway is prohibited.', [
+            Log::error('SMSGate Send Blocked: No gateway configuration is available for the selected network.', [
                 'network_id' => $recipientId,
                 'message_type' => $messageType instanceof SmsMessageType ? $messageType->value : $messageType,
             ]);
@@ -189,8 +193,27 @@ class SMSGateService
             return false;
         }
 
-        // 3. ضمان توكن Bearer صالح دائماً وتجديده (عبر refresh_token أو السقوط على basic auth)
-        $this->ensureValidToken($effectiveConfig, $tokenOwnerType, $tokenOwnerId);
+        if ($tokenOwnerType === 'network'
+            && empty($effectiveConfig['api_token'])
+            && empty($effectiveConfig['refresh_token'])
+            && (empty($effectiveConfig['username']) || empty($effectiveConfig['password']))
+        ) {
+            Log::error('SMSGate Send Blocked: Custom gateway is selected but its credentials are incomplete. System gateway fallback is forbidden.', [
+                'network_id' => $recipientId,
+            ]);
+
+            return false;
+        }
+
+        // 3. ضمان توكن Bearer صالح دائماً؛ فشل التجديد يمنع الإرسال ولا يبدّل البوابة.
+        if (! $this->ensureValidToken($effectiveConfig, $tokenOwnerType, $tokenOwnerId)) {
+            Log::error('SMSGate Send Blocked: Selected gateway credentials are missing, expired, or invalid.', [
+                'network_id' => $recipientId,
+                'gateway_owner_type' => $tokenOwnerType,
+            ]);
+
+            return false;
+        }
 
         $baseUrl = $this->cleanBaseUrl($effectiveConfig['base_url'] ?? null);
         $token = $effectiveConfig['api_token'] ?? '';
@@ -265,9 +288,9 @@ class SMSGateService
     /**
      * تحديد مصدر إعدادات البوابة: بوابة النظام العامة أم بوابة خاصة بالشبكة.
      *
-     * @return array{0: array|null, 1: string, 2: int|null} [settings, tokenOwnerType, tokenOwnerId]
+     * @return array{0: array<string, mixed>|null, 1: string, 2: int|null} [settings, tokenOwnerType, tokenOwnerId]
      */
-    public function resolveGatewaySettings(?int $networkId, bool $bypassPolicy = false, SmsMessageType|string|null $messageType = null): array
+    public function resolveGatewaySettings(?int $networkId, SmsMessageType|string|null $messageType = null): array
     {
         // حظر تام لأي رسالة مجهولة أو غير مصنفة النوع: لا تُعامل إطلاقاً كرسالة عامة أو سيادية
         if ($messageType === null) {
@@ -276,7 +299,7 @@ class SMSGateService
 
         $typeEnum = $messageType instanceof SmsMessageType
             ? $messageType
-            : (is_string($messageType) ? SmsMessageType::tryFrom($messageType) : null);
+            : SmsMessageType::tryFrom($messageType);
 
         if ($typeEnum === null) {
             return [null, 'none', null];
@@ -287,37 +310,43 @@ class SMSGateService
             return [$this->config, 'system', null];
         }
 
-        // الرسائل التشغيلية للشبكات: تتطلب حصراً معرف شبكة وإعدادات بوابة خاصة فعالة
-        if ($networkId !== null) {
-            /** @var NetworkSmsSetting|null $networkSetting */
-            $networkSetting = $this->networkSmsSettingRepository->findByNetworkId($networkId);
-
-            // إذا كانت الشبكة قد فعّلت بوابة خاصة ولديها توكن أو بيانات مصادقة
-            if ($networkSetting && $networkSetting->use_custom_gateway && (! empty($networkSetting->api_token) || ! empty($networkSetting->username))) {
-                return [$networkSetting->toGatewayConfigArray(), 'network', $networkId];
-            }
+        // Operational messages follow the gateway explicitly selected by the platform for this network.
+        if ($networkId === null) {
+            return [null, 'none', null];
         }
 
-        // عزل مالي وأمني للمستأجرين: يُحظر نهائياً استخدام بوابة النظام العامة لأي رسائل تشغيلية أو مجهولة الهوية
-        return [null, 'none', null];
+        /** @var NetworkSmsSetting|null $networkSetting */
+        $networkSetting = $this->networkSmsSettingRepository->findByNetworkId($networkId);
+
+        // A missing tenant setting is never consent to consume the platform gateway.
+        if ($networkSetting === null) {
+            return [null, 'none', null];
+        }
+
+        if ($networkSetting->use_custom_gateway) {
+            // No fallback: a selected custom gateway must either work or fail closed.
+            return [$networkSetting->toGatewayConfigArray(), 'network', $networkId];
+        }
+
+        // false is an explicit PLATFORM decision authorizing the shared system gateway.
+        return [$this->config, 'system', null];
     }
 
     /**
      * التحقق من سريان توكن الـ Bearer وتجديده تلقائياً عند انتهائه.
      */
-    public function ensureValidToken(array &$settings, string $tokenOwnerType = 'system', ?int $tokenOwnerId = null): void
+    /** @param array<string, mixed> $settings */
+    public function ensureValidToken(array &$settings, string $tokenOwnerType = 'system', ?int $tokenOwnerId = null): bool
     {
         $token = $settings['api_token'] ?? null;
         $expiresAt = $settings['token_expires_at'] ?? null;
 
-        // إذا كان التوكن موجوداً وتاريخ انتهائه في المستقبل، نستمر مباشرة
-        if ($token && $expiresAt && strtotime($expiresAt) > time()) {
-            return;
+        if ($token && empty($expiresAt)) {
+            return true;
         }
 
-        // إذا كان التوكن موجوداً ولكن لا يوجد تاريخ انتهاء محدد، نعتبره صالحاً
-        if ($token && empty($expiresAt)) {
-            return;
+        if ($token && is_string($expiresAt) && strtotime($expiresAt) > time()) {
+            return true;
         }
 
         Log::info("SMSGate Bearer Token expired or missing. Attempting refresh for {$tokenOwnerType}...", [
@@ -325,11 +354,23 @@ class SMSGateService
         ]);
 
         $this->refreshToken($settings, $tokenOwnerType, $tokenOwnerId);
+
+        $refreshedToken = $settings['api_token'] ?? null;
+        $refreshedExpiry = $settings['token_expires_at'] ?? null;
+
+        if (! $refreshedToken) {
+            return false;
+        }
+
+        return empty($refreshedExpiry)
+            || (is_string($refreshedExpiry) && strtotime($refreshedExpiry) > time());
     }
 
     /**
      * تجديد التوكن: المحاولة الأولى عبر refresh_token، والمحاولة الثانية السقوط على Basic Auth.
      */
+    /** @param array<string, mixed> $settings */
+    /** @param array<string, mixed> $settings */
     public function refreshToken(array &$settings, string $tokenOwnerType = 'system', ?int $tokenOwnerId = null): void
     {
         $baseUrl = $this->cleanBaseUrl($settings['base_url'] ?? null);
@@ -390,6 +431,10 @@ class SMSGateService
 
     /**
      * حفظ التوكن الجديد في قاعدة البيانات للمالك المعني (الشبكة أو إعدادات النظام).
+     */
+    /**
+     * @param array<string, mixed> $data
+     * @param array<string, mixed> $settings
      */
     protected function storeNewTokens(array $data, array &$settings, string $tokenOwnerType = 'system', ?int $tokenOwnerId = null): void
     {
@@ -478,7 +523,6 @@ class SMSGateService
             priority: 1,
             ttl: 300,
             recipientId: $recipientId,
-            bypassPolicy: true,
             messageType: SmsMessageType::OTP
         );
     }
@@ -524,7 +568,11 @@ class SMSGateService
     /**
      * التحقق من سياسة تفعيل الإرسال الهرمية للشبكة ونوع الرسالة.
      */
-    public function smsAllowedFor(?int $networkId, SmsMessageType|string|null $messageType = null): bool
+    public function smsAllowedFor(
+        ?int $networkId,
+        SmsMessageType|string|null $messageType = null,
+        bool $bypassMessageTypePolicy = false
+    ): bool
     {
         // حظر تام لأي رسالة مجهولة أو غير محددة النوع
         if ($messageType === null) {
@@ -533,20 +581,20 @@ class SMSGateService
 
         $typeEnum = $messageType instanceof SmsMessageType
             ? $messageType
-            : (is_string($messageType) ? SmsMessageType::tryFrom($messageType) : null);
+            : SmsMessageType::tryFrom($messageType);
 
         if ($typeEnum === null) {
             return false;
         }
 
-        // رموز OTP ورسائل البث الإداري السيادية تمر دائماً لأسباب أمنية وتشغيلية عليا
-        if ($typeEnum->isSovereign()) {
-            return true;
-        }
-
-        // المفتاح السيادي العام لتفعيل/تعطيل الرسائل النصية في النظام
+        // مفتاح المنصة هو قاطع الطوارئ الأعلى ويمنع جميع الرسائل، بما فيها OTP والبث الإداري.
         if (! $this->isSmsEnabled()) {
             return false;
+        }
+
+        // الرسائل السيادية تتجاوز إعدادات الشبكة وأنواعها، لكنها لا تتجاوز قاطع المنصة.
+        if ($typeEnum->isSovereign()) {
+            return true;
         }
 
         // الرسائل التشغيلية تتطلب إلزامياً وجود شبكة منسوبة إليها
@@ -556,10 +604,15 @@ class SMSGateService
 
         /** @var NetworkSmsSetting|null $setting */
         $setting = $this->networkSmsSettingRepository->findByNetworkId($networkId);
-        if ($setting !== null) {
-            return $setting->isMessageTypeEnabled($typeEnum?->value ?? (is_string($messageType) ? $messageType : null));
+        if ($setting === null || ! $setting->is_enabled) {
+            return false;
         }
 
-        return false;
+        if ($bypassMessageTypePolicy) {
+            return true;
+        }
+
+        return $setting->isMessageTypeEnabled($typeEnum->value);
+
     }
 }
