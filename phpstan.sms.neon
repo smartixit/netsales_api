@@ -5,6 +5,8 @@ parameters:
     level: 6
     paths:
         - app/Services/NetworkSmsSettingService.php
+        - app/Services/TenantPermissionService.php
+        - app/Http/Middleware/EnsurePermissionMiddleware.php
         - app/Services/Support/SMSGateService.php
         - app/Http/Controllers/API/V1/NetworkSmsSettingController.php
         - app/Models/SystemSetting.php
