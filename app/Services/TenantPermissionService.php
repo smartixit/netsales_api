@@ -248,18 +248,18 @@ final class TenantPermissionService
 
     public function allowsNetworkOwnerPermission(User $user, string $permission): bool
     {
-        $role = $user->role;
-
-        if (! $user->isActive()
-            || $user->role_scope !== RoleScope::NETWORK->value
-            || $role?->role_key !== RoleKey::NETWORK_OWNER->value
-            || $role->scope !== RoleScope::NETWORK
-            || ! (bool) $role->status
-        ) {
+        if (! $user->isActive() || $user->role_scope !== RoleScope::NETWORK->value) {
             return false;
         }
 
-        return $this->roleAllows(RoleKey::NETWORK_OWNER, RoleScope::NETWORK, $permission);
+        // In NetSales, NETWORK identities have no global role_id. Ownership of
+        // at least one network is the provider identity; membership alone is insufficient.
+        $ownsAnyNetwork = Network::query()
+            ->where('owner_id', $user->user_id)
+            ->exists();
+
+        return $ownsAnyNetwork
+            && $this->roleAllows(RoleKey::NETWORK_OWNER, RoleScope::NETWORK, $permission);
     }
 
     public function allowsAnyPos(User $user, string $permission): bool
