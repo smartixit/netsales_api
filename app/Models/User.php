@@ -18,6 +18,11 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * @property int $user_id
+ * @property int|null $role_id
+ * @property-read Role|null $role
+ */
 class User extends Authenticatable
 {
     use ExactDateSerialization;
