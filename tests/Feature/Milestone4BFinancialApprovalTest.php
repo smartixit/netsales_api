@@ -33,6 +33,8 @@ use Carbon\Carbon;
 use Exception;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
+use App\Jobs\SendSmsNotificationJob;
 use Tests\TestCase;
 use Tests\Concerns\CreatesProcurementRequestSnapshots;
 
@@ -888,7 +890,7 @@ class Milestone4BFinancialApprovalTest extends TestCase
      */
     public function test_rolled_back_transaction_dispatches_zero_notifications_or_sms(): void
     {
-        $notificationsBefore = DB::table('notifications')->count();
+        Queue::fake([SendSmsNotificationJob::class]);
 
         // محاولة اعتماد طلب يفشل بسبب نقص الرصيد
         $this->posWallet->wallet_balance = 0.00;
@@ -902,12 +904,20 @@ class Milestone4BFinancialApprovalTest extends TestCase
             'items' => [['package_id' => $this->packageA->package_id, 'voucher_count' => 50]],
         ])->json('data.request_id');
 
+        // إشعار إنشاء الطلب مشروع ومستقل عن معاملة الاعتماد؛ نثبت خط الأساس بعد إنشائه.
+        $notificationsBeforeApproval = DB::table('notifications')->count();
+        $smsJobsBeforeApproval = Queue::pushed(SendSmsNotificationJob::class)->count();
+
         $this->withHeaders($this->headers)
             ->postJson("/api/v1/requests/{$reqId}/approve")
             ->assertStatus(422);
 
-        // عدد الإشعارات لم يزد إطلاقاً لأن بعد التراجع DB::afterCommit لا يتم استدعاؤه
-        $this->assertEquals($notificationsBefore, DB::table('notifications')->count());
+        // فشل الاعتماد لا يضيف أي إشعار أو رسالة SMS جديدة.
+        $this->assertEquals($notificationsBeforeApproval, DB::table('notifications')->count());
+        $this->assertSame(
+            $smsJobsBeforeApproval,
+            Queue::pushed(SendSmsNotificationJob::class)->count()
+        );
     }
 
     /**
