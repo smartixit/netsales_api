@@ -12,7 +12,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
+ * @property int $role_id
+ * @property string $role_key
  * @property RoleScope $scope
+ * @property bool $status
  */
 class Role extends Model
 {
