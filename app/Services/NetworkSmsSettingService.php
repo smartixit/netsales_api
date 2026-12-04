@@ -255,17 +255,45 @@ class NetworkSmsSettingService
      *
      * @return array{network_id: int, use_custom_gateway: bool}
      */
-    public function updateGatewayModeAsPlatformAdmin(int $networkId, bool $useCustomGateway): array
-    {
-        return DB::transaction(function () use ($networkId, $useCustomGateway): array {
+    public function updateGatewayModeAsPlatformAdmin(
+        int $networkId,
+        bool $useCustomGateway,
+        int $actorId,
+        ?string $ipAddress = null,
+        ?string $userAgent = null
+    ): array {
+        return DB::transaction(function () use (
+            $networkId,
+            $useCustomGateway,
+            $actorId,
+            $ipAddress,
+            $userAgent
+        ): array {
             $network = Network::query()
                 ->where('network_id', $networkId)
                 ->lockForUpdate()
                 ->firstOrFail();
 
             $setting = $this->smsSettingRepository->getOrCreateForNetwork($networkId);
-            $setting->use_custom_gateway = $useCustomGateway;
-            $setting->save();
+            $previousValue = (bool) $setting->use_custom_gateway;
+
+            if ($previousValue !== $useCustomGateway) {
+                $setting->use_custom_gateway = $useCustomGateway;
+                $setting->save();
+
+                SystemLog::query()->create([
+                    'user_id' => $actorId,
+                    'module' => 'sms_settings',
+                    'action' => 'gateway_mode_updated',
+                    'entity_type' => 'network',
+                    'entity_id' => (int) $network->network_id,
+                    'old_values' => ['use_custom_gateway' => $previousValue],
+                    'new_values' => ['use_custom_gateway' => $useCustomGateway],
+                    'ip_address' => $ipAddress,
+                    'user_agent' => $userAgent,
+                    'log_date' => now(),
+                ]);
+            }
 
             return [
                 'network_id' => (int) $network->network_id,
