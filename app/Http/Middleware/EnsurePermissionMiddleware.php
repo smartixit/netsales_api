@@ -76,8 +76,15 @@ class EnsurePermissionMiddleware
                 $ownsAnyNetwork = Network::query()
                     ->where('owner_id', $user->user_id)
                     ->exists();
-                $authorized = $ownsAnyNetwork
-                    && $this->tenantPermissions->allowsAnyNetwork($user, $permission);
+                $roleHasPermission = $user->role?->role_key === \App\Enums\RoleKey::NETWORK_OWNER->value
+                    && $user->role->permissions()
+                        ->where('permission_key', $permission)
+                        ->where('status', true)
+                        ->exists();
+
+                // A provider with no networks may still open the overview and see its empty state.
+                $authorized = $roleHasPermission
+                    && ($permission === 'sms_settings.view' || $ownsAnyNetwork);
             }
 
             if (! $authorized) {
