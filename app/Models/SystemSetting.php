@@ -11,6 +11,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Crypt;
 
+/**
+ * @property int $setting_id
+ * @property SettingCategory $setting_category
+ * @property string $setting_key
+ * @property ValueType $setting_value_type
+ * @property string|null $setting_value
+ * @property mixed $typed_value
+ */
 class SystemSetting extends Model
 {
     use ExactDateSerialization;
@@ -43,17 +51,25 @@ class SystemSetting extends Model
     }
 
     // Scopes
+    /** @param Builder<SystemSetting> $query */
+    /** @param Builder<SystemSetting> $query
+     *  @return Builder<SystemSetting>
+     */
     public function scopeCategory(Builder $query, SettingCategory|string $category): Builder
     {
         return $query->where('setting_category', $category instanceof SettingCategory ? $category->value : $category);
     }
 
+    /** @param Builder<SystemSetting> $query
+     *  @return Builder<SystemSetting>
+     */
     public function scopeByKey(Builder $query, string $key): Builder
     {
         return $query->where('setting_key', $key);
     }
 
     // Accessors
+    /** @return Attribute<mixed, mixed> */
     protected function settingValue(): Attribute
     {
         return Attribute::make(
@@ -81,6 +97,7 @@ class SystemSetting extends Model
         return preg_match('/(?:^|_)(?:password|username|api_token|refresh_token|access_token|client_secret|secret|api_key|device_id)$/i', $key) === 1;
     }
 
+    /** @return Attribute<mixed, mixed> */
     protected function typedValue(): Attribute
     {
         return Attribute::make(
