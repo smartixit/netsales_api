@@ -124,6 +124,31 @@ class NetworkSmsSettingController extends BaseController
     /**
      * Change the gateway selected for a network. This endpoint is PLATFORM-only.
      */
+    #[OA\\Put(
+        path: '/api/v1/platform/sms-settings/networks/{id}/gateway',
+        summary: 'تحديد بوابة الرسائل للشبكة من مسؤول المنصة',
+        tags: ['Platform SMS Settings'],
+        operationId: 'platform_sms_settings_update_gateway',
+        parameters: [new OA\\Parameter(name: 'id', in: 'path', required: true, schema: new OA\\Schema(type: 'integer'))],
+        requestBody: new OA\\RequestBody(
+            required: true,
+            content: new OA\\MediaType(
+                mediaType: 'application/json',
+                schema: new OA\\Schema(
+                    type: 'object',
+                    required: ['use_custom_gateway'],
+                    properties: [new OA\\Property(property: 'use_custom_gateway', type: 'boolean')]
+                )
+            )
+        ),
+        responses: [
+            new OA\\Response(response: 200, description: 'تم تحديث بوابة الرسائل'),
+            new OA\\Response(response: 401, description: 'غير مصادق عليه'),
+            new OA\\Response(response: 403, description: 'هذه العملية لمسؤول المنصة فقط'),
+            new OA\\Response(response: 404, description: 'الشبكة غير موجودة'),
+            new OA\\Response(response: 422, description: 'بيانات غير صالحة')
+        ]
+    )]
     public function updateGatewayMode(Request $request, int $id): JsonResponse
     {
         try {
