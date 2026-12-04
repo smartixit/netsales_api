@@ -196,4 +196,68 @@ class SMSGateGatewayResolutionTest extends TestCase
     }
 
 
+
+    public function test_gateway_test_bypasses_message_type_but_still_requires_network_activation(): void
+    {
+        $disabledTypeSetting = new NetworkSmsSetting([
+            'network_id' => 41,
+            'is_enabled' => true,
+            'notify_receipt' => false,
+            'use_custom_gateway' => false,
+        ]);
+        $networkSettings = $this->createMock(NetworkSmsSettingRepositoryInterface::class);
+        $networkSettings->expects($this->once())
+            ->method('findByNetworkId')
+            ->with(41)
+            ->willReturn($disabledTypeSetting);
+        $platformSettings = $this->createMock(SystemSettingService::class);
+        $platformSettings->method('getBool')
+            ->with('sms_enabled', true)
+            ->willReturn(true);
+
+        $service = new SMSGateService(
+            customConfig: ['base_url' => 'https://system-gateway.example'],
+            systemSettingService: $platformSettings,
+            networkSmsSettingRepository: $networkSettings,
+            systemSettingRepository: $this->createMock(SystemSettingRepositoryInterface::class),
+            userRepository: $this->createMock(UserRepositoryInterface::class),
+        );
+
+        $this->assertTrue(
+            $service->smsAllowedFor(41, SmsMessageType::RECEIPT, bypassMessageTypePolicy: true)
+        );
+    }
+
+    public function test_gateway_test_does_not_bypass_disabled_network(): void
+    {
+        $disabledNetworkSetting = new NetworkSmsSetting([
+            'network_id' => 41,
+            'is_enabled' => false,
+            'notify_receipt' => false,
+            'use_custom_gateway' => false,
+        ]);
+        $networkSettings = $this->createMock(NetworkSmsSettingRepositoryInterface::class);
+        $networkSettings->expects($this->once())
+            ->method('findByNetworkId')
+            ->with(41)
+            ->willReturn($disabledNetworkSetting);
+        $platformSettings = $this->createMock(SystemSettingService::class);
+        $platformSettings->method('getBool')
+            ->with('sms_enabled', true)
+            ->willReturn(true);
+
+        $service = new SMSGateService(
+            customConfig: ['base_url' => 'https://system-gateway.example'],
+            systemSettingService: $platformSettings,
+            networkSmsSettingRepository: $networkSettings,
+            systemSettingRepository: $this->createMock(SystemSettingRepositoryInterface::class),
+            userRepository: $this->createMock(UserRepositoryInterface::class),
+        );
+
+        $this->assertFalse(
+            $service->smsAllowedFor(41, SmsMessageType::RECEIPT, bypassMessageTypePolicy: true)
+        );
+    }
+
+
 }
