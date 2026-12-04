@@ -245,16 +245,13 @@ final class TenantPermissionService
         return $this->authorizedNetworkIds($user, $permission) !== [];
     }
 
-    public function allowsOwnedNetworkPermission(User $user, string $permission): bool
+    public function allowsNetworkOwnerPermission(User $user, string $permission): bool
     {
         if (! $user->isActive() || $user->role_scope === RoleScope::PLATFORM->value) {
             return false;
         }
 
-        return Network::query()
-            ->where('owner_id', $user->user_id)
-            ->exists()
-            && $this->roleAllows(RoleKey::NETWORK_OWNER, RoleScope::NETWORK, $permission);
+        return $this->roleAllows(RoleKey::NETWORK_OWNER, RoleScope::NETWORK, $permission);
     }
 
     public function allowsAnyPos(User $user, string $permission): bool
