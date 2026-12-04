@@ -198,7 +198,7 @@ class NetworkSmsSettingService
         int $ownerId,
         TestNetworkSmsRequest $request
     ): array {
-        $network = $this->ownedNetwork($networkId, $ownerId, true);
+        $network = $this->ownedNetwork($networkId, $ownerId);
         $network->ensureActive();
 
         if (! $this->smsGateService->isSmsEnabled()) {
