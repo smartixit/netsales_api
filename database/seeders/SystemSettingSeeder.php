@@ -398,14 +398,14 @@ class SystemSettingSeeder extends Seeder
                 'setting_category' => 'NOTIFICATION',
                 'setting_key' => 'mail_username',
                 'setting_value_type' => 'TEXT',
-                'setting_value' => (string) (config('mail.mailers.smtp.username') ?? ''),
+                'setting_value' => trim((string) config('mail.mailers.smtp.username', '')),
                 'setting_desc' => 'اسم المستخدم لحساب خادم البريد الإلكتروني SMTP',
             ],
             [
                 'setting_category' => 'NOTIFICATION',
                 'setting_key' => 'mail_password',
                 'setting_value_type' => 'TEXT',
-                'setting_value' => (string) (config('mail.mailers.smtp.password') ?? ''),
+                'setting_value' => trim((string) config('mail.mailers.smtp.password', '')),
                 'setting_desc' => 'كلمة المرور أو App Password لحساب خادم البريد الإلكتروني',
             ],
             [
