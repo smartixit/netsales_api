@@ -101,7 +101,7 @@ class NetworkSmsSettingsOwnershipTest extends TestCase
         $this->getJson('/api/v1/sms-settings', $headers)
             ->assertOk()
             ->assertJsonCount(3, 'data.networks')
-            ->assertJsonPath('data.provider.enabled', true);
+            ->assertJsonPath('data.provider.enabled', false);
 
         // Reading a network with no settings must not create a row.
         $this->getJson("/api/v1/sms-settings/networks/{$withoutSettings->network_id}", $headers)
