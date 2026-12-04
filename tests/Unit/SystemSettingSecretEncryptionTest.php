@@ -22,10 +22,10 @@ class SystemSettingSecretEncryptionTest extends TestCase
     public function test_non_sensitive_setting_values_keep_their_original_representation(): void
     {
         $setting = new SystemSetting();
-        $setting->setting_key = 'sms_enabled';
-        $setting->setting_value = '1';
+        $setting->setting_key = 'firebase_token_cache_key';
+        $setting->setting_value = 'fcm_v1_access_token';
 
-        $this->assertSame('1', $setting->getAttributes()['setting_value']);
-        $this->assertSame('1', $setting->setting_value);
+        $this->assertSame('fcm_v1_access_token', $setting->getAttributes()['setting_value']);
+        $this->assertSame('fcm_v1_access_token', $setting->setting_value);
     }
 }
