@@ -58,6 +58,7 @@ final class PlatformPermissionRegistry
      * They must never be delegated through the global user_permissions pivot.
      */
     public const SUPER_ADMIN_ONLY_PERMISSION_KEYS = [
+        'sms_settings.manage_gateway',
         'networks.view_pos_agreements',
         'networks.view_pos_link_events',
         'networks.platform_edit',
