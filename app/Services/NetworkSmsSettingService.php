@@ -37,13 +37,17 @@ class NetworkSmsSettingService
         $networkRows = $networks->map(function (Network $network) use ($platformEnabled): array {
             $setting = $network->smsSetting ?? $this->defaultSetting();
             $types = $this->messageTypeSettings($setting);
+            $hasEnabledTypes = in_array(true, $types, true);
 
             return [
                 'network_id' => (int) $network->network_id,
                 'name' => $network->network_name,
                 'status' => $network->status?->value ?? $network->status,
                 'is_enabled' => (bool) $setting->is_enabled,
-                'effective_enabled' => $platformEnabled && (bool) $setting->is_enabled,
+                'has_enabled_types' => $hasEnabledTypes,
+                'effective_enabled' => $platformEnabled
+                    && (bool) $setting->is_enabled
+                    && $hasEnabledTypes,
                 'use_custom_gateway' => (bool) $setting->use_custom_gateway,
                 'types' => $types,
             ];
@@ -108,7 +112,9 @@ class NetworkSmsSettingService
             'name' => $network->network_name,
             'status' => $network->status?->value ?? $network->status,
             'platform_sms_enabled' => $platformEnabled,
-            'effective_enabled' => $platformEnabled && (bool) $setting->is_enabled,
+            'effective_enabled' => $platformEnabled
+                && (bool) $setting->is_enabled
+                && in_array(true, $this->messageTypeSettings($setting), true),
             'is_enabled' => (bool) $setting->is_enabled,
             ...$this->messageTypeSettings($setting),
             'use_custom_gateway' => (bool) $setting->use_custom_gateway,
