@@ -254,7 +254,7 @@ final class TenantPermissionService
             || $user->role_scope !== RoleScope::NETWORK->value
             || $role?->role_key !== RoleKey::NETWORK_OWNER->value
             || $role->scope !== RoleScope::NETWORK
-            || ! $role->isActive()
+            || ! (bool) $role->status
         ) {
             return false;
         }
