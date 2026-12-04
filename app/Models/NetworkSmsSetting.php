@@ -54,7 +54,6 @@ class NetworkSmsSetting extends Model
         'notify_low_balance',
         'notify_daily_summary',
         'notify_monthly_summary',
-        'use_custom_gateway',
         'server_type',
         'base_url',
         'auth_type',
