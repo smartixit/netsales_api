@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Validation\ValidationException;
 
+/** @property int|null $pos_id */
 class VoucherPackageDiscount extends Model
 {
     use ExactDateSerialization;
