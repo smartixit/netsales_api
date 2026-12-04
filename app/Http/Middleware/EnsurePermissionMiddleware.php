@@ -61,6 +61,40 @@ class EnsurePermissionMiddleware
             return $next($request);
         }
 
+        if (str_starts_with($permission, 'sms_settings.')) {
+            $networkId = (int) ($request->route('id') ?? 0);
+
+            if ($networkId > 0) {
+                $ownsNetwork = Network::query()
+                    ->where('network_id', $networkId)
+                    ->where('owner_id', $user->user_id)
+                    ->exists();
+
+                $authorized = $ownsNetwork
+                    && $this->tenantPermissions->allowsNetwork($user, $networkId, $permission);
+            } else {
+                $ownedNetworkIds = Network::query()
+                    ->where('owner_id', $user->user_id)
+                    ->pluck('network_id');
+
+                $authorized = $ownedNetworkIds->contains(
+                    fn ($id): bool => $this->tenantPermissions->allowsNetwork(
+                        $user,
+                        (int) $id,
+                        $permission
+                    )
+                );
+            }
+
+            if (! $authorized) {
+                throw new AuthorizationException('لا تملك صلاحية إدارة إعدادات الرسائل لشبكاتك.');
+            }
+
+            $request->attributes->set('tenant_permission', $permission);
+
+            return $next($request);
+        }
+
         if (str_starts_with($permission, 'network_members.')) {
             $networkId = (int) ($request->route('networkId') ?? 0);
 
