@@ -291,7 +291,7 @@ class NetworkSmsSettingService
                     'old_values' => ['use_custom_gateway' => $previousValue],
                     'new_values' => ['use_custom_gateway' => $useCustomGateway],
                     'ip_address' => $ipAddress,
-                    'user_agent' => $userAgent,
+                    'user_agent' => $userAgent !== null ? mb_substr($userAgent, 0, 255) : null,
                     'log_date' => now(),
                 ]);
             }
