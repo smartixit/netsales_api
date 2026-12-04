@@ -42,7 +42,7 @@ class NetworkSmsSettingService
             return [
                 'network_id' => (int) $network->network_id,
                 'name' => $network->network_name,
-                'status' => $network->status?->value ?? $network->status,
+                'status' => $network->status->value,
                 'is_enabled' => (bool) $setting->is_enabled,
                 'has_enabled_types' => $hasEnabledTypes,
                 'effective_enabled' => $platformEnabled
@@ -65,6 +65,9 @@ class NetworkSmsSettingService
 
     /**
      * Toggle SMS for all networks owned by this provider atomically.
+     */
+    /**
+     * @return array{enabled: bool, updated_networks: int}
      */
     public function updateGlobal(int $ownerId, bool $enabled): array
     {
@@ -211,7 +214,7 @@ class NetworkSmsSettingService
             throw new Exception('خدمة الرسائل النصية معطّلة على مستوى المنصة.');
         }
 
-        $networkSmsSetting = $this->networkSmsSettingRepository->findByNetworkId($networkId);
+        $networkSmsSetting = $this->smsSettingRepository->findByNetworkId($networkId);
         if (! $networkSmsSetting?->is_enabled) {
             throw new Exception('فعّل الرسائل النصية لهذه الشبكة قبل اختبار البوابة.');
         }
