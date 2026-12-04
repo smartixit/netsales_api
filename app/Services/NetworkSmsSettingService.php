@@ -112,7 +112,7 @@ class NetworkSmsSettingService
         return [
             'network_id' => (int) $network->network_id,
             'name' => $network->network_name,
-            'status' => $network->status?->value ?? $network->status,
+            'status' => $network->status->value,
             'platform_sms_enabled' => $platformEnabled,
             'effective_enabled' => $platformEnabled
                 && (bool) $setting->is_enabled
