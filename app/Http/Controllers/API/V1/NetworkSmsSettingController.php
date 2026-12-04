@@ -52,7 +52,8 @@ class NetworkSmsSettingController extends BaseController
     public function updateGlobal(Request $request): JsonResponse
     {
         try {
-            $enabled = $request->boolean('enabled');
+            $validated = $request->validate(['enabled' => ['required', 'boolean']]);
+            $enabled = (bool) $validated['enabled'];
             $result = $this->smsSettingService->updateGlobal((int) $request->user()->user_id, $enabled);
 
             return $this->successResponse(
