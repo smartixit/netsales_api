@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\RoleKey;
 use App\Enums\RoleScope;
+use App\Enums\UserStatus;
 use App\Enums\NetworkStatus;
 use App\Models\Network;
 use App\Models\NetworkUser;
@@ -158,7 +159,7 @@ final class TenantPermissionService
      */
     public function mayAttemptPosPermission(User $user, string $permission): bool
     {
-        if (! $user->isActive() || $user->role_scope === RoleScope::PLATFORM->value) {
+        if ($user->status !== UserStatus::ACTIVE || $user->role_scope === RoleScope::PLATFORM->value) {
             return false;
         }
 
