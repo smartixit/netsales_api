@@ -52,6 +52,34 @@ class SMSGateGatewayResolutionTest extends TestCase
         $this->assertSame('system-token', $config['api_token']);
     }
 
+    public function test_missing_network_settings_never_authorize_the_system_gateway(): void
+    {
+        $networkSettings = $this->createMock(NetworkSmsSettingRepositoryInterface::class);
+        $networkSettings->method('findByNetworkId')
+            ->with(41)
+            ->willReturn(null);
+
+        $service = new SMSGateService(
+            customConfig: [
+                'base_url' => 'https://system-gateway.example',
+                'api_token' => 'system-token',
+            ],
+            systemSettingService: $this->createMock(SystemSettingService::class),
+            networkSmsSettingRepository: $networkSettings,
+            systemSettingRepository: $this->createMock(SystemSettingRepositoryInterface::class),
+            userRepository: $this->createMock(UserRepositoryInterface::class),
+        );
+
+        [$config, $ownerType, $ownerId] = $service->resolveGatewaySettings(
+            41,
+            SmsMessageType::RECEIPT
+        );
+
+        $this->assertNull($config);
+        $this->assertSame('none', $ownerType);
+        $this->assertNull($ownerId);
+    }
+
     public function test_network_uses_its_custom_gateway_when_explicitly_selected(): void
     {
         $service = $this->gatewayFor(new NetworkSmsSetting([
