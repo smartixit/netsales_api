@@ -31,6 +31,7 @@ final class PlatformPermissionRegistry
     ];
 
     public const PLATFORM_PERMISSION_KEYS = [
+        'sms_settings.manage_gateway',
         'networks.approve',
         'networks.reject',
         'networks.platform_edit',
