@@ -19,6 +19,16 @@ class SystemSettingSecretEncryptionTest extends TestCase
         $this->assertSame('sensitive-gateway-password', $setting->setting_value);
     }
 
+    public function test_sensitive_usernames_are_encrypted_at_rest(): void
+    {
+        $setting = new SystemSetting();
+        $setting->setting_key = 'mail_username';
+        $setting->setting_value = 'smtp-user';
+
+        $this->assertNotSame('smtp-user', $setting->getAttributes()['setting_value']);
+        $this->assertSame('smtp-user', $setting->setting_value);
+    }
+
     public function test_non_sensitive_setting_values_keep_their_original_representation(): void
     {
         $setting = new SystemSetting();
