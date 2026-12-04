@@ -104,17 +104,7 @@ jobs:
       - name: Analyze SMS settings implementation scope
         run: >-
           vendor/bin/phpstan analyse
-          app/Services/NetworkSmsSettingService.php
-          app/Services/Support/SMSGateService.php
-          app/Http/Controllers/API/V1/NetworkSmsSettingController.php
-          app/Services/TenantPermissionService.php
-          app/Services/SaleInvoiceService.php
-          app/Models/SystemSetting.php
-          app/Http/Resources/API/V1/Setting/SystemSettingResource.php
-          database/seeders/SystemSettingSeeder.php
-          tests/Unit/SMSGateGatewayResolutionTest.php
-          tests/Unit/SystemSettingSecretEncryptionTest.php
-          tests/Feature/NetworkSmsSettingsOwnershipTest.php
+          --configuration=phpstan.sms.neon
           --no-progress --memory-limit=1G --error-format=table
 
       - name: Update vulnerable Composer packages
