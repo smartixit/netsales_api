@@ -169,7 +169,6 @@ class NetworkSmsSettingService
                 'notify_low_balance',
                 'notify_daily_summary',
                 'notify_monthly_summary',
-                'use_custom_gateway',
                 'server_type',
                 'base_url',
                 'auth_type',
@@ -251,6 +250,30 @@ class NetworkSmsSettingService
         ];
     }
 
+    /**
+     * Change the selected gateway only from the PLATFORM administrative surface.
+     *
+     * @return array{network_id: int, use_custom_gateway: bool}
+     */
+    public function updateGatewayModeAsPlatformAdmin(int $networkId, bool $useCustomGateway): array
+    {
+        return DB::transaction(function () use ($networkId, $useCustomGateway): array {
+            $network = Network::query()
+                ->where('network_id', $networkId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $setting = $this->smsSettingRepository->getOrCreateForNetwork($networkId);
+            $setting->use_custom_gateway = $useCustomGateway;
+            $setting->save();
+
+            return [
+                'network_id' => (int) $network->network_id,
+                'use_custom_gateway' => (bool) $setting->use_custom_gateway,
+            ];
+        });
+    }
+
     private function ownedNetwork(int $networkId, int $ownerId, bool $lockForUpdate = false): Network
     {
         $query = Network::query()
@@ -285,7 +308,7 @@ class NetworkSmsSettingService
             'notify_low_balance' => false,
             'notify_daily_summary' => false,
             'notify_monthly_summary' => false,
-            'use_custom_gateway' => false,
+            'use_custom_gateway' => true,
             'server_type' => 'cloud',
             'base_url' => 'https://api.sms-gate.app',
             'auth_type' => 'bearer',
