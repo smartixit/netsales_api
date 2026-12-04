@@ -93,6 +93,25 @@ class SMSGateGatewayResolutionTest extends TestCase
         $this->assertNull($config['username']);
     }
 
+
+    public function test_expired_gateway_token_without_refresh_or_basic_credentials_is_rejected(): void
+    {
+        $service = $this->gatewayFor(new NetworkSmsSetting([
+            'network_id' => 41,
+            'use_custom_gateway' => true,
+        ]));
+
+        $settings = [
+            'api_token' => 'expired-token',
+            'token_expires_at' => '2000-01-01 00:00:00',
+            'refresh_token' => null,
+            'username' => null,
+            'password' => null,
+        ];
+
+        $this->assertFalse($service->ensureValidToken($settings, 'network', 41));
+    }
+
     public function test_sovereign_messages_always_use_the_system_gateway(): void
     {
         $service = $this->gatewayFor(new NetworkSmsSetting([
