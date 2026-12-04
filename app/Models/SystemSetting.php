@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Crypt;
 
 class SystemSetting extends Model
 {
@@ -53,6 +54,33 @@ class SystemSetting extends Model
     }
 
     // Accessors
+    protected function settingValue(): Attribute
+    {
+        return Attribute::make(
+            get: function (mixed $value): mixed {
+                if (! $this->isSensitiveSettingKey() || ! is_string($value) || $value === '') {
+                    return $value;
+                }
+
+                return Crypt::decryptString($value);
+            },
+            set: function (mixed $value): mixed {
+                if (! $this->isSensitiveSettingKey() || ! is_string($value) || $value === '') {
+                    return $value;
+                }
+
+                return Crypt::encryptString($value);
+            }
+        );
+    }
+
+    private function isSensitiveSettingKey(): bool
+    {
+        $key = (string) ($this->attributes['setting_key'] ?? '');
+
+        return preg_match('/password|token|secret|api[_-]?key|device[_-]?id/i', $key) === 1;
+    }
+
     protected function typedValue(): Attribute
     {
         return Attribute::make(
