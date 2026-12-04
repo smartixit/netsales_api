@@ -289,6 +289,7 @@ class PermissionSeeder extends Seeder
                 'update_global' => 'تفعيل الرسائل لجميع شبكات المزود',
                 'update_network' => 'تعديل إعدادات SMS لشبكة',
                 'test_network' => 'اختبار بوابة SMS لشبكة',
+                'manage_gateway' => 'تحديد بوابة الرسائل المعتمدة للشبكة من المنصة',
             ],
             'scheduled_tasks' => [
                 'view' => 'عرض سجلات المهام المجدولة',
