@@ -76,13 +76,8 @@ class EnsurePermissionMiddleware
                 $ownsAnyNetwork = Network::query()
                     ->where('owner_id', $user->user_id)
                     ->exists();
-                $roleHasPermission = $user->role?->role_key === \App\Enums\RoleKey::NETWORK_OWNER->value
-                    && $user->role->scope === \App\Enums\RoleScope::NETWORK
-                    && (bool) $user->role->status
-                    && $user->role->permissions()
-                        ->where('permission_key', $permission)
-                        ->where('status', true)
-                        ->exists();
+                $roleHasPermission = $this->tenantPermissions
+                    ->allowsNetworkOwnerPermission($user, $permission);
 
                 // A provider with no networks may still open the overview and see its empty state.
                 $authorized = $roleHasPermission
