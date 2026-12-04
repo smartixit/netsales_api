@@ -76,9 +76,7 @@ class EnsurePermissionMiddleware
                 $roleHasPermission = $this->tenantPermissions
                     ->allowsNetworkOwnerPermission($user, $permission);
 
-                // A provider with no networks may still open the overview and see its empty state.
-                $authorized = $roleHasPermission
-                    && ($permission === 'sms_settings.view' || $ownsAnyNetwork);
+                $authorized = $roleHasPermission && $ownsAnyNetwork;
             }
 
             if (! $authorized) {
