@@ -247,7 +247,7 @@ class ExpenseService
                             (float) $diff,
                             $balanceAfter,
                             'تسوية زيادة مصروف',
-                                        SmsMessageType::EXPENSE
+                            SmsMessageType::EXPENSE
                         );
                     } else {
                         // انخفاض في المصروف -> استرداد وإيداع الفائض في المحفظة
@@ -269,7 +269,7 @@ class ExpenseService
                             (float) $refund,
                             $balanceAfter,
                             'تسوية استرداد مصروف',
-                SmsMessageType::EXPENSE
+                            SmsMessageType::EXPENSE
                         );
                     }
                 }
@@ -432,7 +432,7 @@ class ExpenseService
                             $amount,
                             $balanceAfter,
                             'استرداد حذف نهائي لمصروف',
-                SmsMessageType::EXPENSE
+                            SmsMessageType::EXPENSE
                         );
                     }
                 }
