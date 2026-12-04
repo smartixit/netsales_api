@@ -101,7 +101,6 @@ class NetworkSmsSettingService
 
         [$effectiveGateway] = $this->smsGateService->resolveGatewaySettings(
             $networkId,
-            false,
             SmsMessageType::RECEIPT
         );
 
