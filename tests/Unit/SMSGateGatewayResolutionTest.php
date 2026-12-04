@@ -1,0 +1,118 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Enums\SmsMessageType;
+use App\Interfaces\NetworkSmsSettingRepositoryInterface;
+use App\Interfaces\SystemSettingRepositoryInterface;
+use App\Interfaces\UserRepositoryInterface;
+use App\Models\NetworkSmsSetting;
+use App\Services\Support\SMSGateService;
+use App\Services\SystemSettingService;
+use Mockery;
+use Tests\TestCase;
+
+class SMSGateGatewayResolutionTest extends TestCase
+{
+    private function gatewayFor(NetworkSmsSetting $setting): SMSGateService
+    {
+        $networkSettings = Mockery::mock(NetworkSmsSettingRepositoryInterface::class);
+        $networkSettings->shouldReceive('findByNetworkId')
+            ->with(41)
+            ->andReturn($setting);
+
+        return new SMSGateService(
+            customConfig: [
+                'server_type' => 'cloud',
+                'base_url' => 'https://system-gateway.example',
+                'auth_type' => 'bearer',
+                'api_token' => 'system-token',
+            ],
+            systemSettingService: Mockery::mock(SystemSettingService::class),
+            networkSmsSettingRepository: $networkSettings,
+            systemSettingRepository: Mockery::mock(SystemSettingRepositoryInterface::class),
+            userRepository: Mockery::mock(UserRepositoryInterface::class),
+        );
+    }
+
+    public function test_network_uses_system_gateway_when_custom_gateway_is_disabled(): void
+    {
+        $service = $this->gatewayFor(new NetworkSmsSetting([
+            'network_id' => 41,
+            'use_custom_gateway' => false,
+        ]));
+
+        [$config, $ownerType, $ownerId] = $service->resolveGatewaySettings(
+            41,
+            false,
+            SmsMessageType::RECEIPT
+        );
+
+        $this->assertSame('system', $ownerType);
+        $this->assertNull($ownerId);
+        $this->assertSame('https://system-gateway.example', $config['base_url']);
+        $this->assertSame('system-token', $config['api_token']);
+    }
+
+    public function test_network_uses_its_custom_gateway_when_explicitly_selected(): void
+    {
+        $service = $this->gatewayFor(new NetworkSmsSetting([
+            'network_id' => 41,
+            'use_custom_gateway' => true,
+            'base_url' => 'https://network-gateway.example',
+            'username' => 'network-user',
+            'password' => 'network-password',
+        ]));
+
+        [$config, $ownerType, $ownerId] = $service->resolveGatewaySettings(
+            41,
+            false,
+            SmsMessageType::RECEIPT
+        );
+
+        $this->assertSame('network', $ownerType);
+        $this->assertSame(41, $ownerId);
+        $this->assertSame('https://network-gateway.example', $config['base_url']);
+        $this->assertSame('network-user', $config['username']);
+        $this->assertSame('network-password', $config['password']);
+    }
+
+    public function test_selected_but_unconfigured_custom_gateway_never_falls_back_to_system(): void
+    {
+        $service = $this->gatewayFor(new NetworkSmsSetting([
+            'network_id' => 41,
+            'use_custom_gateway' => true,
+        ]));
+
+        [$config, $ownerType, $ownerId] = $service->resolveGatewaySettings(
+            41,
+            false,
+            SmsMessageType::RECEIPT
+        );
+
+        $this->assertSame('network', $ownerType);
+        $this->assertSame(41, $ownerId);
+        $this->assertSame('https://api.sms-gate.app', $config['base_url']);
+        $this->assertNull($config['api_token']);
+        $this->assertNull($config['username']);
+    }
+
+    public function test_sovereign_messages_always_use_the_system_gateway(): void
+    {
+        $service = $this->gatewayFor(new NetworkSmsSetting([
+            'network_id' => 41,
+            'use_custom_gateway' => true,
+            'base_url' => 'https://network-gateway.example',
+        ]));
+
+        [$config, $ownerType, $ownerId] = $service->resolveGatewaySettings(
+            41,
+            false,
+            SmsMessageType::OTP
+        );
+
+        $this->assertSame('system', $ownerType);
+        $this->assertNull($ownerId);
+        $this->assertSame('https://system-gateway.example', $config['base_url']);
+    }
+}
