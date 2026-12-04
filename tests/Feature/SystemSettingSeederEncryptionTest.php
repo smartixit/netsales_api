@@ -17,7 +17,7 @@ class SystemSettingSeederEncryptionTest extends TestCase
     {
         $this->seed(SystemSettingSeeder::class);
 
-        foreach (['smsgate_username', 'smsgate_password', 'smsgate_device_id'] as $key) {
+        foreach (['smsgate_username', 'smsgate_password', 'smsgate_device_id', 'mail_username', 'mail_password', 'google_drive_client_secret'] as $key) {
             $storedValue = DB::table('system_settings')
                 ->where('setting_key', $key)
                 ->value('setting_value');
