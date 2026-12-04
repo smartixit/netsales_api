@@ -205,8 +205,15 @@ class SMSGateService
             return false;
         }
 
-        // 3. ضمان توكن Bearer صالح دائماً وتجديده عبر Refresh Token أو Basic Auth
-        $this->ensureValidToken($effectiveConfig, $tokenOwnerType, $tokenOwnerId);
+        // 3. ضمان توكن Bearer صالح دائماً؛ فشل التجديد يمنع الإرسال ولا يبدّل البوابة.
+        if (! $this->ensureValidToken($effectiveConfig, $tokenOwnerType, $tokenOwnerId)) {
+            Log::error('SMSGate Send Blocked: Selected gateway credentials are missing, expired, or invalid.', [
+                'network_id' => $recipientId,
+                'gateway_owner_type' => $tokenOwnerType,
+            ]);
+
+            return false;
+        }
 
         $baseUrl = $this->cleanBaseUrl($effectiveConfig['base_url'] ?? null);
         $token = $effectiveConfig['api_token'] ?? '';
@@ -323,19 +330,17 @@ class SMSGateService
      * التحقق من سريان توكن الـ Bearer وتجديده تلقائياً عند انتهائه.
      */
     /** @param array<string, mixed> $settings */
-    public function ensureValidToken(array &$settings, string $tokenOwnerType = 'system', ?int $tokenOwnerId = null): void
+    public function ensureValidToken(array &$settings, string $tokenOwnerType = 'system', ?int $tokenOwnerId = null): bool
     {
         $token = $settings['api_token'] ?? null;
         $expiresAt = $settings['token_expires_at'] ?? null;
 
-        // إذا كان التوكن موجوداً وتاريخ انتهائه في المستقبل، نستمر مباشرة
-        if ($token && $expiresAt && strtotime($expiresAt) > time()) {
-            return;
+        if ($token && empty($expiresAt)) {
+            return true;
         }
 
-        // إذا كان التوكن موجوداً ولكن لا يوجد تاريخ انتهاء محدد، نعتبره صالحاً
-        if ($token && empty($expiresAt)) {
-            return;
+        if ($token && is_string($expiresAt) && strtotime($expiresAt) > time()) {
+            return true;
         }
 
         Log::info("SMSGate Bearer Token expired or missing. Attempting refresh for {$tokenOwnerType}...", [
@@ -343,6 +348,16 @@ class SMSGateService
         ]);
 
         $this->refreshToken($settings, $tokenOwnerType, $tokenOwnerId);
+
+        $refreshedToken = $settings['api_token'] ?? null;
+        $refreshedExpiry = $settings['token_expires_at'] ?? null;
+
+        if (! $refreshedToken) {
+            return false;
+        }
+
+        return empty($refreshedExpiry)
+            || (is_string($refreshedExpiry) && strtotime($refreshedExpiry) > time());
     }
 
     /**
