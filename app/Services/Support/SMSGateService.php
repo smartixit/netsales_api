@@ -137,11 +137,11 @@ class SMSGateService
         int $priority = 0,
         int $ttl = 1440,
         ?int $recipientId = null,
-        bool $bypassPolicy = false,
+        bool $bypassMessageTypePolicy = false,
         SmsMessageType|string|null $messageType = null
     ): bool {
         // 0. فحص سياسة التفعيل: المفتاح العام ثم مفاتيح الشبكة والنوع المحدد
-        if (! $bypassPolicy && ! $this->smsAllowedFor($recipientId, $messageType)) {
+        if (! $this->smsAllowedFor($recipientId, $messageType, $bypassMessageTypePolicy)) {
             Log::info('SMSGate Send Blocked: SMS disabled by policy.', [
                 'network_id' => $recipientId,
                 'message_type' => $messageType,
