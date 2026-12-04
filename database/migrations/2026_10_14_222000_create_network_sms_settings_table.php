@@ -28,7 +28,7 @@ return new class extends Migration
             $table->boolean('notify_monthly_summary')->default(false);     // إرسال التقرير المالي الختامي الشهري للشبكة
 
             // وضع البوابة: false = استخدام بوابة النظام العامة، true = بوابة خاصة بالشبكة
-            $table->boolean('use_custom_gateway')->default(false);
+            $table->boolean('use_custom_gateway')->default(true);
 
             // إعدادات بوابة SMSGate الخاصة بالشبكة
             $table->string('server_type', 20)->default('cloud');
