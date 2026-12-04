@@ -21,7 +21,7 @@ class SystemSettingResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        $isSensitive = preg_match('/(password|token|secret|api[_-]?key|device[_-]?id)/i', (string) $this->setting_key) === 1;
+        $isSensitive = preg_match('/(password|username|token|secret|api[_-]?key|device[_-]?id)/i', (string) $this->setting_key) === 1;
 
         return [
             'setting_id' => $this->setting_id,
