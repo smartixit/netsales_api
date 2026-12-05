@@ -249,6 +249,7 @@ class WalletSystemTest extends TestCase
         $networkWallet = NetworkWallet::create([
             'network_id' => $this->network->network_id,
             'wallet_balance' => 2500.00,
+            'currency_code' => 'YER',
             'status' => true,
         ]);
         $networkStatement = 'Treasury Search Marker '.uniqid();
