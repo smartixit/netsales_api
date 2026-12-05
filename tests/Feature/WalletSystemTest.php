@@ -6,6 +6,7 @@ use App\Enums\NetworkStatus;
 use App\Enums\PosStatus;
 use App\Enums\RoleScope;
 use App\Enums\UserStatus;
+use App\Enums\WalletOperationType;
 use App\Jobs\SendSmsNotificationJob;
 use App\Models\Network;
 use App\Models\NetworkPos;
@@ -15,6 +16,7 @@ use App\Models\PosWallet;
 use App\Models\User;
 use App\Models\UserDevice;
 use App\Models\UserSession;
+use App\Repositories\NetworkWalletLogRepository;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Queue;
@@ -212,4 +214,64 @@ class WalletSystemTest extends TestCase
             return $job->phoneNumbers === $this->pos->pos_phone_number && $job->message === $expectedPaymentMsg;
         });
     }
+
+    public function test_wallet_ledger_search_matches_statement_log_id_and_creator_for_both_wallet_types(): void
+    {
+        $posWallet = PosWallet::create([
+            'network_id' => $this->network->network_id,
+            'pos_id' => $this->pos->pos_id,
+            'wallet_balance' => 2000.00,
+            'status' => true,
+        ]);
+
+        $statement = 'Ledger Search Marker '.uniqid();
+        $depositResponse = $this->withHeaders($this->headers)
+            ->postJson("/api/v1/pos-wallets/{$posWallet->wallet_id}/deposit", [
+                'amount' => 250.00,
+                'statement' => $statement,
+            ]);
+
+        $depositResponse->assertOk();
+        $posLogId = (int) $depositResponse->json('data.log.log_id');
+
+        foreach ([$statement, (string) $posLogId, $this->user->user_full_name] as $search) {
+            $response = $this->withHeaders($this->headers)
+                ->getJson("/api/v1/pos-wallets/{$posWallet->wallet_id}/logs?".http_build_query([
+                    'search' => $search,
+                    'per_page' => 15,
+                ]));
+
+            $response->assertOk()
+                ->assertJsonPath('data.0.log_id', $posLogId)
+                ->assertJsonPath('data.0.created_by_user.user_full_name', $this->user->user_full_name);
+        }
+
+        $networkWallet = NetworkWallet::create([
+            'network_id' => $this->network->network_id,
+            'wallet_balance' => 2500.00,
+            'currency_code' => 'YER',
+            'status' => true,
+        ]);
+        $networkStatement = 'Treasury Search Marker '.uniqid();
+        $networkLog = app(NetworkWalletLogRepository::class)->createLog(
+            $networkWallet->wallet_id,
+            WalletOperationType::DEPOSIT,
+            350.00,
+            $networkStatement,
+            $this->user->user_id
+        );
+
+        foreach ([$networkStatement, (string) $networkLog->log_id, $this->user->user_full_name] as $search) {
+            $response = $this->withHeaders($this->headers)
+                ->getJson("/api/v1/network-wallets/{$networkWallet->wallet_id}/logs?".http_build_query([
+                    'search' => $search,
+                    'per_page' => 15,
+                ]));
+
+            $response->assertOk()
+                ->assertJsonPath('data.0.log_id', $networkLog->log_id)
+                ->assertJsonPath('data.0.created_by_user.user_full_name', $this->user->user_full_name);
+        }
+    }
+
 }
