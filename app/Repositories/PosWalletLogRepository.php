@@ -57,12 +57,16 @@ class PosWalletLogRepository extends BaseRepository implements PosWalletLogRepos
         }
 
         if (! empty($filters['search'])) {
-            $search = $filters['search'];
+            $search = trim((string) $filters['search']);
             $query->where(function ($q) use ($search) {
                 $q->where('log_statement', 'like', "%{$search}%")
-                    ->orWhereHas('wallet', function ($wq) use ($search) {
-                        $wq->where('wallet_uuid', 'like', "%{$search}%");
+                    ->orWhereHas('createdBy', function ($userQuery) use ($search) {
+                        $userQuery->where('user_full_name', 'like', "%{$search}%");
                     });
+
+                if (ctype_digit($search)) {
+                    $q->orWhere('log_id', (int) $search);
+                }
             });
         }
 
