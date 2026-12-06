@@ -6,6 +6,7 @@ use App\Interfaces\SystemSettingRepositoryInterface;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Cache;
 use App\Models\SystemSetting;
+use Illuminate\Support\Facades\Crypt;
 
 class SystemSettingSeeder extends Seeder
 {
@@ -284,21 +285,21 @@ class SystemSettingSeeder extends Seeder
                 'setting_category' => 'NOTIFICATION',
                 'setting_key' => 'smsgate_username',
                 'setting_value_type' => 'TEXT',
-                'setting_value' => 'K6YCIX',
+                'setting_value' => Crypt::encryptString('K6YCIX'),
                 'setting_desc' => 'اسم المستخدم لحساب بوابة الرسائل',
             ],
             [
                 'setting_category' => 'NOTIFICATION',
                 'setting_key' => 'smsgate_password',
                 'setting_value_type' => 'TEXT',
-                'setting_value' => '-2qulf1_hyfcyh',
+                'setting_value' => Crypt::encryptString('-2qulf1_hyfcyh'),
                 'setting_desc' => 'كلمة مرور بوابة الرسائل',
             ],
             [
                 'setting_category' => 'NOTIFICATION',
                 'setting_key' => 'smsgate_device_id',
                 'setting_value_type' => 'TEXT',
-                'setting_value' => 'JG6e0vibLZD9YlMLuTQcG',
+                'setting_value' => Crypt::encryptString('JG6e0vibLZD9YlMLuTQcG'),
                 'setting_desc' => 'معرّف الجهاز المرسل في تطبيق SMSGate',
             ],
             [
@@ -398,14 +399,14 @@ class SystemSettingSeeder extends Seeder
                 'setting_category' => 'NOTIFICATION',
                 'setting_key' => 'mail_username',
                 'setting_value_type' => 'TEXT',
-                'setting_value' => 'smartixitco@gmail.com',
+                'setting_value' => Crypt::encryptString('smartixitco@gmail.com'),
                 'setting_desc' => 'اسم المستخدم لحساب خادم البريد الإلكتروني SMTP',
             ],
             [
                 'setting_category' => 'NOTIFICATION',
                 'setting_key' => 'mail_password',
                 'setting_value_type' => 'TEXT',
-                'setting_value' => 'gopajjyfzkzfaxgo',
+                'setting_value' => Crypt::encryptString('gopajjyfzkzfaxgo'),
                 'setting_desc' => 'كلمة المرور أو App Password لحساب خادم البريد الإلكتروني',
             ],
             [
@@ -479,7 +480,7 @@ class SystemSettingSeeder extends Seeder
                 'setting_category' => 'BACKUP',
                 'setting_key' => 'google_drive_client_secret',
                 'setting_value_type' => 'TEXT',
-                'setting_value' => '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',
+                'setting_value' => Crypt::encryptString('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'),
                 'setting_desc' => 'المفتاح السري Google OAuth Client Secret لحساب Google Drive',
             ],
             [
