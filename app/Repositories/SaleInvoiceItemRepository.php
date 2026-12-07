@@ -44,6 +44,7 @@ class SaleInvoiceItemRepository extends BaseRepository implements SaleInvoiceIte
                 'voucher_price' => (float) $item['voucher_price'],
                 'voucher_count' => (int) $item['voucher_count'],
                 'item_discount' => (float) ($item['item_discount'] ?? 0.0),
+                'is_custom_discount' => $item['is_custom_discount'] ?? null,
                 'item_total_amount' => (float) $item['item_total_amount'],
                 'created_at' => $timestamp,
                 'updated_at' => $timestamp,
