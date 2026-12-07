@@ -164,6 +164,9 @@ class RequestService
                 $discountData = $this->voucherPackageDiscountService->getEffectiveDiscount($networkId, $posId, $packageId);
                 $cashDiscount = (float) ($discountData['discount_cash'] ?? 0.0);
                 $creditDiscount = (float) ($discountData['discount_credit'] ?? 0.0);
+                $isCustomDiscount = isset($discountData['is_custom'])
+                    ? (bool) $discountData['is_custom']
+                    : null;
                 $snapshotToken = $item['pricing_snapshot_token'] ?? null;
                 if (! is_string($snapshotToken) || $snapshotToken === '') {
                     throw ValidationException::withMessages([
@@ -186,6 +189,7 @@ class RequestService
                     'voucher_price' => $voucherPrice,
                     'voucher_count' => $count,
                     'item_discount' => $discountPercent,
+                    'is_custom_discount' => $isCustomDiscount,
                     'item_cash_discount' => $cashDiscount,
                     'item_credit_discount' => $creditDiscount,
                 ]);
@@ -200,6 +204,7 @@ class RequestService
                     'item_discount' => $discountPercent,
                     'item_cash_discount' => $cashDiscount,
                     'item_credit_discount' => $creditDiscount,
+                    'is_custom_discount' => $isCustomDiscount,
                     'item_total_amount' => $lineTotal,
                 ];
             }
@@ -294,15 +299,21 @@ class RequestService
                     // SECURITY: use catalog price & server effective discount (ignore client inputs)
                     $voucherPrice = (float) $package->package_voucher_price;
                     $discountData = $this->voucherPackageDiscountService->getEffectiveDiscount($networkId, $posId, $packageId);
-                    $discountPercent = $saleType->isCash()
-                        ? (float) ($discountData['discount_cash'] ?? 0.0)
-                        : (float) ($discountData['discount_credit'] ?? 0.0);
+                    $cashDiscount = (float) ($discountData['discount_cash'] ?? 0.0);
+                    $creditDiscount = (float) ($discountData['discount_credit'] ?? 0.0);
+                    $discountPercent = $saleType->isCash() ? $cashDiscount : $creditDiscount;
+                    $isCustomDiscount = isset($discountData['is_custom'])
+                        ? (bool) $discountData['is_custom']
+                        : null;
 
                     $itemModel = new RequestItem([
                         'package_id' => $packageId,
                         'voucher_price' => $voucherPrice,
                         'voucher_count' => $count,
                         'item_discount' => $discountPercent,
+                        'item_cash_discount' => $cashDiscount,
+                        'item_credit_discount' => $creditDiscount,
+                        'is_custom_discount' => $isCustomDiscount,
                     ]);
                     $lineTotal = $itemModel->calculateLineTotal();
 
@@ -313,6 +324,9 @@ class RequestService
                         'voucher_price' => $voucherPrice,
                         'voucher_count' => $count,
                         'item_discount' => $discountPercent,
+                        'item_cash_discount' => $cashDiscount,
+                        'item_credit_discount' => $creditDiscount,
+                        'is_custom_discount' => $isCustomDiscount,
                         'item_total_amount' => $lineTotal,
                     ];
                 }
