@@ -27,6 +27,7 @@ class SaleInvoiceItemResource extends JsonResource
             'voucher_price' => (float) $this->voucher_price,
             'voucher_count' => (int) $this->voucher_count,
             'item_discount' => (float) $this->item_discount,
+            'is_custom_discount' => $this->is_custom_discount,
             'item_total_amount' => (float) $this->item_total_amount,
             'created_at' => $this->created_at ? Carbon::parse($this->created_at)->toDateTimeString() : null,
             'updated_at' => $this->updated_at ? Carbon::parse($this->updated_at)->toDateTimeString() : null,
