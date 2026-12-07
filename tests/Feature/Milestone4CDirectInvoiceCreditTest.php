@@ -23,6 +23,7 @@ use App\Models\User;
 use App\Models\UserDevice;
 use App\Models\UserSession;
 use App\Models\VoucherPackage;
+use App\Models\VoucherPackageDiscount;
 use App\Services\SaleInvoiceService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Artisan;
@@ -148,6 +149,45 @@ class Milestone4CDirectInvoiceCreditTest extends TestCase
             'X-Device-Uuid' => $deviceUuid,
             'X-Bypass-Encryption' => 'true',
         ];
+    }
+
+    public function test_direct_invoice_item_retains_custom_discount_origin_at_creation_time(): void
+    {
+        VoucherPackageDiscount::create([
+            'network_id' => $this->network->network_id,
+            'pos_id' => $this->pos->pos_id,
+            'package_id' => $this->package->package_id,
+            'created_by' => $this->networkOwner->user_id,
+            'discount_cash' => 18.00,
+            'discount_credit' => 14.00,
+            'status' => true,
+        ]);
+
+        $request = StoreSaleInvoiceRequest::create('/api/v1/sale-invoices', 'POST', [
+            'network_id' => $this->network->network_id,
+            'pos_id' => $this->pos->pos_id,
+            'sale_type' => SaleType::CASH->value,
+            'items' => [
+                [
+                    'package_id' => $this->package->package_id,
+                    'voucher_count' => 2,
+                ],
+            ],
+        ]);
+        $request->setUserResolver(fn () => $this->networkOwner);
+
+        $invoice = app(SaleInvoiceService::class)->createDirectInvoice(
+            $request,
+            $this->networkOwner->user_id,
+        );
+
+        $invoice->load('items');
+        $this->assertTrue($invoice->items->sole()->is_custom_discount);
+        $this->assertDatabaseHas('sale_invoice_items', [
+            'invoice_id' => $invoice->invoice_id,
+            'package_id' => $this->package->package_id,
+            'is_custom_discount' => true,
+        ]);
     }
 
     /**
