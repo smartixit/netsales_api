@@ -153,7 +153,7 @@ class Milestone4CDirectInvoiceCreditTest extends TestCase
 
     public function test_direct_invoice_item_retains_custom_discount_origin_at_creation_time(): void
     {
-        VoucherPackageDiscount::create([
+        $customDiscount = VoucherPackageDiscount::create([
             'network_id' => $this->network->network_id,
             'pos_id' => $this->pos->pos_id,
             'package_id' => $this->package->package_id,
@@ -163,31 +163,37 @@ class Milestone4CDirectInvoiceCreditTest extends TestCase
             'status' => true,
         ]);
 
-        $request = StoreSaleInvoiceRequest::create('/api/v1/sale-invoices', 'POST', [
-            'network_id' => $this->network->network_id,
-            'pos_id' => $this->pos->pos_id,
-            'sale_type' => SaleType::CASH->value,
-            'items' => [
-                [
-                    'package_id' => $this->package->package_id,
-                    'voucher_count' => 2,
+        try {
+            $request = StoreSaleInvoiceRequest::create('/api/v1/sale-invoices', 'POST', [
+                'network_id' => $this->network->network_id,
+                'pos_id' => $this->pos->pos_id,
+                'sale_type' => SaleType::CASH->value,
+                'items' => [
+                    [
+                        'package_id' => $this->package->package_id,
+                        'voucher_count' => 2,
+                    ],
                 ],
-            ],
-        ]);
-        $request->setUserResolver(fn () => $this->networkOwner);
+            ]);
+            $request->setUserResolver(fn () => $this->networkOwner);
 
-        $invoice = app(SaleInvoiceService::class)->createDirectInvoice(
-            $request,
-            $this->networkOwner->user_id,
-        );
+            $invoice = app(SaleInvoiceService::class)->createDirectInvoice(
+                $request,
+                $this->networkOwner->user_id,
+            );
 
-        $invoice->load('items');
-        $this->assertTrue($invoice->items->sole()->is_custom_discount);
-        $this->assertDatabaseHas('sale_invoice_items', [
-            'invoice_id' => $invoice->invoice_id,
-            'package_id' => $this->package->package_id,
-            'is_custom_discount' => true,
-        ]);
+            $invoice->load('items');
+            $this->assertTrue($invoice->items->sole()->is_custom_discount);
+            $this->assertDatabaseHas('sale_invoice_items', [
+                'invoice_id' => $invoice->invoice_id,
+                'package_id' => $this->package->package_id,
+                'is_custom_discount' => true,
+            ]);
+        } finally {
+            // This legacy test class does not wrap each test in DatabaseTransactions.
+            // Remove the fixture so global count assertions in later tests stay isolated.
+            $customDiscount->forceDelete();
+        }
     }
 
     /**
