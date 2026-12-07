@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\SmsMessageType;
 use App\Enums\WalletOperationType;
+use App\Helpers\AmountFormatter;
 use App\Http\Requests\API\V1\Expense\StoreExpenseItemRequest;
 use App\Http\Requests\API\V1\Expense\StoreExpenseRequest;
 use App\Http\Requests\API\V1\Expense\UpdateExpenseRequest;
@@ -315,6 +316,7 @@ class ExpenseService
 
             // تسوية مالية: استرجاع كامل مبلغ المصروف لمحفظة الشبكة عند الإلغاء أو الحذف
             $amount = (float) $expense->expense_total_amount;
+            $formattedAmount=AmountFormatter::format($amount);
             if ($amount > 0) {
                 $networkWallet = $this->networkWalletRepository->findByNetworkId($expense->network_id, true);
                 if ($networkWallet) {
@@ -322,20 +324,22 @@ class ExpenseService
                     $this->networkWalletRepository->incrementBalance($networkWallet->wallet_id, $amount);
                     $networkWallet->refresh();
                     $balanceAfter = (float) $networkWallet->wallet_balance;
+                    
+                    $formattedBalanceAfter= AmountFormatter::format($balanceAfter);
 
                     $this->networkWalletLogRepository->createLog(
                         $networkWallet->wallet_id,
                         WalletOperationType::DEPOSIT,
                         $amount,
-                        "استرداد إلغاء/حذف مصروف تشغيلي (#{$expense->expense_uuid}) - الرصيد بعد الاسترداد: ({$balanceAfter})",
+                        "استرداد إلغاء/حذف مصروف تشغيلي (#{$expense->expense_uuid}) - الرصيد بعد الاسترداد: ({$formattedBalanceAfter})",
                         $userId
                     );
 
                     $this->networkWalletService->sendWalletSms(
                         $networkWallet,
                         'receipt',
-                        $amount,
-                        $balanceAfter,
+                        $formattedAmount,
+                        $formattedBalanceAfter,
                         'استرداد حذف مصروف',
                         SmsMessageType::EXPENSE
                     );
