@@ -316,7 +316,6 @@ class ExpenseService
 
             // تسوية مالية: استرجاع كامل مبلغ المصروف لمحفظة الشبكة عند الإلغاء أو الحذف
             $amount = (float) $expense->expense_total_amount;
-            $formattedAmount=AmountFormatter::format($amount);
             if ($amount > 0) {
                 $networkWallet = $this->networkWalletRepository->findByNetworkId($expense->network_id, true);
                 if ($networkWallet) {
@@ -338,8 +337,8 @@ class ExpenseService
                     $this->networkWalletService->sendWalletSms(
                         $networkWallet,
                         'receipt',
-                        $formattedAmount,
-                        $formattedBalanceAfter,
+                        $amount,
+                        $balanceAfter,
                         'استرداد حذف مصروف',
                         SmsMessageType::EXPENSE
                     );
