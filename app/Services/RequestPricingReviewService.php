@@ -162,6 +162,7 @@ class RequestPricingReviewService
      *     package: VoucherPackage,
      *     voucher_price: float,
      *     item_discount: float,
+     *     is_custom_discount: ?bool,
      *     source: string,
      *     pricing_token: ?string,
      *     original_voucher_count: ?int
