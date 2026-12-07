@@ -448,3 +448,16 @@ The `session.auth` middleware returns a stable top-level `code` and matching `X-
 | 401 | `SESSION_INVALID` | Supplied session is expired, revoked, unknown, or bound to a different device | Terminal for the matching local session generation |
 
 Unknown, expired, revoked, and device-mismatched tokens deliberately share `SESSION_INVALID` so the API does not disclose whether a presented token exists in persistent storage. Account, tenant, and device policy denials remain HTTP 403 and are not session-expiration signals.
+
+
+## Transaction discount-origin contract
+
+Request-item and sale-invoice-item resources expose the nullable boolean `is_custom_discount`:
+
+- `true`: the line's discount was supplied by an effective POS-specific discount record at the time the line was priced.
+- `false`: the line used the package's default discount.
+- `null`: the transaction predates origin tracking, or its source cannot be established reliably. Clients must display a neutral “discount recorded / source unavailable” label and must not infer a contractual/default source from the current package configuration.
+
+Laravel persists this value on `request_items` and `sale_invoice_items` when creating or replacing lines. Direct invoices capture it from the effective-discount result. Request-review preview tokens sign the origin together with the frozen price and rate; approving a reviewed request uses the signed origin and must not re-query the current discount source. Invoice lines generated from requests inherit the origin persisted on the request line.
+
+The field is descriptive metadata only. It does not change the discount rate, line total, invoice total, paid/remaining amounts, wallet settlement, or authorization rules. Existing rows remain `NULL`; no retrospective backfill from current package/discount configuration is permitted because the configuration may have changed since the document was created.
