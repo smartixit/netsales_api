@@ -185,6 +185,7 @@ class SaleInvoiceService
                     $package = $pricing['package'];
                     $voucherPrice = (float) $pricing['voucher_price'];
                     $itemDiscount = (float) $pricing['item_discount'];
+                    $isCustomDiscount = $pricing['is_custom_discount'];
                 } else {
                     /** @var RequestItem $item */
                     $package = $item->voucherPackage ?? $this->voucherPackageRepository->findById($item->package_id);
@@ -193,6 +194,7 @@ class SaleInvoiceService
                     // الاحتفاظ بالأسعار والخصومات الملتقطة عند إنشاء الطلب الأصلي
                     $voucherPrice = (float) (($item->voucher_price ?? 0) > 0 ? $item->voucher_price : $package->package_voucher_price);
                     $itemDiscount = (float) ($item->item_discount ?? 0.0);
+                    $isCustomDiscount = $item->is_custom_discount;
                 }
 
                 $itemModel = new SaleInvoiceItem([
@@ -200,6 +202,7 @@ class SaleInvoiceService
                     'voucher_price' => $voucherPrice,
                     'voucher_count' => $voucherCount,
                     'item_discount' => $itemDiscount,
+                    'is_custom_discount' => $isCustomDiscount,
                 ]);
                 $netAmountMinor = $itemModel->calculateLineTotalMinor();
                 $netAmount = (float) DecimalAmount::fromMinorUnits($netAmountMinor);
@@ -210,6 +213,7 @@ class SaleInvoiceService
                     'voucher_price' => $voucherPrice,
                     'voucher_count' => $voucherCount,
                     'item_discount' => $itemDiscount,
+                    'is_custom_discount' => $isCustomDiscount,
                     'item_total_amount' => $netAmount,
                 ];
             }
@@ -515,12 +519,16 @@ class SaleInvoiceService
                 $discount = $saleType === SaleType::CASH
                     ? $discountData['discount_cash']
                     : $discountData['discount_credit'];
+                $isCustomDiscount = isset($discountData['is_custom'])
+                    ? (bool) $discountData['is_custom']
+                    : null;
 
                 $invoiceItemModel = new SaleInvoiceItem([
                     'package_id' => $package->package_id,
                     'voucher_price' => $price,
                     'voucher_count' => $count,
                     'item_discount' => $discount,
+                    'is_custom_discount' => $isCustomDiscount,
                 ]);
                 $lineTotalMinor = $invoiceItemModel->calculateLineTotalMinor();
                 $lineTotal = (float) DecimalAmount::fromMinorUnits($lineTotalMinor);
@@ -532,6 +540,7 @@ class SaleInvoiceService
                     'voucher_price' => $price,
                     'voucher_count' => $count,
                     'item_discount' => $discount,
+                    'is_custom_discount' => $isCustomDiscount,
                     'item_total_amount' => $lineTotal,
                 ];
             }

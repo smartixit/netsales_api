@@ -36,7 +36,8 @@ class RequestPricingReviewService
         int $packageId,
         SaleType $saleType,
         float $price,
-        float $discount
+        float $discount,
+        ?bool $isCustomDiscount = null
     ): string {
         $payload = [
             'v' => 1,
@@ -47,6 +48,7 @@ class RequestPricingReviewService
             'st' => $saleType->value,
             'pr' => round($price, 2),
             'dc' => round($discount, 2),
+            'ic' => $isCustomDiscount,
             'ts' => now('Asia/Aden')->timestamp,
         ];
 
@@ -61,7 +63,7 @@ class RequestPricingReviewService
      * التحقق من صحة وبصمة رمز التسعير المجمد للباقة المضافة أثناء المراجعة.
      * يتحقق قطيعاً من سلامة التوقيع، عدم التلاعب، ومطابقة سياق الطلب ونمط البيع، وعدم انتهاء الصلاحية، ورفض تواريخ المستقبل.
      *
-     * @return array{price: float, discount: float}|null
+     * @return array{price: float, discount: float, is_custom_discount: ?bool}|null
      */
     public function verifyPricingToken(
         int $requestId,
@@ -145,6 +147,9 @@ class RequestPricingReviewService
         return [
             'price' => $price,
             'discount' => $discount,
+            'is_custom_discount' => is_bool($payload['ic'] ?? null)
+                ? $payload['ic']
+                : null,
         ];
     }
 
@@ -157,6 +162,7 @@ class RequestPricingReviewService
      *     package: VoucherPackage,
      *     voucher_price: float,
      *     item_discount: float,
+     *     is_custom_discount: ?bool,
      *     source: string,
      *     pricing_token: ?string,
      *     original_voucher_count: ?int
@@ -208,6 +214,7 @@ class RequestPricingReviewService
                 'package' => $package,
                 'voucher_price' => $voucherPrice,
                 'item_discount' => $itemDiscount,
+                'is_custom_discount' => $originalItem->is_custom_discount,
                 'source' => 'ORIGINAL',
                 'pricing_token' => null,
                 'original_voucher_count' => (int) $originalItem->voucher_count,
@@ -236,6 +243,7 @@ class RequestPricingReviewService
             // استخدام السعر والخصم المعتمدين والمجمدين بالرمز
             $voucherPrice = $verified['price'];
             $itemDiscount = $verified['discount'];
+            $isCustomDiscount = $verified['is_custom_discount'];
             $pricingToken = $token;
         } else {
             // في حال عدم تمرير رمز، يجب رفض الاعتماد إذا كان يتطلب توكناً صالحاً
@@ -251,6 +259,9 @@ class RequestPricingReviewService
             $itemDiscount = $saleType->isCash()
                 ? (float) ($discountData['discount_cash'] ?? 0.0)
                 : (float) ($discountData['discount_credit'] ?? 0.0);
+            $isCustomDiscount = isset($discountData['is_custom'])
+                ? (bool) $discountData['is_custom']
+                : null;
 
             // تجميده فورياً برمز توثيق مشفر يربط كامل سياق التسعير
             $pricingToken = $this->generatePricingToken(
@@ -260,7 +271,8 @@ class RequestPricingReviewService
                 $packageId,
                 $saleType,
                 $voucherPrice,
-                $itemDiscount
+                $itemDiscount,
+                $isCustomDiscount
             );
         }
 
@@ -268,6 +280,7 @@ class RequestPricingReviewService
             'package' => $package,
             'voucher_price' => $voucherPrice,
             'item_discount' => $itemDiscount,
+            'is_custom_discount' => $isCustomDiscount,
             'source' => 'REVIEW_CAPTURED',
             'pricing_token' => $pricingToken,
             'original_voucher_count' => null,
@@ -342,6 +355,7 @@ class RequestPricingReviewService
                 'voucher_count' => $voucherCount,
                 'voucher_price' => $voucherPrice,
                 'item_discount' => $discountPercent,
+                'is_custom_discount' => $pricing['is_custom_discount'],
                 'item_total_amount' => $netLine,
                 'gross_total_amount' => round($grossLine, 2),
                 'discount_amount' => round($grossLine - $netLine, 2),
@@ -440,7 +454,10 @@ class RequestPricingReviewService
                 $packageId,
                 $saleType,
                 $unitPrice,
-                $discountPercent
+                $discountPercent,
+                isset($discountData['is_custom'])
+                    ? (bool) $discountData['is_custom']
+                    : null
             );
 
             $quoteItems[] = [

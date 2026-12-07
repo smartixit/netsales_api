@@ -29,6 +29,7 @@ class SaleInvoiceItem extends Model
         'voucher_price',
         'voucher_count',
         'item_discount',
+        'is_custom_discount',
         'item_total_amount',
     ];
 
@@ -38,6 +39,7 @@ class SaleInvoiceItem extends Model
             'voucher_price' => 'decimal:2',
             'voucher_count' => 'integer',
             'item_discount' => 'decimal:2',
+            'is_custom_discount' => 'boolean',
             'item_total_amount' => 'decimal:2',
         ];
     }
