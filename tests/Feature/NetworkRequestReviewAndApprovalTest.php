@@ -237,6 +237,74 @@ class NetworkRequestReviewAndApprovalTest extends TestCase
         ]);
     }
 
+    public function test_custom_discount_origin_is_frozen_in_review_token_until_invoice_creation(): void
+    {
+        $customDiscount = VoucherPackageDiscount::create([
+            'network_id' => $this->network->network_id,
+            'pos_id' => $this->pos->pos_id,
+            'package_id' => $this->packageB->package_id,
+            'created_by' => $this->user->user_id,
+            'discount_cash' => 19.00,
+            'discount_credit' => 16.00,
+            'status' => true,
+        ]);
+
+        $createResponse = $this->withHeaders($this->headers)->postJson('/api/v1/requests', [
+            'network_id' => $this->network->network_id,
+            'pos_id' => $this->pos->pos_id,
+            'sale_type' => SaleType::CASH->value,
+            'items' => [
+                [
+                    'package_id' => $this->packageA->package_id,
+                    'voucher_count' => 10,
+                    'pricing_snapshot_token' => $this->pricingSnapshotForPackage($this->packageA),
+                ],
+            ],
+        ]);
+        $createResponse->assertStatus(201);
+        $requestId = $createResponse->json('data.request_id');
+
+        $previewResponse = $this->withHeaders($this->headers)->postJson(
+            "/api/v1/requests/{$requestId}/preview-modification",
+            [
+                'items' => [
+                    ['package_id' => $this->packageA->package_id, 'voucher_count' => 10],
+                    ['package_id' => $this->packageB->package_id, 'voucher_count' => 10],
+                ],
+            ],
+        );
+
+        $previewResponse->assertStatus(200)
+            ->assertJsonPath('data.items.1.is_custom_discount', true);
+        $pricingToken = $previewResponse->json('data.items.1.pricing_token');
+        $this->assertNotEmpty($pricingToken);
+
+        // The current custom discount changes after preview; the signed snapshot remains authoritative.
+        $customDiscount->update(['status' => false]);
+
+        $approveResponse = $this->withHeaders($this->headers)->postJson(
+            "/api/v1/requests/{$requestId}/approve",
+            [
+                'items' => [
+                    ['package_id' => $this->packageA->package_id, 'voucher_count' => 10],
+                    [
+                        'package_id' => $this->packageB->package_id,
+                        'voucher_count' => 10,
+                        'pricing_token' => $pricingToken,
+                    ],
+                ],
+            ],
+        );
+
+        $approveResponse->assertStatus(200)
+            ->assertJsonPath('data.invoice.items.1.is_custom_discount', true);
+        $this->assertDatabaseHas('sale_invoice_items', [
+            'invoice_id' => $approveResponse->json('data.invoice.invoice_id'),
+            'package_id' => $this->packageB->package_id,
+            'is_custom_discount' => true,
+        ]);
+    }
+
     public function test_network_review_list_eager_loads_owner_and_geography_relations(): void
     {
         $networks = app(\App\Services\NetworkService::class)->getFiltered([
