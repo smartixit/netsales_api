@@ -22,6 +22,7 @@ use App\Models\User;
 use App\Models\UserDevice;
 use App\Models\UserSession;
 use App\Models\VoucherPackage;
+use App\Models\VoucherPackageDiscount;
 use App\Services\ProcurementPricingSnapshotService;
 use App\Services\RequestService;
 use App\Services\NetworkService;
@@ -182,6 +183,58 @@ class NetworkRequestReviewAndApprovalTest extends TestCase
             DecimalAmount::toMinorUnits($discount['discount_cash']),
             DecimalAmount::toMinorUnits($discount['discount_credit']),
         );
+    }
+
+    public function test_custom_discount_origin_survives_request_creation_and_invoice_approval(): void
+    {
+        VoucherPackageDiscount::create([
+            'network_id' => $this->network->network_id,
+            'pos_id' => $this->pos->pos_id,
+            'package_id' => $this->packageA->package_id,
+            'created_by' => $this->user->user_id,
+            'discount_cash' => 17.00,
+            'discount_credit' => 13.00,
+            'status' => true,
+        ]);
+
+        $createResponse = $this->withHeaders($this->headers)->postJson('/api/v1/requests', [
+            'network_id' => $this->network->network_id,
+            'pos_id' => $this->pos->pos_id,
+            'sale_type' => SaleType::CASH->value,
+            'items' => [
+                [
+                    'package_id' => $this->packageA->package_id,
+                    'voucher_count' => 10,
+                    'pricing_snapshot_token' => $this->pricingSnapshotForPackage($this->packageA),
+                ],
+            ],
+        ]);
+
+        $createResponse->assertStatus(201)
+            ->assertJsonPath('data.items.0.is_custom_discount', true);
+
+        $requestId = $createResponse->json('data.request_id');
+        $requestItem = RequestModel::with('items')->findOrFail($requestId)->items->first();
+
+        $this->assertTrue($requestItem->is_custom_discount);
+        $this->assertDatabaseHas('request_items', [
+            'item_id' => $requestItem->item_id,
+            'is_custom_discount' => true,
+        ]);
+
+        $approveResponse = $this->withHeaders($this->headers)->postJson(
+            "/api/v1/requests/{$requestId}/approve",
+            [],
+        );
+
+        $approveResponse->assertStatus(200)
+            ->assertJsonPath('data.invoice.items.0.is_custom_discount', true);
+
+        $this->assertDatabaseHas('sale_invoice_items', [
+            'invoice_id' => $approveResponse->json('data.invoice.invoice_id'),
+            'package_id' => $this->packageA->package_id,
+            'is_custom_discount' => true,
+        ]);
     }
 
     public function test_network_review_list_eager_loads_owner_and_geography_relations(): void
