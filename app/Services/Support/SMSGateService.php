@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\SystemSettingService;
 use Carbon\Carbon;
 use Exception;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -385,6 +386,10 @@ class SMSGateService
 
                 if ($response->successful()) {
                     $data = $response->json();
+                    if (! is_array($data)) {
+                        throw new \UnexpectedValueException('SMSGate returned an invalid token refresh payload.');
+                    }
+
                     $this->storeNewTokens($data, $settings, $tokenOwnerType, $tokenOwnerId);
                     Log::info("SMSGate Token refreshed successfully via refresh_token for {$tokenOwnerType}.");
 
@@ -415,6 +420,10 @@ class SMSGateService
 
                 if ($response->status() === 201 || $response->status() === 200) {
                     $data = $response->json();
+                    if (! is_array($data)) {
+                        throw new \UnexpectedValueException('SMSGate returned an invalid token refresh payload.');
+                    }
+
                     $this->storeNewTokens($data, $settings, $tokenOwnerType, $tokenOwnerId);
                     Log::info("SMSGate Token re-issued successfully via basic auth fallback for {$tokenOwnerType}.");
 
@@ -442,62 +451,65 @@ class SMSGateService
         $refreshToken = $data['refresh_token'] ?? null;
         $rawExpiresAt = $data['expires_at'] ?? null;
 
-        $formattedExpiresAt = null;
-        if (! empty($rawExpiresAt)) {
-            try {
-                $formattedExpiresAt = Carbon::parse($rawExpiresAt)->format('Y-m-d H:i:s');
-            } catch (Exception $e) {
-                $formattedExpiresAt = null;
-            }
+        if (! is_string($accessToken) || trim($accessToken) === ''
+            || ! is_string($refreshToken) || trim($refreshToken) === ''
+        ) {
+            throw new \UnexpectedValueException('SMSGate returned an incomplete token pair.');
         }
 
-        // تحديث الإعدادات الفعالة في الذاكرة لتكملة الإرسال اللحظي
-        if ($accessToken) {
-            $settings['api_token'] = $accessToken;
-        }
-        if ($refreshToken) {
-            $settings['refresh_token'] = $refreshToken;
-        }
-        if ($formattedExpiresAt) {
-            $settings['token_expires_at'] = $formattedExpiresAt;
+        if (! is_string($rawExpiresAt)
+            || ! preg_match('/(?:Z|[+-]\\d{2}:?\\d{2})$/i', trim($rawExpiresAt))
+        ) {
+            throw new \UnexpectedValueException('SMSGate returned an expiration without an explicit timezone.');
         }
 
-        // حفظ التوكن في قاعدة البيانات عبر المستودعات المخصصة
-        if ($tokenOwnerType === 'network' && $tokenOwnerId) {
-            try {
-                $this->networkSmsSettingRepository->updateOrCreateForNetwork($tokenOwnerId, [
-                    'api_token' => $accessToken,
-                    'refresh_token' => $refreshToken,
-                    'token_expires_at' => $formattedExpiresAt,
-                ]);
-            } catch (Exception $e) {
-                Log::error('SMSGate failed to persist network token to DB: '.$e->getMessage());
-            }
+        // Parse the provider's absolute instant before converting it for the MySQL TIMESTAMP session.
+        $expiresAt = Carbon::parse($rawExpiresAt);
+        $databaseTimezone = config(
+            'database.connections.'.config('database.default').'.timezone'
+        );
+        if (! is_string($databaseTimezone) || trim($databaseTimezone) === '') {
+            $databaseTimezone = (string) config('app.timezone', 'UTC');
+        }
+
+        $databaseExpiresAt = $expiresAt->copy()
+            ->setTimezone($databaseTimezone)
+            ->format('Y-m-d H:i:s');
+
+        // Keep an unambiguous timezone-aware value in memory and in text-based system settings.
+        $runtimeExpiresAt = $expiresAt->copy()->utc()->toIso8601String();
+
+        if ($tokenOwnerType === 'network' && $tokenOwnerId !== null) {
+            // updateOrCreate writes the rotated token pair and expiry in one database statement.
+            // A persistence exception must bubble up so refreshToken cannot report a false success.
+            $this->networkSmsSettingRepository->updateOrCreateForNetwork($tokenOwnerId, [
+                'api_token' => $accessToken,
+                'refresh_token' => $refreshToken,
+                'token_expires_at' => $databaseExpiresAt,
+            ]);
         } else {
-            try {
-                if ($accessToken) {
-                    $this->systemSettingRepository->updateOrCreateByKey('smsgate_api_token', [
-                        'setting_value' => $accessToken,
-                        'setting_category' => 'NOTIFICATION',
-                    ]);
-                }
-                if ($refreshToken) {
-                    $this->systemSettingRepository->updateOrCreateByKey('smsgate_refresh_token', [
-                        'setting_value' => $refreshToken,
-                        'setting_category' => 'NOTIFICATION',
-                    ]);
-                }
-                if ($formattedExpiresAt) {
-                    $this->systemSettingRepository->updateOrCreateByKey('smsgate_token_expires_at', [
-                        'setting_value' => $formattedExpiresAt,
-                        'setting_category' => 'NOTIFICATION',
-                    ]);
-                }
-                $this->systemSettingRepository->clearCache();
-            } catch (Exception $e) {
-                Log::error('SMSGate failed to persist system token to DB: '.$e->getMessage());
-            }
+            DB::transaction(function () use ($accessToken, $refreshToken, $runtimeExpiresAt): void {
+                $this->systemSettingRepository->updateOrCreateByKey('smsgate_api_token', [
+                    'setting_value' => $accessToken,
+                    'setting_category' => 'NOTIFICATION',
+                ]);
+                $this->systemSettingRepository->updateOrCreateByKey('smsgate_refresh_token', [
+                    'setting_value' => $refreshToken,
+                    'setting_category' => 'NOTIFICATION',
+                ]);
+                $this->systemSettingRepository->updateOrCreateByKey('smsgate_token_expires_at', [
+                    'setting_value' => $runtimeExpiresAt,
+                    'setting_category' => 'NOTIFICATION',
+                ]);
+            });
+
+            $this->systemSettingRepository->clearCache();
         }
+
+        // Mutate the active configuration only after the rotated credentials are persisted.
+        $settings['api_token'] = $accessToken;
+        $settings['refresh_token'] = $refreshToken;
+        $settings['token_expires_at'] = $runtimeExpiresAt;
     }
 
     /**

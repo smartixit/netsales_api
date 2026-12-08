@@ -157,7 +157,7 @@ class NetworkSmsSetting extends Model
             'auth_type' => $this->auth_type ?? 'bearer',
             'api_token' => $this->api_token,
             'refresh_token' => $this->refresh_token,
-            'token_expires_at' => $this->token_expires_at?->toDateTimeString(),
+            'token_expires_at' => $this->tokenExpiresAtAsIso8601(),
             'username' => $this->username,
             'password' => $this->password,
             'device_id' => $this->device_id,
@@ -165,6 +165,32 @@ class NetworkSmsSetting extends Model
             'skip_phone_validation' => (bool) ($this->skip_phone_validation ?? false),
             'device_active_within' => (int) ($this->device_active_within ?? 0),
         ];
+    }
+
+    /**
+     * Interpret the raw TIMESTAMP value in the MySQL session timezone before exposing it to the gateway.
+     *
+     * @return string|null
+     */
+    private function tokenExpiresAtAsIso8601(): ?string
+    {
+        $rawExpiresAt = $this->getRawOriginal('token_expires_at')
+            ?? ($this->getAttributes()['token_expires_at'] ?? null);
+
+        if (! is_string($rawExpiresAt) || trim($rawExpiresAt) === '') {
+            return null;
+        }
+
+        $databaseTimezone = config(
+            'database.connections.'.config('database.default').'.timezone'
+        );
+        if (! is_string($databaseTimezone) || trim($databaseTimezone) === '') {
+            $databaseTimezone = (string) config('app.timezone', 'UTC');
+        }
+
+        return Carbon::parse($rawExpiresAt, $databaseTimezone)
+            ->utc()
+            ->toIso8601String();
     }
 
     /** @param Builder<NetworkSmsSetting> $query
