@@ -38,7 +38,8 @@ class ExpenseService
         protected NetworkWalletLogRepositoryInterface $networkWalletLogRepository,
         protected FileUploadService $fileUploadService,
         protected NetworkWalletService $networkWalletService
-    ) {}
+    ) {
+    }
 
     /**
      * جلب قائمة المصروفات مع الفلترة والترقيم بالمؤشر.
@@ -91,7 +92,7 @@ class ExpenseService
 
             // 2. التحقق من وجود ونشاط محفظة الشبكة بقفل متشائم للخصم الإلزامي
             $networkWallet = $this->networkWalletRepository->findByNetworkId($networkId, true);
-            if (! $networkWallet) {
+            if (!$networkWallet) {
                 throw ValidationException::withMessages([
                     'network_wallet' => ['لم يتم العثور على محفظة مالية مسجلة للشبكة لإتمام صرف المصروفات التشغيلية.'],
                 ]);
@@ -145,12 +146,13 @@ class ExpenseService
             $this->networkWalletRepository->decrementBalance($networkWallet->wallet_id, $totalAmount);
             $networkWallet->refresh();
             $balanceAfter = (float) $networkWallet->wallet_balance;
+            $formattedBalanceAfter = AmountFormatter::format($balanceAfter);
 
             $this->networkWalletLogRepository->createLog(
                 $networkWallet->wallet_id,
                 WalletOperationType::WITHDRAW,
                 $totalAmount,
-                "صرف مصروفات تشغيلية (#{$expense->expense_uuid}) - الرصيد بعد الصرف: ({$balanceAfter})",
+                "صرف مصروفات تشغيلية (#{$expense->expense_uuid}) - الرصيد بعد الصرف: ({$formattedBalanceAfter})",
                 $userId,
                 $expense->expense_date
             );
@@ -187,13 +189,13 @@ class ExpenseService
                 $updateData['expense_date'] = $request->getExpenseDate();
             }
 
-            if (! empty($updateData)) {
+            if (!empty($updateData)) {
                 $this->expenseRepository->patch($expenseId, $updateData);
             }
 
             // تحديث البنود إذا تم إرسالها
             $items = $request->getItems();
-            if ($items !== null && ! empty($items)) {
+            if ($items !== null && !empty($items)) {
                 $oldTotalMinor = DecimalAmount::toMinorUnits((float) $expense->expense_total_amount);
                 $newTotalMinor = 0;
                 $itemsData = [];
@@ -221,7 +223,7 @@ class ExpenseService
                 $diffMinor = DecimalAmount::add($newTotalMinor, -$oldTotalMinor);
                 if ($diffMinor !== 0) {
                     $networkWallet = $this->networkWalletRepository->findByNetworkId($expense->network_id, true);
-                    if (! $networkWallet) {
+                    if (!$networkWallet) {
                         throw ValidationException::withMessages([
                             'network_wallet' => ['لم يتم العثور على محفظة مالية مسجلة للشبكة لتسوية فروق المصروفات.'],
                         ]);
@@ -323,8 +325,8 @@ class ExpenseService
                     $this->networkWalletRepository->incrementBalance($networkWallet->wallet_id, $amount);
                     $networkWallet->refresh();
                     $balanceAfter = (float) $networkWallet->wallet_balance;
-                    
-                    $formattedBalanceAfter= AmountFormatter::format($balanceAfter);
+
+                    $formattedBalanceAfter = AmountFormatter::format($balanceAfter);
 
                     $this->networkWalletLogRepository->createLog(
                         $networkWallet->wallet_id,
@@ -362,7 +364,7 @@ class ExpenseService
             $amount = (float) $expense->expense_total_amount;
             if ($amount > 0) {
                 $networkWallet = $this->networkWalletRepository->findByNetworkId($expense->network_id, true);
-                if (! $networkWallet) {
+                if (!$networkWallet) {
                     throw ValidationException::withMessages([
                         'network_wallet' => ['لم يتم العثور على محفظة مسجلة للشبكة لإعادة قيد المصروف المستعاد.'],
                     ]);
@@ -378,12 +380,13 @@ class ExpenseService
                 $this->networkWalletRepository->decrementBalance($networkWallet->wallet_id, $amount);
                 $networkWallet->refresh();
                 $balanceAfter = (float) $networkWallet->wallet_balance;
+                $formattedBalanceAfter = AmountFormatter::format($balanceAfter);
 
                 $this->networkWalletLogRepository->createLog(
                     $networkWallet->wallet_id,
                     WalletOperationType::WITHDRAW,
                     $amount,
-                    "إعادة قيد مصروف تشغيلي مستعاد (#{$expense->expense_uuid}) - الرصيد بعد الخصم: ({$balanceAfter})",
+                    "إعادة قيد مصروف تشغيلي مستعاد (#{$expense->expense_uuid}) - الرصيد بعد الخصم: ({$formattedBalanceAfter})",
                     $userId
                 );
 
@@ -539,7 +542,7 @@ class ExpenseService
 
             // خصم المبلغ الإضافي من المحفظة
             $networkWallet = $this->networkWalletRepository->findByNetworkId($expense->network_id, true);
-            if (! $networkWallet) {
+            if (!$networkWallet) {
                 throw ValidationException::withMessages([
                     'network_wallet' => ['لم يتم العثور على محفظة مالية مسجلة للشبكة لإتمام صرف المصروفات.'],
                 ]);
@@ -603,7 +606,7 @@ class ExpenseService
 
             // استرداد المبلغ إلى المحفظة
             $networkWallet = $this->networkWalletRepository->findByNetworkId($expense->network_id, true);
-            if (! $networkWallet) {
+            if (!$networkWallet) {
                 throw ValidationException::withMessages([
                     'network_wallet' => ['لم يتم العثور على محفظة مالية مسجلة للشبكة لاسترداد مبلغ البند المحذوف.'],
                 ]);
@@ -662,17 +665,17 @@ class ExpenseService
     {
         $query = Expense::query();
 
-        if (! empty($filters['network_id'])) {
+        if (!empty($filters['network_id'])) {
             $query->where('network_id', (int) $filters['network_id']);
-        } elseif (! empty($filters['network_ids'])) {
+        } elseif (!empty($filters['network_ids'])) {
             $query->whereIn('network_id', (array) $filters['network_ids']);
         }
 
-        if (! empty($filters['from_date'])) {
+        if (!empty($filters['from_date'])) {
             $query->whereDate('expense_date', '>=', $filters['from_date']);
         }
 
-        if (! empty($filters['to_date'])) {
+        if (!empty($filters['to_date'])) {
             $query->whereDate('expense_date', '<=', $filters['to_date']);
         }
 
