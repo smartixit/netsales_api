@@ -184,4 +184,70 @@ class NetworkSmsSettingsOwnershipTest extends TestCase
         $this->assertTrue((bool) $withoutSettingsRow->is_enabled);
         $this->assertTrue((bool) $otherSetting->is_enabled);
     }
+
+    public function test_gateway_test_uses_only_credentials_persisted_for_the_selected_network(): void
+    {
+        [$governorateId, $directorateId] = $this->geographicIds();
+        $owner = $this->createOwner('SMS Gateway Test');
+        $network = $this->createOwnedNetwork($owner, $governorateId, $directorateId);
+
+        $setting = NetworkSmsSetting::create([
+            'network_id' => $network->network_id,
+            'is_enabled' => true,
+            'notify_receipt' => false,
+        ]);
+        $setting->use_custom_gateway = true;
+        $setting->save();
+
+        $headers = $this->createAuthenticatedSession($owner)['headers'];
+        $testEndpoint = "/api/v1/sms-settings/networks/{$network->network_id}/test";
+
+        // Gateway fields sent to the test endpoint are deliberately ignored:
+        // testing must read the persisted setting, never transient request data.
+        $this->postJson($testEndpoint, [
+            'phone_number' => '777123456',
+            'base_url' => 'https://unsaved-gateway.example',
+            'username' => 'unsaved-user',
+            'password' => 'unsaved-password',
+            'device_id' => 'unsaved-device',
+        ], $headers)->assertUnprocessable();
+
+        $this->assertDatabaseHas('network_sms_settings', [
+            'network_id' => $network->network_id,
+            'username' => null,
+            'device_id' => null,
+        ]);
+
+        // The update endpoint persists the credentials and reports their
+        // non-secret state; the password itself is never returned.
+        $this->putJson("/api/v1/sms-settings/networks/{$network->network_id}", [
+            'base_url' => 'https://saved-gateway.example',
+            'username' => 'saved-user',
+            'password' => 'saved-password',
+            'device_id' => 'saved-device',
+        ], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.custom_gateway.base_url', 'https://saved-gateway.example')
+            ->assertJsonPath('data.custom_gateway.username', 'saved-user')
+            ->assertJsonPath('data.custom_gateway.has_password', true)
+            ->assertJsonPath('data.custom_gateway.device_id', 'saved-device');
+
+        $this->assertDatabaseHas('network_sms_settings', [
+            'network_id' => $network->network_id,
+            'username' => 'saved-user',
+            'device_id' => 'saved-device',
+        ]);
+        $this->assertDatabaseMissing('network_sms_settings', [
+            'network_id' => $network->network_id,
+            'password' => 'saved-password',
+        ]);
+
+        $this->postJson($testEndpoint, [
+            'phone_number' => '777123456',
+        ], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.network_id', $network->network_id)
+            ->assertJsonPath('data.sent', true);
+    }
+
 }
