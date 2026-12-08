@@ -20,7 +20,7 @@ return new class extends Migration
                 ->cascadeOnDelete();
 
             $table->string('package_name', 50);
-            $table->string('package_color', 20)->default('0xFF0D7A5F');
+            $table->string('package_color', 20)->default('0xFF047857');
             $table->unsignedBigInteger('package_balance')->default(0);
             $table->integer('package_uptime')->nullable();
             $table->integer('package_validity')->nullable();

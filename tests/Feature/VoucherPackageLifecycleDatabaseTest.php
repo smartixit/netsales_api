@@ -150,7 +150,7 @@ class VoucherPackageLifecycleDatabaseTest extends TestCase
         $payload = [
             'network_id' => $this->network->network_id,
             'package_name' => 'باقة السرعة 1.5GB',
-            'package_color' => '0xFF0D7A5F',
+            'package_color' => '0xFF047857',
             'package_balance' => 1610612736,
             'package_uptime' => 90,
             'package_validity' => 64800,

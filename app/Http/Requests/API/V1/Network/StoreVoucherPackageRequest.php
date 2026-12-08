@@ -98,7 +98,7 @@ class StoreVoucherPackageRequest extends FormRequest
 
     public function getPackageColor(): string
     {
-        return (string) ($this->package_color ?? '0xFF0D7A5F');
+        return (string) ($this->package_color ?? '0xFF047857');
     }
 
     public function getPackageBalance(): ?int
