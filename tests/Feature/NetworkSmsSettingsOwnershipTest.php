@@ -192,15 +192,16 @@ class NetworkSmsSettingsOwnershipTest extends TestCase
         $owner = $this->createOwner('SMS Gateway Priority');
         $network = $this->createOwnedNetwork($owner, $governorateId, $directorateId);
 
-        NetworkSmsSetting::create([
+        $setting = NetworkSmsSetting::create([
             'network_id' => $network->network_id,
             'is_enabled' => true,
-            'use_custom_gateway' => true,
             'base_url' => 'https://gateway.example',
             'username' => 'gateway-user',
             'password' => 'gateway-password',
             'device_id' => 'device-123',
         ]);
+        $setting->use_custom_gateway = true;
+        $setting->save();
 
         $smsGate = \Mockery::mock(SMSGateService::class);
         $smsGate->shouldReceive('isSmsEnabled')
