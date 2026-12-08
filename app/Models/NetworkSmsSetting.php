@@ -157,7 +157,7 @@ class NetworkSmsSetting extends Model
             'auth_type' => $this->auth_type ?? 'bearer',
             'api_token' => $this->api_token,
             'refresh_token' => $this->refresh_token,
-            'token_expires_at' => $this->token_expires_at?->toDateTimeString(),
+            'token_expires_at' => $this->token_expires_at?->toIso8601String(),
             'username' => $this->username,
             'password' => $this->password,
             'device_id' => $this->device_id,
