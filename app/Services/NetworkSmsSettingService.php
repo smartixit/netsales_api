@@ -234,7 +234,7 @@ class NetworkSmsSettingService
         $sent = $this->smsGateService->sendSms(
             phoneNumbers: $phone,
             message: $message,
-            priority: 10,
+            priority: 0,
             recipientId: $networkId,
             bypassMessageTypePolicy: true,
             messageType: SmsMessageType::RECEIPT
