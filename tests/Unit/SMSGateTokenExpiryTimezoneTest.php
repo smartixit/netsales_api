@@ -1,16 +1,16 @@
 <?php
 
-namespace Tests\\Unit;
+namespace Tests\Unit;
 
-use App\\Interfaces\\NetworkSmsSettingRepositoryInterface;
-use App\\Interfaces\\SystemSettingRepositoryInterface;
-use App\\Interfaces\\UserRepositoryInterface;
-use App\\Models\\NetworkSmsSetting;
-use App\\Services\\Support\\SMSGateService;
-use App\\Services\\SystemSettingService;
-use Carbon\\Carbon;
-use Illuminate\\Support\\Facades\\Http;
-use Tests\\TestCase;
+use App\Interfaces\NetworkSmsSettingRepositoryInterface;
+use App\Interfaces\SystemSettingRepositoryInterface;
+use App\Interfaces\UserRepositoryInterface;
+use App\Models\NetworkSmsSetting;
+use App\Services\Support\SMSGateService;
+use App\Services\SystemSettingService;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
 
 class SMSGateTokenExpiryTimezoneTest extends TestCase
 {
@@ -32,7 +32,7 @@ class SMSGateTokenExpiryTimezoneTest extends TestCase
         config()->set('database.connections.mysql.timezone', '+03:00');
 
         $expiresAtUtc = Carbon::now('UTC')->addHour()->startOfSecond();
-        $providerExpiry = $expiresAtUtc->copy()->utc()->format('Y-m-d\\TH:i:s\\Z');
+        $providerExpiry = $expiresAtUtc->copy()->utc()->format('Y-m-d\TH:i:s\Z');
         $expectedDatabaseExpiry = $expiresAtUtc->copy()
             ->setTimezone('+03:00')
             ->format('Y-m-d H:i:s');
@@ -98,7 +98,7 @@ class SMSGateTokenExpiryTimezoneTest extends TestCase
         $networkRepository->expects($this->once())
             ->method('updateOrCreateForNetwork')
             ->with(41, $this->isType('array'))
-            ->willThrowException(new \\RuntimeException('Database write failed.'));
+            ->willThrowException(new \RuntimeException('Database write failed.'));
 
         $service = $this->service($networkRepository);
         $settings = [
