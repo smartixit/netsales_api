@@ -237,4 +237,23 @@ class NetworkSmsSettingsOwnershipTest extends TestCase
             ->assertJsonPath('data.sent', true);
     }
 
+
+    public function test_network_gateway_rejects_device_ids_longer_than_the_provider_limit(): void
+    {
+        [$governorateId, $directorateId] = $this->geographicIds();
+        $owner = $this->createOwner('SMS Gateway Device ID');
+        $network = $this->createOwnedNetwork($owner, $governorateId, $directorateId);
+        $headers = $this->createAuthenticatedSession($owner)['headers'];
+
+        $this->putJson(
+            "/api/v1/sms-settings/networks/{$network->network_id}",
+            ['device_id' => str_repeat('D', 22)],
+            $headers
+        )->assertUnprocessable();
+
+        $this->assertDatabaseMissing('network_sms_settings', [
+            'network_id' => $network->network_id,
+        ]);
+    }
+
 }
