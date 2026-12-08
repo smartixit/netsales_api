@@ -10,6 +10,7 @@ use App\Models\Governorate;
 use App\Models\Network;
 use App\Models\NetworkSmsSetting;
 use App\Models\User;
+use App\Services\Support\SMSGateService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
@@ -184,4 +185,55 @@ class NetworkSmsSettingsOwnershipTest extends TestCase
         $this->assertTrue((bool) $withoutSettingsRow->is_enabled);
         $this->assertTrue((bool) $otherSetting->is_enabled);
     }
+
+    public function test_gateway_test_uses_the_documented_default_message_priority(): void
+    {
+        [$governorateId, $directorateId] = $this->geographicIds();
+        $owner = $this->createOwner('SMS Gateway Priority');
+        $network = $this->createOwnedNetwork($owner, $governorateId, $directorateId);
+
+        NetworkSmsSetting::create([
+            'network_id' => $network->network_id,
+            'is_enabled' => true,
+            'use_custom_gateway' => true,
+            'base_url' => 'https://gateway.example',
+            'username' => 'gateway-user',
+            'password' => 'gateway-password',
+            'device_id' => 'device-123',
+        ]);
+
+        $smsGate = \Mockery::mock(SMSGateService::class);
+        $smsGate->shouldReceive('isSmsEnabled')
+            ->once()
+            ->andReturn(true);
+        $smsGate->shouldReceive('sendSms')
+            ->once()
+            ->withArgs(function (
+                string|array $phoneNumbers,
+                string $message,
+                int $priority,
+                int $ttl,
+                ?int $recipientId,
+                bool $bypassMessageTypePolicy,
+                mixed $messageType
+            ) use ($network): bool {
+                return $phoneNumbers === '777123456'
+                    && $priority === 0
+                    && $recipientId === $network->network_id
+                    && $bypassMessageTypePolicy === true;
+            })
+            ->andReturn(true);
+
+        $this->app->instance(SMSGateService::class, $smsGate);
+        $headers = $this->createAuthenticatedSession($owner)['headers'];
+
+        $this->postJson(
+            "/api/v1/sms-settings/networks/{$network->network_id}/test",
+            ['phone_number' => '777123456'],
+            $headers
+        )
+            ->assertOk()
+            ->assertJsonPath('data.sent', true);
+    }
+
 }
