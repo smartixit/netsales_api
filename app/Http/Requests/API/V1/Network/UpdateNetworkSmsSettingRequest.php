@@ -48,7 +48,7 @@ class UpdateNetworkSmsSettingRequest extends FormRequest
             'refresh_token' => ['sometimes', 'nullable', 'string'],
             'username' => ['sometimes', 'nullable', 'string', 'max:100'],
             'password' => ['sometimes', 'nullable', 'string'],
-            'device_id' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'device_id' => ['sometimes', 'nullable', 'string', 'max:21'],
             'sim_number' => ['sometimes', 'integer', 'min:1', 'max:3'],
             'skip_phone_validation' => ['sometimes', 'boolean'],
             'device_active_within' => ['sometimes', 'integer', 'min:0'],
