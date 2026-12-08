@@ -174,7 +174,8 @@ class NetworkSmsSetting extends Model
      */
     private function tokenExpiresAtAsIso8601(): ?string
     {
-        $rawExpiresAt = $this->getRawOriginal('token_expires_at');
+        $rawExpiresAt = $this->getRawOriginal('token_expires_at')
+            ?? ($this->getAttributes()['token_expires_at'] ?? null);
 
         if (! is_string($rawExpiresAt) || trim($rawExpiresAt) === '') {
             return null;
