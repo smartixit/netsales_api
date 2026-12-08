@@ -446,13 +446,13 @@ class SMSGateService
         if (! is_string($accessToken) || trim($accessToken) === ''
             || ! is_string($refreshToken) || trim($refreshToken) === ''
         ) {
-            throw new \\UnexpectedValueException('SMSGate returned an incomplete token pair.');
+            throw new \UnexpectedValueException('SMSGate returned an incomplete token pair.');
         }
 
         if (! is_string($rawExpiresAt)
             || ! preg_match('/(?:Z|[+-]\\d{2}:?\\d{2})$/i', trim($rawExpiresAt))
         ) {
-            throw new \\UnexpectedValueException('SMSGate returned an expiration without an explicit timezone.');
+            throw new \UnexpectedValueException('SMSGate returned an expiration without an explicit timezone.');
         }
 
         // Parse the provider's absolute instant before converting it for the MySQL TIMESTAMP session.
