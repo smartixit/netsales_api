@@ -387,7 +387,7 @@ class SMSGateService
                 if ($response->successful()) {
                     $data = $response->json();
                     if (! is_array($data)) {
-                        throw new \\UnexpectedValueException('SMSGate returned an invalid token refresh payload.');
+                        throw new \UnexpectedValueException('SMSGate returned an invalid token refresh payload.');
                     }
 
                     $this->storeNewTokens($data, $settings, $tokenOwnerType, $tokenOwnerId);
@@ -421,7 +421,7 @@ class SMSGateService
                 if ($response->status() === 201 || $response->status() === 200) {
                     $data = $response->json();
                     if (! is_array($data)) {
-                        throw new \\UnexpectedValueException('SMSGate returned an invalid token refresh payload.');
+                        throw new \UnexpectedValueException('SMSGate returned an invalid token refresh payload.');
                     }
 
                     $this->storeNewTokens($data, $settings, $tokenOwnerType, $tokenOwnerId);
