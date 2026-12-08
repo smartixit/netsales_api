@@ -210,7 +210,7 @@ class NetworkSmsSettingsOwnershipTest extends TestCase
             'username' => 'unsaved-user',
             'password' => 'unsaved-password',
             'device_id' => 'unsaved-device',
-        ], $headers)->assertUnprocessable();
+        ], $headers)->assertStatus(400);
 
         $this->assertDatabaseHas('network_sms_settings', [
             'network_id' => $network->network_id,
