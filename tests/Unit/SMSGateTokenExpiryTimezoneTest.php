@@ -14,6 +14,21 @@ use Tests\TestCase;
 
 class SMSGateTokenExpiryTimezoneTest extends TestCase
 {
+    private string $originalPhpTimezone;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->originalPhpTimezone = date_default_timezone_get();
+        date_default_timezone_set('America/Los_Angeles');
+    }
+
+    protected function tearDown(): void
+    {
+        date_default_timezone_set($this->originalPhpTimezone);
+        parent::tearDown();
+    }
+
     private function service(NetworkSmsSettingRepositoryInterface $networkRepository): SMSGateService
     {
         return new SMSGateService(
@@ -81,7 +96,7 @@ class SMSGateTokenExpiryTimezoneTest extends TestCase
             $expiresAtUtc->timestamp,
             Carbon::parse($gatewayConfig['token_expires_at'])->timestamp
         );
-        $this->assertStringContainsString('+03:00', $gatewayConfig['token_expires_at']);
+        $this->assertStringContainsString('+00:00', $gatewayConfig['token_expires_at']);
     }
 
     public function test_refresh_does_not_mutate_or_report_new_credentials_when_persistence_fails(): void
