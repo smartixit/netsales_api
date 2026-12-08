@@ -386,6 +386,10 @@ class SMSGateService
 
                 if ($response->successful()) {
                     $data = $response->json();
+                    if (! is_array($data)) {
+                        throw new \\UnexpectedValueException('SMSGate returned an invalid token refresh payload.');
+                    }
+
                     $this->storeNewTokens($data, $settings, $tokenOwnerType, $tokenOwnerId);
                     Log::info("SMSGate Token refreshed successfully via refresh_token for {$tokenOwnerType}.");
 
@@ -416,6 +420,10 @@ class SMSGateService
 
                 if ($response->status() === 201 || $response->status() === 200) {
                     $data = $response->json();
+                    if (! is_array($data)) {
+                        throw new \\UnexpectedValueException('SMSGate returned an invalid token refresh payload.');
+                    }
+
                     $this->storeNewTokens($data, $settings, $tokenOwnerType, $tokenOwnerId);
                     Log::info("SMSGate Token re-issued successfully via basic auth fallback for {$tokenOwnerType}.");
 
@@ -458,9 +466,11 @@ class SMSGateService
         // Parse the provider's absolute instant before converting it for the MySQL TIMESTAMP session.
         $expiresAt = Carbon::parse($rawExpiresAt);
         $databaseTimezone = config(
-            'database.connections.'.config('database.default').'.timezone',
-            config('app.timezone', 'UTC')
+            'database.connections.'.config('database.default').'.timezone'
         );
+        if (! is_string($databaseTimezone) || trim($databaseTimezone) === '') {
+            $databaseTimezone = (string) config('app.timezone', 'UTC');
+        }
 
         $databaseExpiresAt = $expiresAt->copy()
             ->setTimezone($databaseTimezone)
