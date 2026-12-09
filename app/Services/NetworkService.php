@@ -87,7 +87,7 @@ class NetworkService
     public function create(StoreNetworkRequest|array $request, ?int $ownerId = null, ?UploadedFile $logo = null): Network
     {
         if ($request instanceof StoreNetworkRequest) {
-            $logo = $request->file('network_profile_logo') ?? $request->file('network_logo');
+            $logo = $request->file('network_logo');
             $data = $request->safe()->only([
                 'network_name',
                 'governorate_id',
@@ -192,7 +192,7 @@ class NetworkService
         $removeLogo = false;
 
         if ($request instanceof UpdateNetworkRequest) {
-            $logo = $request->file('network_profile_logo') ?? $request->file('network_logo');
+            $logo = $request->file('network_logo');
             $removeLogo = array_key_exists('network_logo', $request->all()) && $logo === null;
             $data = array_filter([
                 'network_name' => $request->network_name,
