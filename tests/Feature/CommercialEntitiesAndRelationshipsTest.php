@@ -509,4 +509,77 @@ class CommercialEntitiesAndRelationshipsTest extends TestCase
 
         $response->assertStatus(403);
     }
+
+    public function test_network_owner_can_remove_network_logo_by_sending_explicit_null(): void
+    {
+        $logoPath = 'networks/logos/network-removal-test.png';
+        $this->networkA->update(['network_profile_logo' => $logoPath]);
+        $session = $this->createAuthenticatedSession($this->networkOwnerA);
+
+        $response = $this->withHeaders($session['headers'])
+            ->putJson("/api/v1/networks/{$this->networkA->network_id}", [
+                'network_logo' => null,
+            ]);
+
+        $response->assertStatus(200);
+        $this->assertDatabaseHas('networks', [
+            'network_id' => $this->networkA->network_id,
+            'network_profile_logo' => null,
+        ]);
+    }
+
+    public function test_network_update_without_logo_field_preserves_existing_logo(): void
+    {
+        $logoPath = 'networks/logos/network-preserved-test.png';
+        $this->networkA->update(['network_profile_logo' => $logoPath]);
+        $session = $this->createAuthenticatedSession($this->networkOwnerA);
+
+        $response = $this->withHeaders($session['headers'])
+            ->putJson("/api/v1/networks/{$this->networkA->network_id}", [
+                'network_name' => 'Network logo remains unchanged',
+            ]);
+
+        $response->assertStatus(200);
+        $this->assertDatabaseHas('networks', [
+            'network_id' => $this->networkA->network_id,
+            'network_profile_logo' => $logoPath,
+        ]);
+    }
+
+    public function test_pos_owner_can_remove_pos_logo_by_sending_explicit_null(): void
+    {
+        $logoPath = 'pos/logos/pos-removal-test.png';
+        $this->posA->update(['pos_profile_logo' => $logoPath]);
+        $session = $this->createAuthenticatedSession($this->posOwnerA);
+
+        $response = $this->withHeaders($session['headers'])
+            ->putJson("/api/v1/pos/{$this->posA->pos_id}", [
+                'pos_profile_logo' => null,
+            ]);
+
+        $response->assertStatus(200);
+        $this->assertDatabaseHas('pos', [
+            'pos_id' => $this->posA->pos_id,
+            'pos_profile_logo' => null,
+        ]);
+    }
+
+    public function test_pos_update_without_logo_field_preserves_existing_logo(): void
+    {
+        $logoPath = 'pos/logos/pos-preserved-test.png';
+        $this->posA->update(['pos_profile_logo' => $logoPath]);
+        $session = $this->createAuthenticatedSession($this->posOwnerA);
+
+        $response = $this->withHeaders($session['headers'])
+            ->putJson("/api/v1/pos/{$this->posA->pos_id}", [
+                'pos_name' => 'POS logo remains unchanged',
+            ]);
+
+        $response->assertStatus(200);
+        $this->assertDatabaseHas('pos', [
+            'pos_id' => $this->posA->pos_id,
+            'pos_profile_logo' => $logoPath,
+        ]);
+    }
+
 }
