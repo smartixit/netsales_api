@@ -59,7 +59,7 @@ class UpdateNetworkRequest extends FormRequest
                 'string',
                 'max:150',
             ],
-            'network_logo' => [
+            'network_profile_logo' => [
                 'nullable',
                 'image',
                 'mimes:jpeg,png,jpg,webp',

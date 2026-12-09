@@ -78,7 +78,7 @@ class PosService
     public function create(StorePosRequest|array $request, ?int $ownerId = null, ?UploadedFile $logo = null): Pos
     {
         if ($request instanceof StorePosRequest) {
-            $logo = $request->file('pos_profile_logo') ?? $request->file('logo');
+            $logo = $request->file('pos_profile_logo');
             $data = $request->safe()->only([
                 'pos_name',
                 'governorate_id',
@@ -180,8 +180,11 @@ class PosService
             ]);
         }
 
+        $removeLogo = false;
+
         if ($request instanceof UpdatePosRequest) {
-            $logo = $request->file('pos_profile_logo') ?? $request->file('logo');
+            $logo = $request->file('pos_profile_logo');
+            $removeLogo = array_key_exists('pos_profile_logo', $request->all()) && $logo === null;
             $data = array_filter([
                 'pos_name' => $request->pos_name,
                 'governorate_id' => $request->governorate_id !== null ? (int) $request->governorate_id : null,
@@ -190,23 +193,37 @@ class PosService
                 'pos_address' => $request->pos_address,
             ], fn ($value) => $value !== null);
         } else {
+            $removeLogo = array_key_exists('pos_profile_logo', $request) && $request['pos_profile_logo'] === null;
             $data = array_intersect_key($request, array_flip(["pos_name","governorate_id","directorate_id","pos_email","pos_address"]));
         }
 
-        return DB::transaction(function () use ($pos, $data, $logo) {
+        $oldLogoPath = null;
+
+        $updatedPos = DB::transaction(function () use ($pos, $data, $logo, $removeLogo, &$oldLogoPath) {
             if ($logo) {
                 $data['pos_profile_logo'] = $this->fileUploadService->replaceFile(
                     $logo,
                     $pos->pos_profile_logo,
                     'pos/logos'
                 );
+            } elseif ($removeLogo && ! empty($pos->pos_profile_logo)) {
+                $oldLogoPath = $pos->pos_profile_logo;
+                $data['pos_profile_logo'] = null;
             }
 
             $this->posRepository->update($pos->pos_id, $data);
             $pos->refresh();
 
+            if ($oldLogoPath !== null) {
+                DB::afterCommit(function () use ($oldLogoPath): void {
+                    $this->fileUploadService->deleteFile($oldLogoPath);
+                });
+            }
+
             return $pos->load(['governorate', 'directorate']);
         });
+
+        return $updatedPos;
     }
 
     /**
