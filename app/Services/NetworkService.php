@@ -189,8 +189,11 @@ class NetworkService
             ]);
         }
 
+        $removeLogo = false;
+
         if ($request instanceof UpdateNetworkRequest) {
             $logo = $request->file('network_profile_logo') ?? $request->file('network_logo');
+            $removeLogo = array_key_exists('network_logo', $request->all()) && $logo === null;
             $data = array_filter([
                 'network_name' => $request->network_name,
                 'governorate_id' => $request->governorate_id !== null ? (int) $request->governorate_id : null,
@@ -199,23 +202,37 @@ class NetworkService
                 'network_address' => $request->network_address,
             ], fn($value) => $value !== null);
         } else {
+            $removeLogo = array_key_exists('network_logo', $request) && $request['network_logo'] === null;
             $data = array_intersect_key($request, array_flip(["network_name", "governorate_id", "directorate_id", "network_email", "network_address"]));
         }
 
-        return DB::transaction(function () use ($network, $data, $logo) {
+        $oldLogoPath = null;
+
+        $updatedNetwork = DB::transaction(function () use ($network, $data, $logo, $removeLogo, &$oldLogoPath) {
             if ($logo) {
                 $data['network_profile_logo'] = $this->fileUploadService->replaceFile(
                     $logo,
                     $network->network_profile_logo,
                     'networks/logos'
                 );
+            } elseif ($removeLogo && ! empty($network->network_profile_logo)) {
+                $oldLogoPath = $network->network_profile_logo;
+                $data['network_profile_logo'] = null;
             }
 
             $this->networkRepository->update($network->network_id, $data);
             $network->refresh();
 
+            if ($oldLogoPath !== null) {
+                DB::afterCommit(function () use ($oldLogoPath): void {
+                    $this->fileUploadService->deleteFile($oldLogoPath);
+                });
+            }
+
             return $network->load(['governorate', 'directorate']);
         });
+
+        return $updatedNetwork;
     }
 
     /**
