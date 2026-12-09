@@ -518,7 +518,7 @@ class CommercialEntitiesAndRelationshipsTest extends TestCase
 
         $response = $this->withHeaders($session['headers'])
             ->putJson("/api/v1/networks/{$this->networkA->network_id}", [
-                'network_logo' => null,
+                'network_profile_logo' => null,
             ]);
 
         $response->assertStatus(200);
