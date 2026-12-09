@@ -78,7 +78,7 @@ class PosService
     public function create(StorePosRequest|array $request, ?int $ownerId = null, ?UploadedFile $logo = null): Pos
     {
         if ($request instanceof StorePosRequest) {
-            $logo = $request->file('pos_profile_logo') ?? $request->file('logo');
+            $logo = $request->file('pos_profile_logo');
             $data = $request->safe()->only([
                 'pos_name',
                 'governorate_id',
@@ -183,7 +183,7 @@ class PosService
         $removeLogo = false;
 
         if ($request instanceof UpdatePosRequest) {
-            $logo = $request->file('pos_profile_logo') ?? $request->file('logo');
+            $logo = $request->file('pos_profile_logo');
             $removeLogo = array_key_exists('pos_profile_logo', $request->all()) && $logo === null;
             $data = array_filter([
                 'pos_name' => $request->pos_name,
