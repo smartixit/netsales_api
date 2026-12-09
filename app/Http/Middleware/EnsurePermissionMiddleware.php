@@ -225,7 +225,13 @@ class EnsurePermissionMiddleware
                     $posAllowed = ! $networkOnly && $this->tenantPermissions->allowsPos($user, $posId, $permission);
                     $authorized = $networkAllowed || $posAllowed;
                 } elseif ($networkId > 0) {
-                    $authorized = $this->tenantPermissions->allowsNetwork($user, $networkId, $permission);
+                    $authorized = in_array($permission, ['requests.view', 'requests.report'], true)
+                        ? $this->tenantPermissions->allowsNetworkThroughNetworkOrLinkedPos(
+                            $user,
+                            $networkId,
+                            $permission
+                        )
+                        : $this->tenantPermissions->allowsNetwork($user, $networkId, $permission);
                 } elseif ($posId > 0 && ! $networkOnly) {
                     $authorized = in_array($permission, ['requests.view', 'requests.report'], true)
                         ? $this->tenantPermissions->allowsPosThroughPosOrLinkedNetwork($user, $posId, $permission)
