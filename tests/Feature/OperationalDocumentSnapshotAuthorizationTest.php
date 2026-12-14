@@ -197,6 +197,16 @@ final class OperationalDocumentSnapshotAuthorizationTest extends TestCase
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.artifact_ready', true);
 
+        // Removing export access after issuance must revoke protected downloads.
+        $this->memberRole->permissions()->sync([$viewPermission->permission_id]);
+        $this->withHeaders($this->memberHeaders)
+            ->get('/api/v1/documents/snapshots/'.$snapshotUuid.'/download')
+            ->assertForbidden();
+
+        $this->memberRole->permissions()->sync([
+            $viewPermission->permission_id,
+            $exportPermission->permission_id,
+        ]);
         $this->withHeaders($this->memberHeaders)
             ->get('/api/v1/documents/snapshots/'.$snapshotUuid.'/download')
             ->assertOk();
