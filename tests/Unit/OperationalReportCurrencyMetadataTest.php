@@ -65,16 +65,34 @@ final class OperationalReportCurrencyMetadataTest extends TestCase
             foreach (['columns', 'metric_slots'] as $section) {
                 foreach ($definition[$section] as $field) {
                     if (($field['data_type'] ?? null) === 'currency') {
-                        $actualCurrencyFields[] = $field['id'];
+                        $actualCurrencyFields[$field['id']] = true;
                     }
                 }
             }
 
             $this->assertEqualsCanonicalizing(
                 $expectedCurrencyFields[$type->value] ?? [],
-                $actualCurrencyFields,
-                sprintf('Unexpected currency metadata for report [%s].', $type->value)
+                array_keys($actualCurrencyFields),
+                sprintf(
+                    'Unexpected currency metadata for report [%s].',
+                    $type->value
+                )
             );
+
+            foreach (['columns', 'metric_slots'] as $section) {
+                foreach ($definition[$section] as $field) {
+                    if (str_ends_with($field['id'], '_count')) {
+                        $this->assertSame(
+                            'integer',
+                            $field['data_type'],
+                            sprintf(
+                                'Count field [%s] must remain an integer.',
+                                $field['id']
+                            )
+                        );
+                    }
+                }
+            }
         }
     }
 }
