@@ -67,6 +67,8 @@ final class OperationalReportSortingContractTest extends TestCase
             $this->assertTrue($sectionsById->has('signatures'));
             $this->assertFalse($sectionsById->get('notes')['visible_by_default']);
             $this->assertFalse($sectionsById->get('signatures')['visible_by_default']);
+            $this->assertNotEmpty($sectionsById->get('notes')['description']);
+            $this->assertNotEmpty($sectionsById->get('signatures')['description']);
 
             foreach ($allowedFields as $fieldId => $databaseColumn) {
                 $this->assertSame(
