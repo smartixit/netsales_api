@@ -3,8 +3,8 @@
 namespace App\Services;
 
 use App\Http\Resources\API\V1\Expense\ExpenseResource;
-use App\Http\Resources\API\V1\SaleInvoice\SaleInvoiceResource;
 use App\Http\Resources\API\V1\Request\RequestResource;
+use App\Http\Resources\API\V1\SaleInvoice\SaleInvoiceResource;
 use App\Models\Expense;
 use App\Models\Network;
 use App\Models\NetworkPos;
@@ -14,8 +14,8 @@ use App\Models\OperationalDocumentSnapshot;
 use App\Models\Pos;
 use App\Models\PosUser;
 use App\Models\PosWallet;
-use App\Models\SaleInvoice;
 use App\Models\Request as RequestModel;
+use App\Models\SaleInvoice;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
@@ -124,7 +124,13 @@ final class OperationalDocumentSnapshotService
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            $this->authorize($user, $snapshot->document_type, (int) $snapshot->network_id, $snapshot->pos_id ? (int) $snapshot->pos_id : null, true);
+            $this->authorize(
+                $user,
+                $snapshot->document_type,
+                (int) $snapshot->network_id,
+                $snapshot->pos_id ? (int) $snapshot->pos_id : null,
+                true
+            );
 
             if ($snapshot->artifact_path !== null) {
                 // Idempotent retry: the first immutable artifact remains canonical.
