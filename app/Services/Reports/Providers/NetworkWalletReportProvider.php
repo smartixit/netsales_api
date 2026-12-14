@@ -85,6 +85,19 @@ final class NetworkWalletReportProvider extends AbstractOperationalReportProvide
         ];
     }
 
+    protected function sortableColumns(): array
+    {
+        return [
+            'log_id' => 'log_id',
+            'log_date' => 'log_date',
+            'log_operation' => 'log_operation',
+            'log_amount' => 'log_amount',
+            'balance_before' => 'balance_before',
+            'balance_after' => 'balance_after',
+            'created_at' => 'created_at',
+        ];
+    }
+
     protected function metricSlots(): array
     {
         return [
@@ -166,16 +179,13 @@ final class NetworkWalletReportProvider extends AbstractOperationalReportProvide
 
     public function build(User $user, int $networkId, ?int $posId, array $filters): CursorPaginator
     {
-        return $this->query($networkId, $filters)
-            ->reorder()
-            ->orderBy('created_at')
-            ->orderBy('log_id')
-            ->cursorPaginate(
-                (int) ($filters['per_page'] ?? 25),
-                ['*'],
-                'cursor',
-                $filters['cursor'] ?? null
-            );
+        return $this->paginate(
+            $this->query($networkId, $filters),
+            $filters,
+            'created_at',
+            'log_id',
+            'asc'
+        );
     }
 
     public function summary(User $user, int $networkId, ?int $posId, array $filters): array

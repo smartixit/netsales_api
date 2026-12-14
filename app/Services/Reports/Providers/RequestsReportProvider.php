@@ -80,6 +80,18 @@ final class RequestsReportProvider extends AbstractOperationalReportProvider
         ];
     }
 
+    protected function sortableColumns(): array
+    {
+        return [
+            'request_id' => 'request_id',
+            'request_uuid' => 'request_uuid',
+            'request_date' => 'request_date',
+            'sale_type' => 'sale_type',
+            'status' => 'status',
+            'request_total_amount' => 'request_total_amount',
+        ];
+    }
+
     protected function metricSlots(): array
     {
         return [

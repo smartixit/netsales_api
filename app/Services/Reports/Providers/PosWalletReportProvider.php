@@ -79,6 +79,19 @@ final class PosWalletReportProvider extends AbstractOperationalReportProvider
         ];
     }
 
+    protected function sortableColumns(): array
+    {
+        return [
+            'log_id' => 'log_id',
+            'log_date' => 'log_date',
+            'log_operation_type' => 'log_operation_type',
+            'log_amount' => 'log_amount',
+            'balance_before' => 'balance_before',
+            'balance_after' => 'balance_after',
+            'created_at' => 'created_at',
+        ];
+    }
+
     protected function metricSlots(): array
     {
         return [

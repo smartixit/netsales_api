@@ -83,7 +83,8 @@ class OperationalReportController extends BaseController
             $this->authorization->authorize($request->user(), $type, $networkId, $posId);
             $filterValues = $data['filters'] ?? [];
             $this->validateProviderFilters($type, $posId, $filterValues);
-            $filters = $filterValues + [
+            $sortOptions = $this->validatedSortOptions($type, $data);
+            $filters = $filterValues + $sortOptions + [
                 'per_page' => (int) ($data['per_page'] ?? 25),
                 'cursor' => $data['cursor'] ?? null,
             ];
@@ -146,8 +147,9 @@ class OperationalReportController extends BaseController
             $networkId = (int) $data['network_id'];
             $posId = isset($data['pos_id']) ? (int) $data['pos_id'] : null;
             $this->authorization->authorize($request->user(), $type, $networkId, $posId, true);
-            $filters = $data['filters'] ?? [];
-            $this->validateProviderFilters($type, $posId, $filters);
+            $filterValues = $data['filters'] ?? [];
+            $this->validateProviderFilters($type, $posId, $filterValues);
+            $filters = $filterValues + $this->validatedSortOptions($type, $data);
             $export = OperationalReportExport::query()->create([
                 'export_uuid' => (string) Str::uuid(),
                 'network_id' => $networkId,
@@ -439,6 +441,39 @@ class OperationalReportController extends BaseController
             'report_schema_version' => $preset->report_schema_version,
             'criteria' => $preset->criteria,
             'presentation' => $preset->presentation,
+        ];
+    }
+
+    /**
+     * Resolve a requested public sort field through the provider's allowlist.
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, string>
+     */
+    private function validatedSortOptions(OperationalReportType $type, array $data): array
+    {
+        $fieldId = $data['sort_by'] ?? null;
+        if ($fieldId === null || $fieldId === '') {
+            return [];
+        }
+
+        $provider = $this->providers->get($type);
+        if (! is_string($fieldId) || $provider->resolveSortColumn($fieldId) === null) {
+            throw ValidationException::withMessages([
+                'sort_by' => ['حقل الفرز المحدد غير مدعوم لهذا التقرير.'],
+            ]);
+        }
+
+        $direction = $data['sort_direction'] ?? 'desc';
+        if (! in_array($direction, ['asc', 'desc'], true)) {
+            throw ValidationException::withMessages([
+                'sort_direction' => ['اتجاه الفرز غير صالح.'],
+            ]);
+        }
+
+        return [
+            'sort_by' => $fieldId,
+            'sort_direction' => $direction,
         ];
     }
 

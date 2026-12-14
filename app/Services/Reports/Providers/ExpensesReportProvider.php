@@ -63,6 +63,16 @@ final class ExpensesReportProvider extends AbstractOperationalReportProvider
         ];
     }
 
+    protected function sortableColumns(): array
+    {
+        return [
+            'expense_id' => 'expense_id',
+            'expense_uuid' => 'expense_uuid',
+            'expense_date' => 'expense_date',
+            'expense_total_amount' => 'expense_total_amount',
+        ];
+    }
+
     protected function metricSlots(): array
     {
         return [

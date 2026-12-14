@@ -20,6 +20,8 @@ class OperationalReportRequest extends FormRequest
             'report_type' => ['required', Rule::enum(OperationalReportType::class)],
             'network_id' => ['required', 'integer', 'min:1'],
             'pos_id' => ['nullable', 'integer', 'min:1'],
+            'sort_by' => ['sometimes', 'nullable', 'string', 'max:80'],
+            'sort_direction' => ['sometimes', 'nullable', Rule::in(['asc', 'desc'])],
             'filters' => ['sometimes', 'array'],
             'filters.*' => ['nullable'],
             'from_date' => ['prohibited'],

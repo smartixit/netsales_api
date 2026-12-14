@@ -72,6 +72,20 @@ final class SalesReportProvider extends AbstractOperationalReportProvider
         ];
     }
 
+    protected function sortableColumns(): array
+    {
+        return [
+            'invoice_id' => 'invoice_id',
+            'invoice_uuid' => 'invoice_uuid',
+            'invoice_date' => 'invoice_date',
+            'sale_type' => 'sale_type',
+            'payment_status' => 'payment_status',
+            'invoice_total_amount' => 'invoice_total_amount',
+            'paid_amount' => 'paid_amount',
+            'remaining_amount' => 'remaining_amount',
+        ];
+    }
+
     protected function metricSlots(): array
     {
         return [

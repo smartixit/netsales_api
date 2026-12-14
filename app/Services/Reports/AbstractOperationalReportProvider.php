@@ -28,6 +28,22 @@ abstract class AbstractOperationalReportProvider implements OperationalReportPro
     /** @return list<array<string, mixed>> */
     abstract protected function columns(): array;
 
+    /**
+     * Public field IDs mapped to safe, direct query columns.
+     *
+     * @return array<string, string>
+     */
+    protected function sortableColumns(): array
+    {
+        return [];
+    }
+
+    public function resolveSortColumn(string $fieldId): ?string
+    {
+        return $this->sortableColumns()[$fieldId] ?? null;
+    }
+
+
     /** @return list<array<string, mixed>> */
     abstract protected function metricSlots(): array;
 
@@ -146,12 +162,22 @@ abstract class AbstractOperationalReportProvider implements OperationalReportPro
             'pos_selection' => $this->posSelection(),
             'filters' => $filters,
             'columns' => array_map(
-                static fn (array $column): array => array_merge([
-                    'visible_by_default' => true,
-                    'hideable' => true,
-                    'sortable' => false,
-                    'groupable' => false,
-                ], $column),
+                function (array $column): array {
+                    $columnId = (string) ($column['id'] ?? '');
+
+                    return array_merge([
+                        'visible_by_default' => true,
+                        'hideable' => true,
+                        'sortable' => false,
+                        'groupable' => false,
+                    ], $column, [
+                        // Sort capability is derived exclusively from the server allowlist.
+                        'sortable' => $columnId !== ''
+                            && array_key_exists($columnId, $this->sortableColumns()),
+                        // Grouping remains unavailable until providers expose a safe aggregate contract.
+                        'groupable' => false,
+                    ]);
+                },
                 $columns
             ),
             'metric_slots' => $metrics,
@@ -186,12 +212,36 @@ abstract class AbstractOperationalReportProvider implements OperationalReportPro
      * @param array<string, mixed> $filters
      * @return CursorPaginator<int, TModel>
      */
-    protected function paginate(Builder $query, array $filters, string $dateColumn, string $key): CursorPaginator
-    {
-        return $query
-            ->orderByDesc($dateColumn)
-            ->orderByDesc($key)
-            ->cursorPaginate((int) ($filters['per_page'] ?? 25), ['*'], 'cursor', $filters['cursor'] ?? null);
+    protected function paginate(
+        Builder $query,
+        array $filters,
+        string $dateColumn,
+        string $key,
+        string $defaultDirection = 'desc'
+    ): CursorPaginator {
+        $sortFieldId = $filters['sort_by'] ?? null;
+        $sortColumn = is_string($sortFieldId)
+            ? $this->resolveSortColumn($sortFieldId)
+            : null;
+        $sortDirection = ($filters['sort_direction'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
+
+        if ($sortColumn !== null) {
+            $query->orderBy($sortColumn, $sortDirection);
+            if ($sortColumn !== $key) {
+                $query->orderBy($key, $sortDirection);
+            }
+        } else {
+            $query
+                ->orderBy($dateColumn, $defaultDirection)
+                ->orderBy($key, $defaultDirection);
+        }
+
+        return $query->cursorPaginate(
+            (int) ($filters['per_page'] ?? 25),
+            ['*'],
+            'cursor',
+            $filters['cursor'] ?? null
+        );
     }
 
     /** @param array<string, mixed> $filters */
