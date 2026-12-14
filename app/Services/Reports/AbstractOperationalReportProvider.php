@@ -106,6 +106,31 @@ abstract class AbstractOperationalReportProvider implements OperationalReportPro
             $filters[] = ['id' => 'sale_type', 'label' => $this->saleTypeFilterLabel(), 'kind' => 'single_choice', 'required' => false, 'choices' => array_map(fn (string $value): array => ['value' => $value, 'label' => $this->choiceLabel('sale_type', $value)], $saleTypes)];
         }
         $charts = $this->summaryCharts();
+        $columns = $this->columns();
+        $metrics = $this->metricSlots();
+        $category = match ($type) {
+            OperationalReportType::SALES => 'المبيعات والفواتير',
+            OperationalReportType::EXPENSES => 'المصروفات',
+            OperationalReportType::NETWORK_WALLET,
+            OperationalReportType::POS_WALLET => 'المحافظ وكشوف الحساب',
+            OperationalReportType::DEBT_AGING => 'الديون والتحصيل',
+            OperationalReportType::REQUESTS => 'الطلبات',
+        };
+        $sections = [
+            ['id' => 'cover', 'label' => 'الغلاف', 'visible_by_default' => true],
+            ['id' => 'criteria', 'label' => 'معايير التقرير', 'visible_by_default' => true],
+        ];
+        if ($metrics !== []) {
+            $sections[] = ['id' => 'metrics', 'label' => 'المؤشرات الملخصة', 'visible_by_default' => true];
+        }
+        if ($charts !== []) {
+            $sections[] = ['id' => 'charts', 'label' => 'الرسوم البيانية', 'visible_by_default' => true];
+        }
+        if ($columns !== []) {
+            $sections[] = ['id' => 'table', 'label' => 'تفاصيل السجلات', 'visible_by_default' => true];
+        }
+        $sections[] = ['id' => 'signatures', 'label' => 'الاعتمادات والتوقيعات', 'visible_by_default' => false];
+        $sections[] = ['id' => 'notes', 'label' => 'الملاحظات', 'visible_by_default' => false];
 
         return [
             'id' => $type->value,
@@ -115,6 +140,7 @@ abstract class AbstractOperationalReportProvider implements OperationalReportPro
             'supported_locale_tags' => $this->supportedLocaleTags(),
             'label' => $this->label(),
             'description' => $this->description(),
+            'category' => $category,
             'permissions' => ['view' => $this->viewPermission(), 'export' => $this->exportPermission()],
             'supported_scopes' => $this->scopes(),
             'pos_selection' => $this->posSelection(),
@@ -126,9 +152,11 @@ abstract class AbstractOperationalReportProvider implements OperationalReportPro
                     'sortable' => false,
                     'groupable' => false,
                 ], $column),
-                $this->columns()
+                $columns
             ),
-            'metric_slots' => $this->metricSlots(),
+            'metric_slots' => $metrics,
+            'sections' => $sections,
+            'max_page_size' => 100,
             'chart_slots' => $charts,
             'templates' => [['id' => 'netsales.operational-report.'.$type->value.'.executive', 'version' => '1.0.0']],
             'page_profile_ids' => $this->pageProfileIds(),
