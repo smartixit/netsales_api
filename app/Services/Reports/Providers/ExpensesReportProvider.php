@@ -57,7 +57,7 @@ final class ExpensesReportProvider extends AbstractOperationalReportProvider
             ['id' => 'expense_id', 'label' => 'رقم المصروف', 'data_type' => 'integer'],
             ['id' => 'expense_uuid', 'label' => 'مرجع المصروف', 'data_type' => 'text'],
             ['id' => 'expense_date', 'label' => 'التاريخ', 'data_type' => 'date'],
-            ['id' => 'expense_total_amount', 'label' => 'الإجمالي', 'data_type' => 'decimal'],
+            ['id' => 'expense_total_amount', 'label' => 'الإجمالي', 'data_type' => 'currency'],
             ['id' => 'items', 'label' => 'تفاصيل البنود', 'data_type' => 'text'],
             ['id' => 'created_by_name', 'label' => 'أُنشئ بواسطة', 'data_type' => 'text'],
         ];
@@ -67,7 +67,7 @@ final class ExpensesReportProvider extends AbstractOperationalReportProvider
     {
         return [
             ['id' => 'record_count', 'label' => 'عدد المصروفات', 'data_type' => 'integer'],
-            ['id' => 'total_amount', 'label' => 'إجمالي المصروفات', 'data_type' => 'decimal'],
+            ['id' => 'total_amount', 'label' => 'إجمالي المصروفات', 'data_type' => 'currency'],
         ];
     }
 

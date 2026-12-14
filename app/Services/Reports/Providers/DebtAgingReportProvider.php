@@ -59,9 +59,9 @@ final class DebtAgingReportProvider extends AbstractOperationalReportProvider
             ['id' => 'invoice_uuid', 'label' => 'مرجع الفاتورة', 'data_type' => 'text'],
             ['id' => 'invoice_date', 'label' => 'التاريخ', 'data_type' => 'date'],
             ['id' => 'pos_name', 'label' => 'نقطة البيع', 'data_type' => 'text'],
-            ['id' => 'invoice_total_amount', 'label' => 'الإجمالي', 'data_type' => 'decimal'],
-            ['id' => 'paid_amount', 'label' => 'المدفوع', 'data_type' => 'decimal'],
-            ['id' => 'remaining_amount', 'label' => 'المتبقي', 'data_type' => 'decimal'],
+            ['id' => 'invoice_total_amount', 'label' => 'الإجمالي', 'data_type' => 'currency'],
+            ['id' => 'paid_amount', 'label' => 'المدفوع', 'data_type' => 'currency'],
+            ['id' => 'remaining_amount', 'label' => 'المتبقي', 'data_type' => 'currency'],
             ['id' => 'age_days', 'label' => 'عمر الدين', 'data_type' => 'integer'],
             ['id' => 'aging_bucket', 'label' => 'شريحة العمر', 'data_type' => 'text'],
         ];
@@ -71,11 +71,11 @@ final class DebtAgingReportProvider extends AbstractOperationalReportProvider
     {
         return [
             ['id' => 'record_count', 'label' => 'عدد الفواتير', 'data_type' => 'integer'],
-            ['id' => 'total_outstanding', 'label' => 'إجمالي المديونية', 'data_type' => 'decimal'],
-            ['id' => 'bucket_0_30', 'label' => '0–30 يوماً', 'data_type' => 'decimal'],
-            ['id' => 'bucket_31_60', 'label' => '31–60 يوماً', 'data_type' => 'decimal'],
-            ['id' => 'bucket_61_90', 'label' => '61–90 يوماً', 'data_type' => 'decimal'],
-            ['id' => 'bucket_over_90', 'label' => 'أكثر من 90 يوماً', 'data_type' => 'decimal'],
+            ['id' => 'total_outstanding', 'label' => 'إجمالي المديونية', 'data_type' => 'currency'],
+            ['id' => 'bucket_0_30', 'label' => '0–30 يوماً', 'data_type' => 'currency'],
+            ['id' => 'bucket_31_60', 'label' => '31–60 يوماً', 'data_type' => 'currency'],
+            ['id' => 'bucket_61_90', 'label' => '61–90 يوماً', 'data_type' => 'currency'],
+            ['id' => 'bucket_over_90', 'label' => 'أكثر من 90 يوماً', 'data_type' => 'currency'],
         ];
     }
 

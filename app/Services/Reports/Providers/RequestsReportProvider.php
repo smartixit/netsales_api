@@ -75,7 +75,7 @@ final class RequestsReportProvider extends AbstractOperationalReportProvider
             ['id' => 'pos_name', 'label' => 'نقطة البيع', 'data_type' => 'text'],
             ['id' => 'sale_type', 'label' => 'نوع البيع', 'data_type' => 'text'],
             ['id' => 'status', 'label' => 'الحالة', 'data_type' => 'text'],
-            ['id' => 'request_total_amount', 'label' => 'الإجمالي', 'data_type' => 'decimal'],
+            ['id' => 'request_total_amount', 'label' => 'الإجمالي', 'data_type' => 'currency'],
             ['id' => 'request_note', 'label' => 'البيان', 'data_type' => 'text'],
         ];
     }
@@ -84,7 +84,7 @@ final class RequestsReportProvider extends AbstractOperationalReportProvider
     {
         return [
             ['id' => 'record_count', 'label' => 'عدد الطلبات', 'data_type' => 'integer'],
-            ['id' => 'total_amount', 'label' => 'قيمة الطلبات', 'data_type' => 'decimal'],
+            ['id' => 'total_amount', 'label' => 'قيمة الطلبات', 'data_type' => 'currency'],
             ['id' => 'pending_count', 'label' => 'قيد الانتظار', 'data_type' => 'integer'],
             ['id' => 'approved_count', 'label' => 'معتمدة', 'data_type' => 'integer'],
             ['id' => 'rejected_count', 'label' => 'مرفوضة', 'data_type' => 'integer'],

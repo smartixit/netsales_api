@@ -68,9 +68,9 @@ final class NetworkWalletReportProvider extends AbstractOperationalReportProvide
             ['id' => 'log_id', 'label' => 'رقم الحركة', 'data_type' => 'integer'],
             ['id' => 'log_date', 'label' => 'التاريخ', 'data_type' => 'date'],
             ['id' => 'log_operation', 'label' => 'نوع الحركة', 'data_type' => 'text'],
-            ['id' => 'log_amount', 'label' => 'المبلغ', 'data_type' => 'decimal'],
-            ['id' => 'balance_before', 'label' => 'الرصيد وقت الترحيل قبل الحركة', 'data_type' => 'decimal'],
-            ['id' => 'balance_after', 'label' => 'الرصيد وقت الترحيل بعد الحركة', 'data_type' => 'decimal'],
+            ['id' => 'log_amount', 'label' => 'المبلغ', 'data_type' => 'currency'],
+            ['id' => 'balance_before', 'label' => 'الرصيد وقت الترحيل قبل الحركة', 'data_type' => 'currency'],
+            ['id' => 'balance_after', 'label' => 'الرصيد وقت الترحيل بعد الحركة', 'data_type' => 'currency'],
             ['id' => 'balance_snapshot_source', 'label' => 'مصدر لقطة الرصيد', 'data_type' => 'text'],
             ['id' => 'created_at', 'label' => 'وقت الترحيل', 'data_type' => 'datetime'],
             ['id' => 'currency_code', 'label' => 'العملة', 'data_type' => 'text'],
@@ -84,10 +84,10 @@ final class NetworkWalletReportProvider extends AbstractOperationalReportProvide
     {
         return [
             ['id' => 'record_count', 'label' => 'عدد الحركات', 'data_type' => 'integer'],
-            ['id' => 'opening_balance', 'label' => 'الرصيد الافتتاحي للفترة', 'data_type' => 'decimal'],
-            ['id' => 'deposits', 'label' => 'إجمالي الإيداعات', 'data_type' => 'decimal'],
-            ['id' => 'withdrawals', 'label' => 'إجمالي السحوبات', 'data_type' => 'decimal'],
-            ['id' => 'closing_balance', 'label' => 'الرصيد الختامي للفترة', 'data_type' => 'decimal'],
+            ['id' => 'opening_balance', 'label' => 'الرصيد الافتتاحي للفترة', 'data_type' => 'currency'],
+            ['id' => 'deposits', 'label' => 'إجمالي الإيداعات', 'data_type' => 'currency'],
+            ['id' => 'withdrawals', 'label' => 'إجمالي السحوبات', 'data_type' => 'currency'],
+            ['id' => 'closing_balance', 'label' => 'الرصيد الختامي للفترة', 'data_type' => 'currency'],
         ];
     }
 
