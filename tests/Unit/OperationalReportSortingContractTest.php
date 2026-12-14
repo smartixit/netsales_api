@@ -12,33 +12,38 @@ final class OperationalReportSortingContractTest extends TestCase
     {
         $registry = app(OperationalReportProviderRegistry::class);
         $cases = [
-            OperationalReportType::SALES => [
+            [OperationalReportType::SALES, [
                 'invoice_total_amount' => 'invoice_total_amount',
                 'invoice_date' => 'invoice_date',
             ],
-            OperationalReportType::EXPENSES => [
+            ],
+            [OperationalReportType::EXPENSES, [
                 'expense_total_amount' => 'expense_total_amount',
                 'expense_date' => 'expense_date',
             ],
-            OperationalReportType::NETWORK_WALLET => [
+            ],
+            [OperationalReportType::NETWORK_WALLET, [
                 'log_amount' => 'log_amount',
                 'created_at' => 'created_at',
             ],
-            OperationalReportType::POS_WALLET => [
+            ],
+            [OperationalReportType::POS_WALLET, [
                 'log_amount' => 'log_amount',
                 'log_date' => 'log_date',
             ],
-            OperationalReportType::DEBT_AGING => [
+            ],
+            [OperationalReportType::DEBT_AGING, [
                 'remaining_amount' => 'remaining_amount',
                 'invoice_date' => 'invoice_date',
             ],
-            OperationalReportType::REQUESTS => [
+            ],
+            [OperationalReportType::REQUESTS, [
                 'request_total_amount' => 'request_total_amount',
                 'request_date' => 'request_date',
-            ],
+            ]],
         ];
 
-        foreach ($cases as $type => $allowedFields) {
+        foreach ($cases as [$type, $allowedFields]) {
             $provider = $registry->get($type);
             $definition = $provider->definition();
             $columns = collect($definition['columns'])->keyBy('id');
