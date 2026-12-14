@@ -206,6 +206,7 @@ final class NetworkWalletReportProvider extends AbstractOperationalReportProvide
             'withdrawals' => $this->amountValue((clone $query)->where('log_operation', 'WITHDRAW')->sum('log_amount')),
             'closing_balance' => $this->amountValue($closing),
             'currency_code' => $wallet->currency_code,
+            'wallet_uuid' => $wallet->wallet_uuid,
             'charts' => [
                 'wallet_movements' => $groups->map(fn ($row): array => [
                     'operation' => $row->operation,
