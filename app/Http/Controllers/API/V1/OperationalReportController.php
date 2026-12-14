@@ -454,6 +454,12 @@ class OperationalReportController extends BaseController
     {
         $fieldId = $data['sort_by'] ?? null;
         if ($fieldId === null || $fieldId === '') {
+            if (($data['sort_direction'] ?? null) !== null) {
+                throw ValidationException::withMessages([
+                    'sort_by' => ['يجب تحديد حقل الفرز قبل تحديد اتجاهه.'],
+                ]);
+            }
+
             return [];
         }
 
