@@ -62,8 +62,11 @@ final class OperationalReportSortingContractTest extends TestCase
             $columns = collect($definition['columns'])->keyBy('id');
             $sectionIds = array_column($definition['sections'], 'id');
 
-            $this->assertNotContains('notes', $sectionIds);
-            $this->assertNotContains('signatures', $sectionIds);
+            $sectionsById = collect($definition['sections'])->keyBy('id');
+            $this->assertTrue($sectionsById->has('notes'));
+            $this->assertTrue($sectionsById->has('signatures'));
+            $this->assertFalse($sectionsById->get('notes')['visible_by_default']);
+            $this->assertFalse($sectionsById->get('signatures')['visible_by_default']);
 
             foreach ($allowedFields as $fieldId => $databaseColumn) {
                 $this->assertSame(
