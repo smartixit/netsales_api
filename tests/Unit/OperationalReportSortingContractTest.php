@@ -60,6 +60,10 @@ final class OperationalReportSortingContractTest extends TestCase
             $provider = $registry->get($type);
             $definition = $provider->definition();
             $columns = collect($definition['columns'])->keyBy('id');
+            $sectionIds = array_column($definition['sections'], 'id');
+
+            $this->assertNotContains('notes', $sectionIds);
+            $this->assertNotContains('signatures', $sectionIds);
 
             foreach ($allowedFields as $fieldId => $databaseColumn) {
                 $this->assertSame(

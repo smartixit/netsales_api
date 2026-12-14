@@ -145,9 +145,6 @@ abstract class AbstractOperationalReportProvider implements OperationalReportPro
         if ($columns !== []) {
             $sections[] = ['id' => 'table', 'label' => 'تفاصيل السجلات', 'visible_by_default' => true];
         }
-        $sections[] = ['id' => 'signatures', 'label' => 'الاعتمادات والتوقيعات', 'visible_by_default' => false];
-        $sections[] = ['id' => 'notes', 'label' => 'الملاحظات', 'visible_by_default' => false];
-
         return [
             'id' => $type->value,
             'schema_version' => 1,
