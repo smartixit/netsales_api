@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Http\Resources\API\V1\Expense\ExpenseResource;
 use App\Http\Resources\API\V1\SaleInvoice\SaleInvoiceResource;
+use App\Http\Resources\API\V1\Request\RequestResource;
 use App\Models\Expense;
 use App\Models\Network;
 use App\Models\NetworkPos;
@@ -14,6 +15,7 @@ use App\Models\Pos;
 use App\Models\PosUser;
 use App\Models\PosWallet;
 use App\Models\SaleInvoice;
+use App\Models\Request as RequestModel;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
@@ -38,6 +40,7 @@ final class OperationalDocumentSnapshotService
         $allowedTemplates = [
             'sale_invoice' => ['netsales.invoice.executive' => ['1.0.0']],
             'expense' => ['netsales.expense.voucher.executive' => ['1.0.0']],
+            'request' => ['netsales.request.procurement.executive' => ['1.0.0']],
         ];
         if (! in_array($templateVersion, $allowedTemplates[$documentType][$templateId] ?? [], true)) {
             throw ValidationException::withMessages([
@@ -121,7 +124,7 @@ final class OperationalDocumentSnapshotService
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            $this->authorize($user, $snapshot->document_type, (int) $snapshot->network_id, $snapshot->pos_id ? (int) $snapshot->pos_id : null);
+            $this->authorize($user, $snapshot->document_type, (int) $snapshot->network_id, $snapshot->pos_id ? (int) $snapshot->pos_id : null, true);
 
             if ($snapshot->artifact_path !== null) {
                 // Idempotent retry: the first immutable artifact remains canonical.
@@ -173,145 +176,22 @@ final class OperationalDocumentSnapshotService
             $user,
             $snapshot->document_type,
             (int) $snapshot->network_id,
-            $snapshot->pos_id ? (int) $snapshot->pos_id : null
+            $snapshot->pos_id ? (int) $snapshot->pos_id : null,
+            true
         );
     }
 
-    private function resolveSource(string $type, int $id, int $networkId, ?int $posId): array
-    {
-        return match ($type) {
-            'sale_invoice' => $this->invoiceSource($id, $networkId, $posId),
-            'expense' => $this->expenseSource($id, $networkId, $posId),
-            default => throw ValidationException::withMessages([
-                'document_type' => ['نوع المستند غير مدعوم.'],
-            ]),
-        };
-    }
-
-    private function invoiceSource(int $id, int $networkId, ?int $posId): array
-    {
-        $invoice = SaleInvoice::query()
-            ->with([
-                'network',
-                'pos',
-                'request',
-                'createdBy',
-                'items' => fn ($query) => $query->lockForUpdate(),
-                'items.voucherPackage',
-            ])
-            ->where('network_id', $networkId)
-            ->when($posId !== null, fn ($query) => $query->where('pos_id', $posId))
-            ->lockForUpdate()
-            ->findOrFail($id);
-
-        return [
-            'pos_id' => $invoice->pos_id ? (int) $invoice->pos_id : null,
-            'reference' => $invoice->invoice_uuid,
-            'payload' => $this->sanitizeUserIdentities(
-                SaleInvoiceResource::make($invoice)->resolve(request()),
-                ['created_by_user']
-            ),
-        ];
-    }
-
-    private function expenseSource(int $id, int $networkId, ?int $posId): array
-    {
-        if ($posId !== null) {
-            throw new AuthorizationException('المصروفات التشغيلية تتبع نطاق الشبكة ولا تقبل نطاق نقطة البيع.');
-        }
-
-        $expense = Expense::query()
-            ->with([
-                'network',
-                'createdBy',
-                'items' => fn ($query) => $query->lockForUpdate(),
-                'attachments' => fn ($query) => $query->lockForUpdate(),
-            ])
-            ->where('network_id', $networkId)
-            ->lockForUpdate()
-            ->findOrFail($id);
-
-        return [
-            'pos_id' => null,
-            'reference' => $expense->expense_uuid,
-            'payload' => $this->sanitizeExpenseSnapshot(
-                $this->sanitizeUserIdentities(
-                    ExpenseResource::make($expense)->resolve(request()),
-                    ['created_by_user']
-                )
-            ),
-        ];
-    }
-
     /**
-     * Keep only the identity required to render the official audit trail.
-     * User contact, security, session and role data must not be copied into a
-     * permanent document snapshot.
-     *
-     * @param  array<string, mixed>  $payload
-     * @param  list<string>  $identityKeys
-     * @return array<string, mixed>
+     * Read access creates an immutable source snapshot. Persisting/downloading
+     * the official PDF is an export action and requires both tenant grants.
      */
-    private function sanitizeUserIdentities(array $payload, array $identityKeys): array
-    {
-        foreach ($identityKeys as $key) {
-            $identity = $payload[$key] ?? null;
-            if (! is_array($identity)) {
-                $payload[$key] = null;
-
-                continue;
-            }
-
-            $payload[$key] = [
-                'user_id' => isset($identity['user_id']) ? (int) $identity['user_id'] : null,
-                'user_full_name' => isset($identity['user_full_name'])
-                    ? (string) $identity['user_full_name']
-                    : null,
-            ];
-        }
-
-        return $payload;
-    }
-
-    /**
-     * Keep attachment metadata needed by the voucher, never storage paths or URLs.
-     *
-     * @param  array<string, mixed>  $payload
-     * @return array<string, mixed>
-     */
-    private function sanitizeExpenseSnapshot(array $payload): array
-    {
-        $attachments = $payload['attachments'] ?? [];
-        $payload['attachments'] = [];
-
-        if (is_array($attachments)) {
-            foreach ($attachments as $attachment) {
-                if (! is_array($attachment)) {
-                    continue;
-                }
-                $payload['attachments'][] = [
-                    'attachment_id' => isset($attachment['attachment_id'])
-                        ? (int) $attachment['attachment_id']
-                        : null,
-                    'attachment_name' => isset($attachment['attachment_name'])
-                        ? (string) $attachment['attachment_name']
-                        : '',
-                    'attachment_mime' => isset($attachment['attachment_mime'])
-                        ? (string) $attachment['attachment_mime']
-                        : null,
-                    'attachment_size' => isset($attachment['attachment_size'])
-                        ? (int) $attachment['attachment_size']
-                        : 0,
-                    'file_url' => null,
-                ];
-            }
-        }
-
-        return $payload;
-    }
-
-    private function authorize(User $user, string $documentType, int $networkId, ?int $posId): void
-    {
+    private function authorize(
+        User $user,
+        string $documentType,
+        int $networkId,
+        ?int $posId,
+        bool $forExport = false
+    ): void {
         $network = Network::query()->findOrFail($networkId);
         $networkScope = (int) $network->owner_id === (int) $user->user_id
             || NetworkUser::query()->where('network_id', $networkId)
@@ -337,22 +217,32 @@ final class OperationalDocumentSnapshotService
             $posScope = $posOwner || $posMember;
         }
 
-        $permission = match ($documentType) {
-            'sale_invoice' => 'sales.view',
-            'expense' => 'expenses.view',
-            default => null,
+        [$viewPermission, $exportPermission] = match ($documentType) {
+            'sale_invoice' => ['sales.view', 'sales.export'],
+            'expense' => ['expenses.view', 'expenses.export'],
+            'request' => ['requests.view', 'requests.export'],
+            default => [null, null],
         };
 
-        $hasNetworkPermission = $permission !== null
+        $hasNetworkPermission = is_string($viewPermission)
             && $networkScope
-            && $this->tenantPermissions->allowsNetwork($user, $networkId, $permission);
-        $hasPosPermission = $permission !== null
+            && $this->tenantPermissions->allowsNetwork($user, $networkId, $viewPermission)
+            && (! $forExport
+                || (is_string($exportPermission)
+                    && $this->tenantPermissions->allowsNetwork($user, $networkId, $exportPermission)));
+        $hasPosPermission = is_string($viewPermission)
             && $posId !== null
             && $posScope
-            && $this->tenantPermissions->allowsPos($user, (int) $posId, $permission);
+            && $this->tenantPermissions->allowsPos($user, $posId, $viewPermission)
+            && (! $forExport
+                || (is_string($exportPermission)
+                    && $this->tenantPermissions->allowsPos($user, $posId, $exportPermission)));
 
         if (! $hasNetworkPermission && ! $hasPosPermission) {
-            throw new AuthorizationException('لا تملك صلاحية إصدار نسخة رسمية من هذا المستند ضمن نطاق الشبكة أو نقطة البيع.');
+            $message = $forExport
+                ? 'لا تملك صلاحية عرض المستند وتصديره ضمن نطاق الشبكة أو نقطة البيع.'
+                : 'لا تملك صلاحية عرض هذا المستند ضمن نطاق الشبكة أو نقطة البيع.';
+            throw new AuthorizationException($message);
         }
     }
 
