@@ -172,7 +172,13 @@ final class PosWalletReportProvider extends AbstractOperationalReportProvider
 
     public function build(User $user, int $networkId, ?int $posId, array $filters): CursorPaginator
     {
-        return $this->paginate($this->query($networkId, (int) $posId, $filters), $filters, 'created_at', 'log_id');
+        return $this->paginate(
+            $this->query($networkId, (int) $posId, $filters),
+            $filters,
+            'created_at',
+            'log_id',
+            'asc'
+        );
     }
 
     public function summary(User $user, int $networkId, ?int $posId, array $filters): array
