@@ -3,6 +3,7 @@
 namespace App\Services\Reports;
 
 use App\Contracts\Reports\OperationalReportProvider;
+use App\Enums\OperationalReportType;
 use App\Models\NetworkWallet;
 use App\Support\DecimalAmount;
 use Illuminate\Pagination\CursorPaginator;

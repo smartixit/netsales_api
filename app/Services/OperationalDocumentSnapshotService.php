@@ -293,6 +293,10 @@ final class OperationalDocumentSnapshotService
     {
         foreach ($identityKeys as $key) {
             $identity = $payload[$key] ?? null;
+            if ($identity instanceof JsonResource) {
+                $identity = $identity->resolve(request());
+            }
+
             if (! is_array($identity)) {
                 $payload[$key] = null;
 
