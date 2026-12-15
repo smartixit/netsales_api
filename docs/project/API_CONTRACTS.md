@@ -463,3 +463,14 @@ Request-item and sale-invoice-item resources expose the nullable boolean `is_cus
 Laravel persists this value on `request_items` and `sale_invoice_items` when creating or replacing lines. Direct invoices capture it from the effective-discount result. Request-review preview tokens sign the origin together with the frozen price and rate; approving a reviewed request uses the signed origin and must not re-query the current discount source. Invoice lines generated from requests inherit the origin persisted on the request line.
 
 The field is descriptive metadata only. It does not change the discount rate, line total, invoice total, paid/remaining amounts, wallet settlement, or authorization rules. Existing rows remain `NULL`; no retrospective backfill from current package/discount configuration is permitted because the configuration may have changed since the document was created.
+
+
+## 5. Wallet ledger source classification and voucher eligibility
+
+Both `NetworkWalletLogResource` and `PosWalletLogResource` expose:
+- `transfer_id` (`integer|null`): the existing wallet-transfer reference; no new transfer or ledger record is created by this field.
+- `source_type` (`string`): one of `MANUAL`, `TRANSFER`, `OPENING_BALANCE`, `SALE_SETTLEMENT`, or `SYSTEM`.
+
+The source is derived from the existing `transfer_id` and server-generated ledger statement prefixes. `MANUAL` is reserved for ordinary deposit/withdrawal records created through the wallet deposit and withdrawal operations. Opening balance records, transfer-linked records, sale invoice settlement/reversal records, and credit-limit system records are not manual movements.
+
+A wallet-movement receipt/payment document may be offered only for a positive-amount `MANUAL` `DEPOSIT` or `WITHDRAW`. The document is a rendering of the existing `log_id`; generating, previewing, saving, sharing, or printing it must not create a new financial transaction or change any wallet balance.

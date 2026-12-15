@@ -3,6 +3,7 @@
 namespace App\Http\Resources\API\V1\Pos;
 
 use App\Enums\WalletOperationType;
+use App\Enums\WalletLogSourceType;
 use App\Http\Resources\API\V1\User\UserResource;
 use App\Models\PosWalletLog;
 use Carbon\Carbon;
@@ -24,6 +25,8 @@ class PosWalletLogResource extends JsonResource
         return [
             'log_id' => $this->log_id,
             'wallet_id' => $this->wallet_id,
+            'transfer_id' => $this->transfer_id === null ? null : (int) $this->transfer_id,
+            'source_type' => WalletLogSourceType::classify($this->transfer_id, $this->log_statement)->value,
             'log_operation_type' => $this->log_operation_type instanceof WalletOperationType ? $this->log_operation_type->value : $this->log_operation_type,
             'log_operation_type_label' => $this->log_operation_type instanceof WalletOperationType
                 ? $this->log_operation_type->label()

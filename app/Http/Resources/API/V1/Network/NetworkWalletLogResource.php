@@ -3,6 +3,7 @@
 namespace App\Http\Resources\API\V1\Network;
 
 use App\Enums\WalletOperationType;
+use App\Enums\WalletLogSourceType;
 use App\Http\Resources\API\V1\User\UserResource;
 use App\Models\NetworkWalletLog;
 use Carbon\Carbon;
@@ -24,6 +25,8 @@ class NetworkWalletLogResource extends JsonResource
         return [
             'log_id' => $this->log_id,
             'wallet_id' => $this->wallet_id,
+            'transfer_id' => $this->transfer_id === null ? null : (int) $this->transfer_id,
+            'source_type' => WalletLogSourceType::classify($this->transfer_id, $this->log_statement)->value,
             'log_operation' => $this->log_operation instanceof WalletOperationType ? $this->log_operation->value : $this->log_operation,
             'log_operation_label' => $this->log_operation instanceof WalletOperationType
                 ? $this->log_operation->label()
