@@ -336,10 +336,11 @@ All endpoints are under `/api/v1/platform/billing` and require Platform Scope pl
 - Supported document types/template versions:
   - `sale_invoice` → `netsales.invoice.executive@1.0.0`
    - `expense` → `netsales.expense.voucher.executive@1.0.0`
+  - `request` → `netsales.request.procurement.executive@1.0.0`
 - The response contains the immutable source payload, snapshot UUID/version, schema/template versions, currency, source SHA-256, issue timestamp, and artifact-ready state.
 - `POST /api/v1/documents/snapshots/{snapshotUuid}/artifact` accepts a PDF artifact. The server validates the PDF signature, stores it on the protected disk, and records SHA-256 and size. First successful artifact wins; a retry cannot replace it.
 - `GET /api/v1/documents/snapshots/{snapshotUuid}/download` rechecks current tenant membership and permission before streaming the canonical PDF with private/no-store headers.
-- Snapshot source and issuance metadata cannot be updated or deleted through the Eloquent model. Creator/reversal identities are minimized to user ID and display name; expense attachment paths and URLs are omitted from permanent source snapshots.
+- Snapshot source and issuance metadata cannot be updated or deleted through the Eloquent model. Creator/reviewer identities are minimized to user ID and display name; expense attachment paths and URLs are omitted from permanent source snapshots. Request snapshots preserve the original request lines and include the linked approved invoice payload when one exists, so approval changes remain visible without mutating the request.
 - Flutter renders official PDFs only from the immutable server snapshot, validates its required currency code, and downloads the canonical first-write PDF after artifact storage. Operational report PDF orientation comes from the selected catalog entry's `page_profile_ids`, not a client-side report-type switch.
 
 **Validation status:** This contract describes the current source implementation on `feat/operational-reports-contracts`. It has not yet passed the final migration/runtime, Pint, PHPStan, PHPUnit, PDF extraction/visual, or exact-HEAD GitHub Actions gate. Do not treat it as a verified production contract until that gate passes.

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Http\Resources\API\V1\Expense\ExpenseResource;
 use App\Http\Resources\API\V1\SaleInvoice\SaleInvoiceResource;
+use App\Http\Resources\API\V1\Request\RequestResource;
 use App\Models\Expense;
 use App\Models\Network;
 use App\Models\NetworkPos;
@@ -13,6 +14,7 @@ use App\Models\OperationalDocumentSnapshot;
 use App\Models\Pos;
 use App\Models\PosUser;
 use App\Models\PosWallet;
+use App\Models\Request as RequestModel;
 use App\Models\SaleInvoice;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -38,6 +40,7 @@ final class OperationalDocumentSnapshotService
         $allowedTemplates = [
             'sale_invoice' => ['netsales.invoice.executive' => ['1.0.0']],
             'expense' => ['netsales.expense.voucher.executive' => ['1.0.0']],
+            'request' => ['netsales.request.procurement.executive' => ['1.0.0']],
         ];
         if (! in_array($templateVersion, $allowedTemplates[$documentType][$templateId] ?? [], true)) {
             throw ValidationException::withMessages([
@@ -182,6 +185,7 @@ final class OperationalDocumentSnapshotService
         return match ($type) {
             'sale_invoice' => $this->invoiceSource($id, $networkId, $posId),
             'expense' => $this->expenseSource($id, $networkId, $posId),
+            'request' => $this->requestSource($id, $networkId, $posId),
             default => throw ValidationException::withMessages([
                 'document_type' => ['نوع المستند غير مدعوم.'],
             ]),
@@ -240,6 +244,47 @@ final class OperationalDocumentSnapshotService
                     ['created_by_user']
                 )
             ),
+        ];
+    }
+
+    private function requestSource(int $id, int $networkId, ?int $posId): array
+    {
+        $requestModel = RequestModel::query()
+            ->with([
+                'network',
+                'pos',
+                'createdBy',
+                'reviewedBy',
+                'items' => fn ($query) => $query->lockForUpdate(),
+                'items.voucherPackage',
+                'invoice' => fn ($query) => $query->lockForUpdate(),
+                'invoice.network',
+                'invoice.pos',
+                'invoice.request',
+                'invoice.createdBy',
+                'invoice.items' => fn ($query) => $query->lockForUpdate(),
+                'invoice.items.voucherPackage',
+            ])
+            ->where('network_id', $networkId)
+            ->when($posId !== null, fn ($query) => $query->where('pos_id', $posId))
+            ->lockForUpdate()
+            ->findOrFail($id);
+
+        $payload = $this->sanitizeUserIdentities(
+            RequestResource::make($requestModel)->resolve(request()),
+            ['created_by_user', 'reviewed_by_user']
+        );
+        $payload['approved_invoice'] = $requestModel->invoice
+            ? $this->sanitizeUserIdentities(
+                SaleInvoiceResource::make($requestModel->invoice)->resolve(request()),
+                ['created_by_user']
+            )
+            : null;
+
+        return [
+            'pos_id' => $requestModel->pos_id ? (int) $requestModel->pos_id : null,
+            'reference' => $requestModel->request_uuid,
+            'payload' => $payload,
         ];
     }
 
@@ -340,6 +385,7 @@ final class OperationalDocumentSnapshotService
         $permission = match ($documentType) {
             'sale_invoice' => 'sales.view',
             'expense' => 'expenses.view',
+            'request' => 'requests.view',
             default => null,
         };
 
