@@ -43,6 +43,7 @@ class RequestResource extends JsonResource
             'reviewed_by' => $this->reviewed_by,
             'review_date' => $this->review_date ? Carbon::parse($this->review_date)->toDateTimeString() : null,
             'request_note' => $this->request_note,
+            'rejection_reason' => $this->rejectionReason(),
             'invoice_id' => $this->invoice?->invoice_id,
             'invoice_uuid' => $this->invoice?->invoice_uuid,
             'modifications_summary' => $this->when($this->relationLoaded('invoice') || $this->invoice !== null, function () {
@@ -87,5 +88,29 @@ class RequestResource extends JsonResource
             'reviewed_by_user' => $this->whenLoaded('reviewedBy', fn () => new UserResource($this->reviewedBy)),
             'items' => $this->whenLoaded('items', fn () => RequestItemResource::collection($this->items)),
         ];
+    }
+
+    /**
+     * The rejection reason is appended by RequestService to request_note.
+     * Expose it separately for official request documents without adding a
+     * second persisted field or parsing business prose in the client.
+     */
+    private function rejectionReason(): ?string
+    {
+        if ($this->status !== RequestStatus::REJECTED) {
+            return null;
+        }
+
+        $note = (string) $this->request_note;
+        $marker = 'سبب الرفض:';
+        $position = mb_strrpos($note, $marker);
+
+        if ($position === false) {
+            return null;
+        }
+
+        $reason = trim(mb_substr($note, $position + mb_strlen($marker)));
+
+        return $reason !== '' ? $reason : null;
     }
 }
