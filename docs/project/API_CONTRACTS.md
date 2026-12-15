@@ -337,6 +337,7 @@ All endpoints are under `/api/v1/platform/billing` and require Platform Scope pl
   - `sale_invoice` → `netsales.invoice.executive@1.0.0`
    - `expense` → `netsales.expense.voucher.executive@1.0.0`
   - `request` → `netsales.request.procurement.executive@1.0.0`
+- `RequestResource` also exposes `review_date` and a computed `rejection_reason` for `REJECTED` requests. The rejection reason is derived from the existing request note written by the rejection workflow; no additional persisted field is introduced.
 - The response contains the immutable source payload, snapshot UUID/version, schema/template versions, currency, source SHA-256, issue timestamp, and artifact-ready state.
 - `POST /api/v1/documents/snapshots/{snapshotUuid}/artifact` accepts a PDF artifact. The server validates the PDF signature, stores it on the protected disk, and records SHA-256 and size. First successful artifact wins; a retry cannot replace it.
 - `GET /api/v1/documents/snapshots/{snapshotUuid}/download` rechecks current tenant membership and permission before streaming the canonical PDF with private/no-store headers.
