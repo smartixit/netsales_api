@@ -1,0 +1,99 @@
+name: Operational Reports API Integration
+
+on:
+  pull_request:
+    branches: [main, master]
+    paths:
+      - 'app/Http/Controllers/API/V1/OperationalReportController.php'
+      - 'app/Http/Requests/API/V1/Reports/**'
+      - 'app/Services/Reports/**'
+      - 'app/Jobs/GenerateOperationalReportExport.php'
+      - 'app/Models/OperationalReportExport.php'
+      - 'app/Models/OperationalReportPreset.php'
+      - 'tests/Feature/OperationalReportsIntegrationTest.php'
+      - '.github/workflows/operational-reports-integration.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: operational-reports-api-integration-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  operational-reports:
+    name: Operational reports API, MySQL and CSV integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: netsales_test_db
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: netsales_test_db
+      DB_USERNAME: root
+      DB_PASSWORD: root
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      LOG_CHANNEL: stderr
+      COMPOSER_NO_AUDIT: 1
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up PHP 8.3
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, intl, zip
+          coverage: none
+
+      - name: Validate report integration PHP syntax
+        run: |
+          php -l app/Http/Controllers/API/V1/OperationalReportController.php
+          php -l app/Http/Requests/API/V1/Reports/OperationalReportRequest.php
+          php -l app/Http/Requests/API/V1/Reports/StoreOperationalReportExportRequest.php
+          php -l app/Services/Reports/OperationalReportFilterValidator.php
+          php -l app/Services/Reports/AbstractOperationalReportProvider.php
+          php -l app/Services/Reports/Providers/SalesReportProvider.php
+          php -l app/Services/Reports/Providers/ExpensesReportProvider.php
+          php -l app/Services/Reports/Providers/NetworkWalletReportProvider.php
+          php -l app/Services/Reports/Providers/PosWalletReportProvider.php
+          php -l app/Services/Reports/Providers/DebtAgingReportProvider.php
+          php -l app/Services/Reports/Providers/RequestsReportProvider.php
+          php -l tests/Feature/OperationalReportsIntegrationTest.php
+
+      - name: Install locked Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress --optimize-autoloader
+
+      - name: Prepare test environment
+        run: |
+          cp .env.example .env
+          php artisan config:clear
+
+      - name: Migrate and seed isolated MySQL database
+        run: php artisan migrate:fresh --seed --force
+
+      - name: Run operational reports HTTP and database integration tests
+        run: php artisan test tests/Feature/OperationalReportsIntegrationTest.php --stop-on-failure
