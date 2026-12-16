@@ -24,6 +24,7 @@ class NetworkWalletLogResource extends JsonResource
         return [
             'log_id' => $this->log_id,
             'wallet_id' => $this->wallet_id,
+            'transfer_id' => $this->transfer_id,
             'log_operation' => $this->log_operation instanceof WalletOperationType ? $this->log_operation->value : $this->log_operation,
             'log_operation_label' => $this->log_operation instanceof WalletOperationType
                 ? $this->log_operation->label()
