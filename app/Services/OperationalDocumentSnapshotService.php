@@ -18,6 +18,7 @@ use App\Models\Request as RequestModel;
 use App\Models\SaleInvoice;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -190,6 +191,7 @@ final class OperationalDocumentSnapshotService
         );
     }
 
+    /** @return array<string, mixed> */
     private function resolveSource(string $type, int $id, int $networkId, ?int $posId): array
     {
         return match ($type) {
@@ -202,6 +204,7 @@ final class OperationalDocumentSnapshotService
         };
     }
 
+    /** @return array<string, mixed> */
     private function invoiceSource(int $id, int $networkId, ?int $posId): array
     {
         $invoice = SaleInvoice::query()
@@ -228,6 +231,7 @@ final class OperationalDocumentSnapshotService
         ];
     }
 
+    /** @return array<string, mixed> */
     private function expenseSource(int $id, int $networkId, ?int $posId): array
     {
         if ($posId !== null) {
@@ -257,6 +261,7 @@ final class OperationalDocumentSnapshotService
         ];
     }
 
+    /** @return array<string, mixed> */
     private function requestSource(int $id, int $networkId, ?int $posId): array
     {
         $request = RequestModel::query()
