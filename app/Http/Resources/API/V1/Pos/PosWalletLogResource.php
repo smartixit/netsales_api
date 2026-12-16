@@ -24,6 +24,7 @@ class PosWalletLogResource extends JsonResource
         return [
             'log_id' => $this->log_id,
             'wallet_id' => $this->wallet_id,
+            'transfer_id' => $this->transfer_id,
             'log_operation_type' => $this->log_operation_type instanceof WalletOperationType ? $this->log_operation_type->value : $this->log_operation_type,
             'log_operation_type_label' => $this->log_operation_type instanceof WalletOperationType
                 ? $this->log_operation_type->label()
