@@ -187,7 +187,12 @@ class WalletSystemTest extends TestCase
                 'statement' => 'إيداع نقدي',
             ]);
 
-        $depositResponse->assertStatus(200);
+        $depositResponse->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.wallet.wallet_id', $posWallet->wallet_id)
+            ->assertJsonPath('data.wallet.wallet_balance', 3000)
+            ->assertJsonPath('data.log.wallet_id', $posWallet->wallet_id)
+            ->assertJsonPath('data.log.balance_after', 3000);
 
         // Credit SMS template:
         // نقطة {اسم_النقطة} - شبكة {اسم_الشبكة}: لكم سند قبض بمبلغ 1,000.00YER رصيدكم 3,000.00YER
@@ -204,7 +209,12 @@ class WalletSystemTest extends TestCase
                 'statement' => 'سحب نقدي',
             ]);
 
-        $withdrawResponse->assertStatus(200);
+        $withdrawResponse->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.wallet.wallet_id', $posWallet->wallet_id)
+            ->assertJsonPath('data.wallet.wallet_balance', 2000)
+            ->assertJsonPath('data.log.wallet_id', $posWallet->wallet_id)
+            ->assertJsonPath('data.log.balance_after', 2000);
 
         // Debit SMS template:
         // نقطة {اسم_النقطة} - شبكة {اسم_الشبكة}: عليكم سند دفع بمبلغ 1,000.00YER رصيدكم 2,000.00YER
