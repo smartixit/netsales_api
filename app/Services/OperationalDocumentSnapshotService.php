@@ -37,10 +37,13 @@ final class OperationalDocumentSnapshotService
         string $templateId,
         string $templateVersion
     ): OperationalDocumentSnapshot {
+        // Version 1.1.0 introduces the unified A5 landscape document layout.
+        // Keep 1.0.0 valid for clients rendering historical snapshots, while the
+        // updated NetSales client requests 1.1.0 to force a new immutable artifact.
         $allowedTemplates = [
-            'sale_invoice' => ['netsales.invoice.executive' => ['1.0.0']],
-            'expense' => ['netsales.expense.voucher.executive' => ['1.0.0']],
-            'request' => ['netsales.request.procurement.executive' => ['1.0.0']],
+            'sale_invoice' => ['netsales.invoice.executive' => ['1.0.0', '1.1.0']],
+            'expense' => ['netsales.expense.voucher.executive' => ['1.0.0', '1.1.0']],
+            'request' => ['netsales.request.procurement.executive' => ['1.0.0', '1.1.0']],
         ];
         if (! in_array($templateVersion, $allowedTemplates[$documentType][$templateId] ?? [], true)) {
             throw ValidationException::withMessages([
