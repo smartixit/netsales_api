@@ -154,6 +154,10 @@ class WalletSystemTest extends TestCase
             ->assertJsonPath('data.network_wallet.wallet_balance', 70000)
             ->assertJsonPath('data.pos_wallet.wallet_balance', 30000);
 
+        $transferId = $transferResponse->json('data.network_log.transfer_id');
+        $this->assertNotNull($transferId);
+        $this->assertSame($transferId, $transferResponse->json('data.pos_log.transfer_id'));
+
         // 4. Refund / Transfer 10,000 from POS back to Network
         $refundResponse = $this->withHeaders($this->headers)
             ->postJson('/api/v1/pos-wallets/transfer-to-network', [
@@ -167,6 +171,10 @@ class WalletSystemTest extends TestCase
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.pos_wallet.wallet_balance', 20000)
             ->assertJsonPath('data.network_wallet.wallet_balance', 80000);
+
+        $refundTransferId = $refundResponse->json('data.pos_log.transfer_id');
+        $this->assertNotNull($refundTransferId);
+        $this->assertSame($refundTransferId, $refundResponse->json('data.network_log.transfer_id'));
     }
 
     public function test_sms_notification_is_sent_with_exact_templates_on_deposit_and_withdrawal(): void
@@ -231,7 +239,8 @@ class WalletSystemTest extends TestCase
                 'statement' => $statement,
             ]);
 
-        $depositResponse->assertOk();
+        $depositResponse->assertOk()
+            ->assertJsonPath('data.log.transfer_id', null);
         $posLogId = (int) $depositResponse->json('data.log.log_id');
 
         foreach ([$statement, (string) $posLogId, $this->user->user_full_name] as $search) {
@@ -243,6 +252,7 @@ class WalletSystemTest extends TestCase
 
             $response->assertOk()
                 ->assertJsonPath('data.0.log_id', $posLogId)
+                ->assertJsonPath('data.0.transfer_id', null)
                 ->assertJsonPath('data.0.created_by_user.user_full_name', $this->user->user_full_name);
         }
 
@@ -270,6 +280,7 @@ class WalletSystemTest extends TestCase
 
             $response->assertOk()
                 ->assertJsonPath('data.0.log_id', $networkLog->log_id)
+                ->assertJsonPath('data.0.transfer_id', null)
                 ->assertJsonPath('data.0.created_by_user.user_full_name', $this->user->user_full_name);
         }
     }
