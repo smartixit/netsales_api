@@ -178,7 +178,8 @@ class PosWalletService
                 WalletOperationType::DEPOSIT->value,
                 $initialBalance,
                 'رصيد افتتاحي عند تدشين محفظة نقطة البيع',
-                $userId
+                $userId,
+                originType: 'OPENING_BALANCE'
             );
 
             $wallet->load(['network', 'pos']);
@@ -237,7 +238,8 @@ class PosWalletService
                 WalletOperationType::DEPOSIT,
                 0.00,
                 "تحديث السقف الائتماني للمحفظة إلى: ({$limitText})",
-                $userId
+                $userId,
+                originType: 'CREDIT_LIMIT_ADJUSTMENT'
             );
 
             return $wallet->fresh(['network', 'pos']);
@@ -268,7 +270,8 @@ class PosWalletService
                 $amount,
                 $statement,
                 $userId,
-                $logDate
+                $logDate,
+                originType: 'MANUAL'
             );
 
             $wallet->refresh()->load(['network', 'pos']);
@@ -307,7 +310,8 @@ class PosWalletService
                 $amount,
                 $statement,
                 $userId,
-                $logDate
+                $logDate,
+                originType: 'MANUAL'
             );
 
             $wallet->refresh()->load(['network', 'pos']);
@@ -406,7 +410,8 @@ class PosWalletService
                 $netStatement,
                 $userId,
                 null,
-                $transfer->transfer_id
+                $transfer->transfer_id,
+                originType: 'TRANSFER'
             );
 
             // الإيداع في محفظة نقطة البيع
@@ -420,7 +425,8 @@ class PosWalletService
                 $posStatement,
                 $userId,
                 null,
-                $transfer->transfer_id
+                $transfer->transfer_id,
+                originType: 'TRANSFER'
             );
 
             $posWallet->refresh()->load(['network', 'pos']);
@@ -508,7 +514,8 @@ class PosWalletService
                 $posStatement,
                 $userId,
                 null,
-                $transfer->transfer_id
+                $transfer->transfer_id,
+                originType: 'TRANSFER'
             );
 
             // الإيداع في محفظة الشبكة
@@ -522,7 +529,8 @@ class PosWalletService
                 $netStatement,
                 $userId,
                 null,
-                $transfer->transfer_id
+                $transfer->transfer_id,
+                originType: 'TRANSFER'
             );
 
             $posWallet->refresh()->load(['network', 'pos']);
@@ -601,7 +609,8 @@ class PosWalletService
                     $reversalStatement,
                     $userId,
                     null,
-                    $reversalTransfer->transfer_id
+                    $reversalTransfer->transfer_id,
+                    originType: 'TRANSFER_REVERSAL'
                 );
 
                 $this->networkWalletRepository->incrementBalance($networkWallet->wallet_id, $amount);
@@ -612,7 +621,8 @@ class PosWalletService
                     $reversalStatement,
                     $userId,
                     null,
-                    $reversalTransfer->transfer_id
+                    $reversalTransfer->transfer_id,
+                    originType: 'TRANSFER_REVERSAL'
                 );
             } else {
                 if (! $networkWallet->hasSufficientBalance($amount)) {
@@ -643,7 +653,8 @@ class PosWalletService
                     $reversalStatement,
                     $userId,
                     null,
-                    $reversalTransfer->transfer_id
+                    $reversalTransfer->transfer_id,
+                    originType: 'TRANSFER_REVERSAL'
                 );
 
                 $this->posWalletRepository->incrementBalance($posWallet->wallet_id, $amount);
@@ -654,7 +665,8 @@ class PosWalletService
                     $reversalStatement,
                     $userId,
                     null,
-                    $reversalTransfer->transfer_id
+                    $reversalTransfer->transfer_id,
+                    originType: 'TRANSFER_REVERSAL'
                 );
             }
 
@@ -679,7 +691,7 @@ class PosWalletService
     {
         $this->posWalletRepository->findById($walletId);
 
-        return $this->posWalletLogRepository->getLogsForWallet($walletId, $filters, ['createdBy']);
+        return $this->posWalletLogRepository->getLogsForWallet($walletId, $filters, ['createdBy', 'transfer.networkWallet.network', 'transfer.posWallet.pos']);
     }
 
     /**

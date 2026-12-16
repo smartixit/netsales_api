@@ -25,6 +25,7 @@ class PosWalletLogResource extends JsonResource
             'log_id' => $this->log_id,
             'wallet_id' => $this->wallet_id,
             'transfer_id' => $this->transfer_id,
+            'origin_type' => $this->origin_type,
             'log_operation_type' => $this->log_operation_type instanceof WalletOperationType ? $this->log_operation_type->value : $this->log_operation_type,
             'log_operation_type_label' => $this->log_operation_type instanceof WalletOperationType
                 ? $this->log_operation_type->label()
@@ -43,6 +44,31 @@ class PosWalletLogResource extends JsonResource
             // Eager Loaded Relationships
             'wallet' => $this->whenLoaded('wallet', fn () => new PosWalletResource($this->wallet)),
             'created_by_user' => $this->whenLoaded('createdBy', fn () => new UserResource($this->createdBy)),
+
+            'transfer' => $this->whenLoaded('transfer', function (): ?array {
+                $transfer = $this->transfer;
+                if ($transfer === null) {
+                    return null;
+                }
+
+                $networkWallet = $transfer->networkWallet;
+                $posWallet = $transfer->posWallet;
+
+                return [
+                    'transfer_id' => $transfer->transfer_id,
+                    'transfer_uuid' => $transfer->transfer_uuid,
+                    'direction' => $transfer->direction,
+                    'status' => $transfer->status,
+                    'is_reversal' => (bool) $transfer->is_reversal,
+                    'original_transfer_id' => $transfer->original_transfer_id,
+                    'amount' => (float) $transfer->amount,
+                    'statement' => $transfer->statement,
+                    'network_name' => $networkWallet?->network?->network_name,
+                    'pos_name' => $posWallet?->pos?->pos_name,
+                    'network_wallet_reference' => $networkWallet?->wallet_uuid,
+                    'pos_wallet_reference' => $posWallet?->wallet_uuid,
+                ];
+            }),
         ];
     }
 }

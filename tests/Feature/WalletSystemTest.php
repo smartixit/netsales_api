@@ -152,7 +152,9 @@ class WalletSystemTest extends TestCase
         $transferResponse->assertStatus(200)
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.network_wallet.wallet_balance', 70000)
-            ->assertJsonPath('data.pos_wallet.wallet_balance', 30000);
+            ->assertJsonPath('data.pos_wallet.wallet_balance', 30000)
+            ->assertJsonPath('data.network_log.origin_type', 'TRANSFER')
+            ->assertJsonPath('data.pos_log.origin_type', 'TRANSFER');
 
         $transferId = $transferResponse->json('data.network_log.transfer_id');
         $this->assertNotNull($transferId);
@@ -240,7 +242,8 @@ class WalletSystemTest extends TestCase
             ]);
 
         $depositResponse->assertOk()
-            ->assertJsonPath('data.log.transfer_id', null);
+            ->assertJsonPath('data.log.transfer_id', null)
+            ->assertJsonPath('data.log.origin_type', 'MANUAL');
         $posLogId = (int) $depositResponse->json('data.log.log_id');
 
         foreach ([$statement, (string) $posLogId, $this->user->user_full_name] as $search) {
@@ -253,6 +256,7 @@ class WalletSystemTest extends TestCase
             $response->assertOk()
                 ->assertJsonPath('data.0.log_id', $posLogId)
                 ->assertJsonPath('data.0.transfer_id', null)
+                ->assertJsonPath('data.0.origin_type', 'MANUAL')
                 ->assertJsonPath('data.0.created_by_user.user_full_name', $this->user->user_full_name);
         }
 
@@ -268,7 +272,8 @@ class WalletSystemTest extends TestCase
             WalletOperationType::DEPOSIT,
             350.00,
             $networkStatement,
-            $this->user->user_id
+            $this->user->user_id,
+            originType: 'MANUAL'
         );
 
         foreach ([$networkStatement, (string) $networkLog->log_id, $this->user->user_full_name] as $search) {
@@ -281,6 +286,7 @@ class WalletSystemTest extends TestCase
             $response->assertOk()
                 ->assertJsonPath('data.0.log_id', $networkLog->log_id)
                 ->assertJsonPath('data.0.transfer_id', null)
+                ->assertJsonPath('data.0.origin_type', 'MANUAL')
                 ->assertJsonPath('data.0.created_by_user.user_full_name', $this->user->user_full_name);
         }
     }

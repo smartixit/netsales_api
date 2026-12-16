@@ -262,6 +262,7 @@ class PosWallet extends Model
 
             return $wallet->logs()->create([
                 'log_operation_type' => WalletOperationType::DEPOSIT,
+                'origin_type' => 'MANUAL',
                 'log_amount' => DecimalAmount::fromMinorUnits($amountMinor),
                 'balance_before' => DecimalAmount::fromMinorUnits($beforeMinor),
                 'balance_after' => DecimalAmount::fromMinorUnits($afterMinor),
@@ -295,6 +296,7 @@ class PosWallet extends Model
 
             return $wallet->logs()->create([
                 'log_operation_type' => WalletOperationType::WITHDRAW,
+                'origin_type' => 'MANUAL',
                 'log_amount' => DecimalAmount::fromMinorUnits($amountMinor),
                 'balance_before' => DecimalAmount::fromMinorUnits($beforeMinor),
                 'balance_after' => DecimalAmount::fromMinorUnits($afterMinor),

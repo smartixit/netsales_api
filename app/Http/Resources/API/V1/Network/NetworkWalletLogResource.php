@@ -25,6 +25,7 @@ class NetworkWalletLogResource extends JsonResource
             'log_id' => $this->log_id,
             'wallet_id' => $this->wallet_id,
             'transfer_id' => $this->transfer_id,
+            'origin_type' => $this->origin_type,
             'log_operation' => $this->log_operation instanceof WalletOperationType ? $this->log_operation->value : $this->log_operation,
             'log_operation_label' => $this->log_operation instanceof WalletOperationType
                 ? $this->log_operation->label()
@@ -43,6 +44,31 @@ class NetworkWalletLogResource extends JsonResource
             // Eager Loaded Relationships
             'wallet' => $this->whenLoaded('wallet', fn () => new NetworkWalletResource($this->wallet)),
             'created_by_user' => $this->whenLoaded('createdBy', fn () => new UserResource($this->createdBy)),
+
+            'transfer' => $this->whenLoaded('transfer', function (): ?array {
+                $transfer = $this->transfer;
+                if ($transfer === null) {
+                    return null;
+                }
+
+                $networkWallet = $transfer->networkWallet;
+                $posWallet = $transfer->posWallet;
+
+                return [
+                    'transfer_id' => $transfer->transfer_id,
+                    'transfer_uuid' => $transfer->transfer_uuid,
+                    'direction' => $transfer->direction,
+                    'status' => $transfer->status,
+                    'is_reversal' => (bool) $transfer->is_reversal,
+                    'original_transfer_id' => $transfer->original_transfer_id,
+                    'amount' => (float) $transfer->amount,
+                    'statement' => $transfer->statement,
+                    'network_name' => $networkWallet?->network?->network_name,
+                    'pos_name' => $posWallet?->pos?->pos_name,
+                    'network_wallet_reference' => $networkWallet?->wallet_uuid,
+                    'pos_wallet_reference' => $posWallet?->wallet_uuid,
+                ];
+            }),
         ];
     }
 }

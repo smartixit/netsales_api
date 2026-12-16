@@ -130,6 +130,7 @@ class NetworkWallet extends Model
 
             return $wallet->logs()->create([
                 'log_operation' => WalletOperationType::DEPOSIT,
+                'origin_type' => 'MANUAL',
                 'log_amount' => DecimalAmount::fromMinorUnits($amountMinor),
                 'balance_before' => DecimalAmount::fromMinorUnits($beforeMinor),
                 'balance_after' => DecimalAmount::fromMinorUnits($afterMinor),
@@ -162,6 +163,7 @@ class NetworkWallet extends Model
 
             return $wallet->logs()->create([
                 'log_operation' => WalletOperationType::WITHDRAW,
+                'origin_type' => 'MANUAL',
                 'log_amount' => DecimalAmount::fromMinorUnits($amountMinor),
                 'balance_before' => DecimalAmount::fromMinorUnits($beforeMinor),
                 'balance_after' => DecimalAmount::fromMinorUnits($afterMinor),

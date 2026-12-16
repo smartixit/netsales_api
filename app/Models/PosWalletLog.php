@@ -27,6 +27,7 @@ class PosWalletLog extends Model
     protected $fillable = [
         'wallet_id',
         'transfer_id',
+        'origin_type',
         'log_operation_type',
         'log_amount',
         'balance_before',

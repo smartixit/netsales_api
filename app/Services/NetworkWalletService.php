@@ -140,7 +140,8 @@ class NetworkWalletService
                 WalletOperationType::DEPOSIT->value,
                 $initialBalance,
                 'رصيد افتتاحي',
-                $userId
+                $userId,
+                originType: 'OPENING_BALANCE'
             );
 
             $wallet->load('network');
@@ -186,7 +187,8 @@ class NetworkWalletService
                 $amount,
                 $statement,
                 $userId,
-                $logDate
+                $logDate,
+                originType: 'MANUAL'
             );
 
             $wallet->refresh()->load('network');
@@ -225,7 +227,8 @@ class NetworkWalletService
                 $amount,
                 $statement,
                 $userId,
-                $logDate
+                $logDate,
+                originType: 'MANUAL'
             );
 
             $wallet->refresh()->load('network');
@@ -247,7 +250,7 @@ class NetworkWalletService
         // التحقق من وجود المحفظة
         $this->networkWalletRepository->findById($walletId);
 
-        return $this->networkWalletLogRepository->getLogsForWallet($walletId, $filters, ['createdBy']);
+        return $this->networkWalletLogRepository->getLogsForWallet($walletId, $filters, ['createdBy', 'transfer.networkWallet.network', 'transfer.posWallet.pos']);
     }
 
     /**
