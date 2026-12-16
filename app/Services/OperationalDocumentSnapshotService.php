@@ -270,11 +270,29 @@ final class OperationalDocumentSnapshotService
             ->lockForUpdate()
             ->findOrFail($id);
 
+        $payload = RequestResource::make($request)->resolve(request());
+
+        // Resolve the two audit identities directly from their eagerly loaded
+        // model relations. This avoids dropping the identity when nested
+        // JsonResource values are conditionally omitted by resource filtering.
+        $payload['created_by_user'] = $request->createdBy
+            ? [
+                'user_id' => (int) $request->createdBy->user_id,
+                'user_full_name' => (string) $request->createdBy->user_full_name,
+            ]
+            : null;
+        $payload['reviewed_by_user'] = $request->reviewedBy
+            ? [
+                'user_id' => (int) $request->reviewedBy->user_id,
+                'user_full_name' => (string) $request->reviewedBy->user_full_name,
+            ]
+            : null;
+
         return [
             'pos_id' => $request->pos_id ? (int) $request->pos_id : null,
             'reference' => $request->request_uuid,
             'payload' => $this->sanitizeUserIdentities(
-                RequestResource::make($request)->resolve(request()),
+                $payload,
                 ['created_by_user', 'reviewed_by_user']
             ),
         ];

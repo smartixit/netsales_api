@@ -134,27 +134,53 @@ abstract class AbstractOperationalReportProvider implements OperationalReportPro
             OperationalReportType::REQUESTS => 'الطلبات',
         };
         $sections = [
-            ['id' => 'cover', 'label' => 'الغلاف', 'visible_by_default' => true],
-            ['id' => 'criteria', 'label' => 'معايير التقرير', 'visible_by_default' => true],
+            [
+                'id' => 'criteria',
+                'label' => 'الفلاتر والمعايير المطبقة',
+                'description' => 'النطاق والفلاتر والترتيب المستخدمة لاستخراج التقرير.',
+                'visible_by_default' => true,
+            ],
+            [
+                'id' => 'table',
+                'label' => 'جدول النتائج',
+                'description' => 'السجلات المطابقة لمعايير التقرير.',
+                'visible_by_default' => $columns !== [],
+            ],
         ];
+
         if ($metrics !== []) {
-            $sections[] = ['id' => 'metrics', 'label' => 'المؤشرات الملخصة', 'visible_by_default' => true];
+            $sections[] = [
+                'id' => 'metrics',
+                'label' => 'المؤشرات الملخصة',
+                'description' => 'المؤشرات والقيم الإجمالية للتقرير.',
+                'visible_by_default' => true,
+            ];
         }
+
         if ($charts !== []) {
-            $sections[] = ['id' => 'charts', 'label' => 'الرسوم البيانية', 'visible_by_default' => true];
+            $sections[] = [
+                'id' => 'charts',
+                'label' => 'الرسوم البيانية',
+                'description' => 'التوزيعات والاتجاهات المستخرجة من نتائج التقرير.',
+                'visible_by_default' => true,
+            ];
         }
-        if ($columns !== []) {
-            $sections[] = ['id' => 'table', 'label' => 'تفاصيل السجلات', 'visible_by_default' => true];
-        }
+
+        $sections[] = [
+            'id' => 'cover',
+            'label' => 'صفحة الغلاف',
+            'description' => 'إضافة صفحة افتتاحية مستقلة للمستند.',
+            'visible_by_default' => false,
+        ];
         $sections[] = [
             'id' => 'notes',
-            'label' => 'ملاحظات إضافية',
+            'label' => 'الملاحظات',
             'description' => 'تُضاف إلى ملف PDF الحالي فقط ولا تُحفظ على الخادم.',
             'visible_by_default' => false,
         ];
         $sections[] = [
             'id' => 'signatures',
-            'label' => 'مساحة توقيع',
+            'label' => 'التوقيعات',
             'description' => 'مساحة فارغة للتوقيع اليدوي ولا تمثل اعتماداً إلكترونياً.',
             'visible_by_default' => false,
         ];
