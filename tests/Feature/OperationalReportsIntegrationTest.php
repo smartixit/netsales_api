@@ -444,7 +444,9 @@ final class OperationalReportsIntegrationTest extends TestCase
             'network_id' => $this->network->network_id,
             'name' => 'Sales descending by amount',
             'report_schema_version' => 1,
-            'criteria' => ['filters' => []],
+            'criteria' => ['filters' => [
+                'from_date' => ['type' => 'date', 'value' => '2026-12-01'],
+            ]],
             'presentation' => $presentation,
         ];
 
