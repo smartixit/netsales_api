@@ -316,7 +316,11 @@ class SaleInvoiceService
                     "استحقاق فاتورة مبيعات كروت نقدية (#{$invoice->invoice_uuid}) ناتجة عن الطلب (#{$request->request_uuid})",
                     $userId,
                     balanceBefore: $posBalanceBefore,
-                    balanceAfter: $posBalanceAfterDebit
+                    balanceAfter: $posBalanceAfterDebit,
+                    originType: 'SALES_INVOICE',
+                    sourceType: 'SALES_INVOICE',
+                    sourceId: $invoice->invoice_id,
+                    sourceUuid: $invoice->invoice_uuid
                 );
 
                 $this->posWalletLogRepository->createLog(
@@ -326,7 +330,11 @@ class SaleInvoiceService
                     "سداد نقدي فوري للفاتورة (#{$invoice->invoice_uuid}) ناتجة عن الطلب (#{$request->request_uuid})",
                     $userId,
                     balanceBefore: $posBalanceAfterDebit,
-                    balanceAfter: $posBalanceBefore
+                    balanceAfter: $posBalanceBefore,
+                    originType: 'SALES_INVOICE',
+                    sourceType: 'SALES_INVOICE',
+                    sourceId: $invoice->invoice_id,
+                    sourceUuid: $invoice->invoice_uuid
                 );
             } else {
                 $this->posWalletRepository->decrementBalance($posWallet->wallet_id, $totalInvoiceAmount);
@@ -341,7 +349,11 @@ class SaleInvoiceService
                     WalletOperationType::WITHDRAW,
                     $totalInvoiceAmount,
                     $posStatement,
-                    $userId
+                    $userId,
+                    originType: 'SALES_INVOICE',
+                    sourceType: 'SALES_INVOICE',
+                    sourceId: $invoice->invoice_id,
+                    sourceUuid: $invoice->invoice_uuid
                 );
 
                 // إذا وُجدت دفعة نقدية كاش مقبوضة، تُسجل في كشف حساب المحفظة لتعويض ما سُدد نقداً
@@ -353,7 +365,11 @@ class SaleInvoiceService
                         WalletOperationType::DEPOSIT,
                         $clientCashPaid,
                         "سداد دفعة نقدية كاش مقدماً للفاتورة (#{$invoice->invoice_uuid}) ناتجة عن الطلب (#{$request->request_uuid})",
-                        $userId
+                        $userId,
+                        originType: 'SALES_INVOICE',
+                        sourceType: 'SALES_INVOICE',
+                        sourceId: $invoice->invoice_id,
+                        sourceUuid: $invoice->invoice_uuid
                     );
                 }
             }
@@ -375,7 +391,11 @@ class SaleInvoiceService
                     WalletOperationType::DEPOSIT,
                     $networkCashCollected,
                     $networkStatement,
-                    $userId
+                    $userId,
+                    originType: 'SALES_INVOICE',
+                    sourceType: 'SALES_INVOICE',
+                    sourceId: $invoice->invoice_id,
+                    sourceUuid: $invoice->invoice_uuid
                 );
             }
 
@@ -654,7 +674,11 @@ class SaleInvoiceService
                     "استحقاق فاتورة مبيعات مباشرة نقدية (#{$invoice->invoice_uuid})",
                     $userId,
                     balanceBefore: $posBalanceBefore,
-                    balanceAfter: $posBalanceAfterDebit
+                    balanceAfter: $posBalanceAfterDebit,
+                    originType: 'SALES_INVOICE',
+                    sourceType: 'SALES_INVOICE',
+                    sourceId: $invoice->invoice_id,
+                    sourceUuid: $invoice->invoice_uuid
                 );
 
                 $this->posWalletLogRepository->createLog(
@@ -664,7 +688,11 @@ class SaleInvoiceService
                     "سداد نقدي كاش للفاتورة المباشرة (#{$invoice->invoice_uuid})",
                     $userId,
                     balanceBefore: $posBalanceAfterDebit,
-                    balanceAfter: $posBalanceBefore
+                    balanceAfter: $posBalanceBefore,
+                    originType: 'SALES_INVOICE',
+                    sourceType: 'SALES_INVOICE',
+                    sourceId: $invoice->invoice_id,
+                    sourceUuid: $invoice->invoice_uuid
                 );
 
                 // إيداع النقد المقبوض فعلياً كاملاً في محفظة الشبكة كسيولة متاحة
@@ -674,7 +702,11 @@ class SaleInvoiceService
                     WalletOperationType::DEPOSIT,
                     $totalInvoiceAmount,
                     "تحصيل مبيعات كروت مباشرة نقدية (#{$invoice->invoice_uuid}) من نقطة بيع (#{$pos->pos_name})",
-                    $userId
+                    $userId,
+                    originType: 'SALES_INVOICE',
+                    sourceType: 'SALES_INVOICE',
+                    sourceId: $invoice->invoice_id,
+                    sourceUuid: $invoice->invoice_uuid
                 );
             } else {
                 // البيع الآجل: خصم كامل قيمة الفاتورة من محفظة الوكيل
@@ -691,7 +723,11 @@ class SaleInvoiceService
                     WalletOperationType::WITHDRAW,
                     $totalInvoiceAmount,
                     $posStatement,
-                    $userId
+                    $userId,
+                    originType: 'SALES_INVOICE',
+                    sourceType: 'SALES_INVOICE',
+                    sourceId: $invoice->invoice_id,
+                    sourceUuid: $invoice->invoice_uuid
                 );
 
                 // إذا وُجدت دفعة نقدية كاش مقبوضة، تُسجل في كشف حساب المحفظة لتعويض ما سُدد نقداً
@@ -703,7 +739,11 @@ class SaleInvoiceService
                         WalletOperationType::DEPOSIT,
                         $clientCashPaid,
                         "سداد دفعة نقدية كاش مقدماً للفاتورة الآجلة (#{$invoice->invoice_uuid})",
-                        $userId
+                        $userId,
+                        originType: 'SALES_INVOICE',
+                        sourceType: 'SALES_INVOICE',
+                        sourceId: $invoice->invoice_id,
+                        sourceUuid: $invoice->invoice_uuid
                     );
                 }
 
@@ -715,7 +755,11 @@ class SaleInvoiceService
                         WalletOperationType::DEPOSIT,
                         $paidAmount,
                         "تحصيل مبيعات كروت مباشرة بالبيع الآجل (#{$invoice->invoice_uuid}) من نقطة بيع (#{$pos->pos_name}) - مسدد: (".formatWithCurrency($paidAmount).')، آجل متبقي: ('.formatWithCurrency($remainingAmount).')',
-                        $userId
+                        $userId,
+                        originType: 'SALES_INVOICE',
+                        sourceType: 'SALES_INVOICE',
+                        sourceId: $invoice->invoice_id,
+                        sourceUuid: $invoice->invoice_uuid
                     );
                 }
 
@@ -894,7 +938,11 @@ class SaleInvoiceService
                         WalletOperationType::WITHDRAW,
                         (float) DecimalAmount::fromMinorUnits($networkDiffMinor),
                         "تسوية تعديل نوع الفاتورة (#{$invoice->invoice_uuid}) من نقدي إلى آجل وعكس فارق التحصيل",
-                        $currentUserId
+                        $currentUserId,
+                        originType: 'SALES_INVOICE',
+                        sourceType: 'SALES_INVOICE',
+                        sourceId: $invoice->invoice_id,
+                        sourceUuid: $invoice->invoice_uuid
                     );
                 }
 
@@ -905,7 +953,11 @@ class SaleInvoiceService
                     WalletOperationType::WITHDRAW,
                     (float) DecimalAmount::fromMinorUnits($totalAmountMinor),
                     "استحقاق الفاتورة بالبيع الآجل بدلاً من النقدي (#{$invoice->invoice_uuid})",
-                    $currentUserId
+                    $currentUserId,
+                    originType: 'SALES_INVOICE',
+                    sourceType: 'SALES_INVOICE',
+                    sourceId: $invoice->invoice_id,
+                    sourceUuid: $invoice->invoice_uuid
                 );
 
                 $invoice->update([
@@ -925,7 +977,11 @@ class SaleInvoiceService
                     WalletOperationType::DEPOSIT,
                     (float) DecimalAmount::fromMinorUnits($totalAmountMinor),
                     "إلغاء مديونية الفاتورة الآجلة (#{$invoice->invoice_uuid}) وتحويلها إلى سداد نقدي كاش",
-                    $currentUserId
+                    $currentUserId,
+                    originType: 'SALES_INVOICE',
+                    sourceType: 'SALES_INVOICE',
+                    sourceId: $invoice->invoice_id,
+                    sourceUuid: $invoice->invoice_uuid
                 );
 
                 // إيداع المتبقي غير المحصل في محفظة الشبكة لاكتمال تحصيل كامل الفاتورة نقداً:
@@ -937,7 +993,11 @@ class SaleInvoiceService
                         WalletOperationType::DEPOSIT,
                         (float) DecimalAmount::fromMinorUnits($networkRemainMinor),
                         "تحصيل نقدي متبقي الفاتورة (#{$invoice->invoice_uuid}) بعد تحويلها إلى كاش",
-                        $currentUserId
+                        $currentUserId,
+                        originType: 'SALES_INVOICE',
+                        sourceType: 'SALES_INVOICE',
+                        sourceId: $invoice->invoice_id,
+                        sourceUuid: $invoice->invoice_uuid
                     );
                 }
 
@@ -1019,7 +1079,11 @@ class SaleInvoiceService
                     WalletOperationType::WITHDRAW,
                     (float) DecimalAmount::fromMinorUnits($totalAmountMinor),
                     "عكس تحصيل نقدية فاتورة مبيعات ملغاة (#{$invoice->invoice_uuid})",
-                    $currentUserId
+                    $currentUserId,
+                    originType: 'SALES_INVOICE',
+                    sourceType: 'SALES_INVOICE',
+                    sourceId: $invoice->invoice_id,
+                    sourceUuid: $invoice->invoice_uuid
                 );
             } else {
                 // الفاتورة آجلة:
@@ -1030,7 +1094,11 @@ class SaleInvoiceService
                     WalletOperationType::DEPOSIT,
                     (float) DecimalAmount::fromMinorUnits($totalAmountMinor),
                     "عكس استحقاق فاتورة مبيعات آجلة ملغاة (#{$invoice->invoice_uuid}) واسترجاع الرصيد",
-                    $currentUserId
+                    $currentUserId,
+                    originType: 'SALES_INVOICE',
+                    sourceType: 'SALES_INVOICE',
+                    sourceId: $invoice->invoice_id,
+                    sourceUuid: $invoice->invoice_uuid
                 );
 
                 // 2. إذا كانت الشبكة قد استلمت جزءاً نقدياً من رصيد POS الإيجابي، يتم خصمه من الشبكة:
@@ -1048,7 +1116,11 @@ class SaleInvoiceService
                         WalletOperationType::WITHDRAW,
                         (float) DecimalAmount::fromMinorUnits($paidAmountMinor),
                         "عكس تحصيل فاتورة مبيعات آجلة ملغاة (#{$invoice->invoice_uuid})",
-                        $currentUserId
+                        $currentUserId,
+                        originType: 'SALES_INVOICE',
+                        sourceType: 'SALES_INVOICE',
+                        sourceId: $invoice->invoice_id,
+                        sourceUuid: $invoice->invoice_uuid
                     );
                 }
             }

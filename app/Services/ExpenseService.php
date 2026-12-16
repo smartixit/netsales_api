@@ -154,7 +154,11 @@ class ExpenseService
                 $totalAmount,
                 "صرف مصروفات تشغيلية (#{$expense->expense_uuid}) - الرصيد بعد الصرف: ({$formattedBalanceAfter})",
                 $userId,
-                $expense->expense_date
+                $expense->expense_date,
+                originType: 'EXPENSE',
+                sourceType: 'EXPENSE',
+                sourceId: $expense->expense_id,
+                sourceUuid: $expense->expense_uuid
             );
 
             $this->networkWalletService->sendWalletSms(
@@ -241,7 +245,11 @@ class ExpenseService
                             WalletOperationType::WITHDRAW,
                             $diff,
                             "تسوية زيادة مصروفات تشغيلية (#{$expense->expense_uuid})",
-                            $userId
+                            $userId,
+                            originType: 'EXPENSE',
+                            sourceType: 'EXPENSE',
+                            sourceId: $expense->expense_id,
+                            sourceUuid: $expense->expense_uuid
                         );
 
                         $this->networkWalletService->sendWalletSms(
@@ -263,7 +271,11 @@ class ExpenseService
                             WalletOperationType::DEPOSIT,
                             $refund,
                             "استرداد تسوية تخفيض مصروفات تشغيلية (#{$expense->expense_uuid})",
-                            $userId
+                            $userId,
+                            originType: 'EXPENSE',
+                            sourceType: 'EXPENSE',
+                            sourceId: $expense->expense_id,
+                            sourceUuid: $expense->expense_uuid
                         );
 
                         $this->networkWalletService->sendWalletSms(
@@ -333,7 +345,11 @@ class ExpenseService
                         WalletOperationType::DEPOSIT,
                         $amount,
                         "استرداد إلغاء/حذف مصروف تشغيلي (#{$expense->expense_uuid}) - الرصيد بعد الاسترداد: ({$formattedBalanceAfter})",
-                        $userId
+                        $userId,
+                        originType: 'EXPENSE',
+                        sourceType: 'EXPENSE',
+                        sourceId: $expense->expense_id,
+                        sourceUuid: $expense->expense_uuid
                     );
 
                     $this->networkWalletService->sendWalletSms(
@@ -387,7 +403,11 @@ class ExpenseService
                     WalletOperationType::WITHDRAW,
                     $amount,
                     "إعادة قيد مصروف تشغيلي مستعاد (#{$expense->expense_uuid}) - الرصيد بعد الخصم: ({$formattedBalanceAfter})",
-                    $userId
+                    $userId,
+                    originType: 'EXPENSE',
+                    sourceType: 'EXPENSE',
+                    sourceId: $expense->expense_id,
+                    sourceUuid: $expense->expense_uuid
                 );
 
                 $this->networkWalletService->sendWalletSms(
@@ -429,7 +449,11 @@ class ExpenseService
                             WalletOperationType::DEPOSIT,
                             $amount,
                             "استرداد حذف نهائي لمصروف تشغيلي (#{$expense->expense_uuid})",
-                            $userId
+                            $userId,
+                            originType: 'EXPENSE',
+                            sourceType: 'EXPENSE',
+                            sourceId: $expense->expense_id,
+                            sourceUuid: $expense->expense_uuid
                         );
 
                         $this->networkWalletService->sendWalletSms(
@@ -557,7 +581,11 @@ class ExpenseService
                 WalletOperationType::WITHDRAW,
                 $amount,
                 "إضافة بند مصروف (#{$expense->expense_uuid}): {$statement}",
-                $userId
+                $userId,
+                originType: 'EXPENSE',
+                sourceType: 'EXPENSE',
+                sourceId: $expense->expense_id,
+                sourceUuid: $expense->expense_uuid
             );
 
             $this->networkWalletService->sendWalletSms(
@@ -621,7 +649,11 @@ class ExpenseService
                 WalletOperationType::DEPOSIT,
                 $amount,
                 "استرداد حذف بند مصروف (#{$expense->expense_uuid}): {$statement}",
-                $userId
+                $userId,
+                originType: 'EXPENSE',
+                sourceType: 'EXPENSE',
+                sourceId: $expense->expense_id,
+                sourceUuid: $expense->expense_uuid
             );
 
             $this->networkWalletService->sendWalletSms(

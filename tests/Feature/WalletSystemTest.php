@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Models\UserDevice;
 use App\Models\UserSession;
 use App\Repositories\NetworkWalletLogRepository;
+use App\Repositories\PosWalletLogRepository;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Queue;
@@ -289,6 +290,63 @@ class WalletSystemTest extends TestCase
                 ->assertJsonPath('data.0.origin_type', 'MANUAL')
                 ->assertJsonPath('data.0.created_by_user.user_full_name', $this->user->user_full_name);
         }
+    }
+
+    public function test_wallet_ledger_resources_expose_linked_expense_and_invoice_sources(): void
+    {
+        $networkWallet = NetworkWallet::create([
+            'network_id' => $this->network->network_id,
+            'wallet_balance' => 2500.00,
+            'currency_code' => 'YER',
+            'status' => true,
+        ]);
+        $posWallet = PosWallet::create([
+            'network_id' => $this->network->network_id,
+            'pos_id' => $this->pos->pos_id,
+            'wallet_balance' => 1200.00,
+            'currency_code' => 'YER',
+            'status' => true,
+        ]);
+
+        app(NetworkWalletLogRepository::class)->createLog(
+            $networkWallet->wallet_id,
+            WalletOperationType::WITHDRAW,
+            125.00,
+            'صرف مصروف تشغيلي',
+            $this->user->user_id,
+            originType: 'EXPENSE',
+            sourceType: 'EXPENSE',
+            sourceId: 321,
+            sourceUuid: 'EXP-TEST-321'
+        );
+
+        app(PosWalletLogRepository::class)->createLog(
+            $posWallet->wallet_id,
+            WalletOperationType::WITHDRAW,
+            75.00,
+            'استحقاق فاتورة مبيعات',
+            $this->user->user_id,
+            originType: 'SALES_INVOICE',
+            sourceType: 'SALES_INVOICE',
+            sourceId: 654,
+            sourceUuid: 'INV-TEST-654'
+        );
+
+        $networkResponse = $this->withHeaders($this->headers)
+            ->getJson("/api/v1/network-wallets/{$networkWallet->wallet_id}/logs");
+        $networkResponse->assertOk()
+            ->assertJsonPath('data.0.origin_type', 'EXPENSE')
+            ->assertJsonPath('data.0.source.type', 'EXPENSE')
+            ->assertJsonPath('data.0.source.id', 321)
+            ->assertJsonPath('data.0.source.uuid', 'EXP-TEST-321');
+
+        $posResponse = $this->withHeaders($this->headers)
+            ->getJson("/api/v1/pos-wallets/{$posWallet->wallet_id}/logs");
+        $posResponse->assertOk()
+            ->assertJsonPath('data.0.origin_type', 'SALES_INVOICE')
+            ->assertJsonPath('data.0.source.type', 'SALES_INVOICE')
+            ->assertJsonPath('data.0.source.id', 654)
+            ->assertJsonPath('data.0.source.uuid', 'INV-TEST-654');
     }
 
 }

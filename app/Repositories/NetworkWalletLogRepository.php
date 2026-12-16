@@ -92,7 +92,7 @@ class NetworkWalletLogRepository extends BaseRepository implements NetworkWallet
     /**
      * إنشاء قيد مالي جديد في دفتر أستاذ محفظة الشبكة.
      */
-    public function createLog(int $walletId, WalletOperationType|string $operation, float $amount, string $statement, ?int $createdBy = null, ?string $date = null, ?int $transferId = null, string $originType = 'LEGACY'): NetworkWalletLog
+    public function createLog(int $walletId, WalletOperationType|string $operation, float $amount, string $statement, ?int $createdBy = null, ?string $date = null, ?int $transferId = null, string $originType = 'LEGACY', ?string $sourceType = null, ?int $sourceId = null, ?string $sourceUuid = null): NetworkWalletLog
     {
         $wallet = NetworkWallet::query()->lockForUpdate()->findOrFail($walletId);
         $operationValue = $operation instanceof WalletOperationType ? $operation->value : $operation;
@@ -116,6 +116,9 @@ class NetworkWalletLogRepository extends BaseRepository implements NetworkWallet
             'wallet_id' => $walletId,
             'transfer_id' => $transferId,
             'origin_type' => $originType,
+            'source_type' => $sourceType,
+            'source_id' => $sourceId,
+            'source_uuid' => $sourceUuid,
             'log_operation' => $operationValue,
             'log_amount' => DecimalAmount::fromMinorUnits($amountMinor),
             'balance_before' => DecimalAmount::fromMinorUnits($balanceBeforeMinor),

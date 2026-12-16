@@ -92,7 +92,7 @@ class PosWalletLogRepository extends BaseRepository implements PosWalletLogRepos
     /**
      * إنشاء قيد مالي جديد في دفتر أستاذ محفظة نقطة البيع.
      */
-    public function createLog(int $walletId, WalletOperationType|string $operation, string|int|float $amount, string $statement, ?int $createdBy = null, ?string $date = null, ?int $transferId = null, string|int|float|null $balanceBefore = null, string|int|float|null $balanceAfter = null, string $originType = 'LEGACY'): PosWalletLog
+    public function createLog(int $walletId, WalletOperationType|string $operation, string|int|float $amount, string $statement, ?int $createdBy = null, ?string $date = null, ?int $transferId = null, string|int|float|null $balanceBefore = null, string|int|float|null $balanceAfter = null, string $originType = 'LEGACY', ?string $sourceType = null, ?int $sourceId = null, ?string $sourceUuid = null): PosWalletLog
     {
         $wallet = PosWallet::query()->lockForUpdate()->findOrFail($walletId);
         $operationValue = $operation instanceof WalletOperationType ? $operation->value : $operation;
@@ -134,6 +134,9 @@ class PosWalletLogRepository extends BaseRepository implements PosWalletLogRepos
             'wallet_id' => $walletId,
             'transfer_id' => $transferId,
             'origin_type' => $originType,
+            'source_type' => $sourceType,
+            'source_id' => $sourceId,
+            'source_uuid' => $sourceUuid,
             'log_operation_type' => $operationValue,
             'log_amount' => DecimalAmount::fromMinorUnits($amountMinor),
             'balance_before' => DecimalAmount::fromMinorUnits($balanceBeforeMinor),

@@ -26,6 +26,22 @@ class PosWalletLogResource extends JsonResource
             'wallet_id' => $this->wallet_id,
             'transfer_id' => $this->transfer_id,
             'origin_type' => $this->origin_type,
+
+            'source_type' => $this->source_type,
+            'source_id' => $this->source_id,
+            'source_uuid' => $this->source_uuid,
+            'source' => $this->source_type === null
+                ? null
+                : [
+                    'type' => $this->source_type,
+                    'id' => $this->source_id,
+                    'uuid' => $this->source_uuid,
+                    'label' => match ($this->source_type) {
+                        'SALES_INVOICE' => 'فاتورة مبيعات',
+                        'EXPENSE' => 'مصروف تشغيلي',
+                        default => 'مصدر حركة',
+                    },
+                ],
             'log_operation_type' => $this->log_operation_type instanceof WalletOperationType ? $this->log_operation_type->value : $this->log_operation_type,
             'log_operation_type_label' => $this->log_operation_type instanceof WalletOperationType
                 ? $this->log_operation_type->label()

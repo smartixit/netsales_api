@@ -27,6 +27,9 @@ class NetworkWalletLog extends Model
     protected $fillable = [
         'wallet_id',
         'transfer_id',
+        'source_type',
+        'source_id',
+        'source_uuid',
         'origin_type',
         'log_operation',
         'log_amount',
