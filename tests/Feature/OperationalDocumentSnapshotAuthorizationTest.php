@@ -212,6 +212,54 @@ final class OperationalDocumentSnapshotAuthorizationTest extends TestCase
             ->assertOk();
     }
 
+    public function test_template_v1_1_creates_a_new_immutable_snapshot_and_is_idempotent(): void
+    {
+        $payload = [
+            'document_type' => 'request',
+            'document_id' => $this->request->request_id,
+            'network_id' => $this->network->network_id,
+            'pos_id' => $this->pos->pos_id,
+            'template_id' => 'netsales.request.procurement.executive',
+        ];
+
+        $legacy = $this->withHeaders($this->memberHeaders)
+            ->postJson('/api/v1/documents/snapshots', [
+                ...$payload,
+                'template_version' => '1.0.0',
+            ])
+            ->assertCreated();
+
+        $updated = $this->withHeaders($this->memberHeaders)
+            ->postJson('/api/v1/documents/snapshots', [
+                ...$payload,
+                'template_version' => '1.1.0',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.template_version', '1.1.0')
+            ->assertJsonPath('data.document_version', 2);
+
+        $repeated = $this->withHeaders($this->memberHeaders)
+            ->postJson('/api/v1/documents/snapshots', [
+                ...$payload,
+                'template_version' => '1.1.0',
+            ])
+            ->assertCreated()
+            ->assertJsonPath(
+                'data.snapshot_uuid',
+                $updated->json('data.snapshot_uuid')
+            )
+            ->assertJsonPath('data.document_version', 2);
+
+        $this->assertNotSame(
+            $legacy->json('data.snapshot_uuid'),
+            $updated->json('data.snapshot_uuid')
+        );
+        $this->assertSame(
+            $updated->json('data.snapshot_uuid'),
+            $repeated->json('data.snapshot_uuid')
+        );
+    }
+
     public function test_request_snapshot_rejects_unknown_template_versions(): void
     {
         $this->withHeaders($this->memberHeaders)
