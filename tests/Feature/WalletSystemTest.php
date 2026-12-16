@@ -161,6 +161,24 @@ class WalletSystemTest extends TestCase
         $this->assertNotNull($transferId);
         $this->assertSame($transferId, $transferResponse->json('data.pos_log.transfer_id'));
 
+        $networkLedger = $this->withHeaders($this->headers)
+            ->getJson("/api/v1/network-wallets/{$netWallet->wallet_id}/logs");
+        $networkLedger->assertOk()
+            ->assertJsonPath('data.0.origin_type', 'TRANSFER')
+            ->assertJsonPath('data.0.transfer.transfer_id', $transferId)
+            ->assertJsonPath('data.0.transfer.direction', 'NET_TO_POS')
+            ->assertJsonPath('data.0.transfer.network_name', $this->network->network_name)
+            ->assertJsonPath('data.0.transfer.pos_name', $this->pos->pos_name);
+
+        $posLedger = $this->withHeaders($this->headers)
+            ->getJson("/api/v1/pos-wallets/{$posWallet->wallet_id}/logs");
+        $posLedger->assertOk()
+            ->assertJsonPath('data.0.origin_type', 'TRANSFER')
+            ->assertJsonPath('data.0.transfer.transfer_id', $transferId)
+            ->assertJsonPath('data.0.transfer.direction', 'NET_TO_POS')
+            ->assertJsonPath('data.0.transfer.network_name', $this->network->network_name)
+            ->assertJsonPath('data.0.transfer.pos_name', $this->pos->pos_name);
+
         // 4. Refund / Transfer 10,000 from POS back to Network
         $refundResponse = $this->withHeaders($this->headers)
             ->postJson('/api/v1/pos-wallets/transfer-to-network', [
