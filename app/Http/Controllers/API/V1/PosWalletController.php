@@ -332,8 +332,8 @@ class PosWalletController extends BaseController
             $result = $this->posWalletService->deposit($id, $request, (int) $currentUser->user_id);
 
             return $this->successResponse('تم إيداع الرصيد في محفظة نقطة البيع بنجاح.', [
-                'wallet' => new PosWalletResource($result['wallet']),
-                'log' => new PosWalletLogResource($result['log']),
+                'wallet' => (new PosWalletResource($result['wallet']))->resolve($request),
+                'log' => (new PosWalletLogResource($result['log']))->resolve($request),
             ]);
         } catch (ValidationException $e) {
             return $this->validationErrorResponse($e);
@@ -383,8 +383,8 @@ class PosWalletController extends BaseController
             $result = $this->posWalletService->withdraw($id, $request, (int) $currentUser->user_id);
 
             return $this->successResponse('تم سحب الرصيد من محفظة نقطة البيع بنجاح.', [
-                'wallet' => new PosWalletResource($result['wallet']),
-                'log' => new PosWalletLogResource($result['log']),
+                'wallet' => (new PosWalletResource($result['wallet']))->resolve($request),
+                'log' => (new PosWalletLogResource($result['log']))->resolve($request),
             ]);
         } catch (ValidationException $e) {
             return $this->validationErrorResponse($e);
@@ -434,10 +434,10 @@ class PosWalletController extends BaseController
             $result = $this->posWalletService->transferFromNetwork($request, (int) $currentUser->user_id);
 
             return $this->successResponse('تم تحويل وتغذية الرصيد إلى نقطة البيع بنجاح وتسجيل القيود المالية المزدوجة.', [
-                'network_wallet' => new NetworkWalletResource($result['network_wallet']),
-                'pos_wallet' => new PosWalletResource($result['pos_wallet']),
-                'network_log' => new NetworkWalletLogResource($result['network_log']),
-                'pos_log' => new PosWalletLogResource($result['pos_log']),
+                'network_wallet' => (new NetworkWalletResource($result['network_wallet']))->resolve($request),
+                'pos_wallet' => (new PosWalletResource($result['pos_wallet']))->resolve($request),
+                'network_log' => (new NetworkWalletLogResource($result['network_log']))->resolve($request),
+                'pos_log' => (new PosWalletLogResource($result['pos_log']))->resolve($request),
             ]);
         } catch (ValidationException $e) {
             return $this->validationErrorResponse($e);
@@ -487,10 +487,10 @@ class PosWalletController extends BaseController
             $result = $this->posWalletService->transferToNetwork($request, (int) $currentUser->user_id);
 
             return $this->successResponse('تم استرجاع الرصيد إلى محفظة الشبكة بنجاح وتسجيل القيود المالية المزدوجة.', [
-                'pos_wallet' => new PosWalletResource($result['pos_wallet']),
-                'network_wallet' => new NetworkWalletResource($result['network_wallet']),
-                'pos_log' => new PosWalletLogResource($result['pos_log']),
-                'network_log' => new NetworkWalletLogResource($result['network_log']),
+                'pos_wallet' => (new PosWalletResource($result['pos_wallet']))->resolve($request),
+                'network_wallet' => (new NetworkWalletResource($result['network_wallet']))->resolve($request),
+                'pos_log' => (new PosWalletLogResource($result['pos_log']))->resolve($request),
+                'network_log' => (new NetworkWalletLogResource($result['network_log']))->resolve($request),
             ]);
         } catch (ValidationException $e) {
             return $this->validationErrorResponse($e);
