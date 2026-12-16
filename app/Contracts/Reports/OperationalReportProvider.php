@@ -18,6 +18,12 @@ interface OperationalReportProvider
     public function definition(): array;
 
     /**
+     * Resolve a public sortable field ID to its allowlisted database column.
+     */
+    public function resolveSortColumn(string $fieldId): ?string;
+
+
+    /**
      * @param  array<string, mixed>  $filters
      * @return CursorPaginator<int, mixed>
      */

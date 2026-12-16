@@ -65,10 +65,24 @@ final class SalesReportProvider extends AbstractOperationalReportProvider
             ['id' => 'pos_name', 'label' => 'نقطة البيع', 'data_type' => 'text'],
             ['id' => 'sale_type', 'label' => 'نوع البيع', 'data_type' => 'text'],
             ['id' => 'payment_status', 'label' => 'حالة السداد', 'data_type' => 'text'],
-            ['id' => 'invoice_total_amount', 'label' => 'الإجمالي', 'data_type' => 'decimal'],
-            ['id' => 'paid_amount', 'label' => 'المدفوع', 'data_type' => 'decimal'],
-            ['id' => 'remaining_amount', 'label' => 'المتبقي', 'data_type' => 'decimal'],
+            ['id' => 'invoice_total_amount', 'label' => 'الإجمالي', 'data_type' => 'currency'],
+            ['id' => 'paid_amount', 'label' => 'المدفوع', 'data_type' => 'currency'],
+            ['id' => 'remaining_amount', 'label' => 'المتبقي', 'data_type' => 'currency'],
             ['id' => 'created_by_name', 'label' => 'أُصدرت بواسطة', 'data_type' => 'text'],
+        ];
+    }
+
+    protected function sortableColumns(): array
+    {
+        return [
+            'invoice_id' => 'invoice_id',
+            'invoice_uuid' => 'invoice_uuid',
+            'invoice_date' => 'invoice_date',
+            'sale_type' => 'sale_type',
+            'payment_status' => 'payment_status',
+            'invoice_total_amount' => 'invoice_total_amount',
+            'paid_amount' => 'paid_amount',
+            'remaining_amount' => 'remaining_amount',
         ];
     }
 
@@ -76,9 +90,9 @@ final class SalesReportProvider extends AbstractOperationalReportProvider
     {
         return [
             ['id' => 'record_count', 'label' => 'عدد الفواتير', 'data_type' => 'integer'],
-            ['id' => 'total_amount', 'label' => 'إجمالي المبيعات', 'data_type' => 'decimal'],
-            ['id' => 'paid_amount', 'label' => 'المبالغ المسددة', 'data_type' => 'decimal'],
-            ['id' => 'remaining_amount', 'label' => 'المبالغ المتبقية', 'data_type' => 'decimal'],
+            ['id' => 'total_amount', 'label' => 'إجمالي المبيعات', 'data_type' => 'currency'],
+            ['id' => 'paid_amount', 'label' => 'المبالغ المسددة', 'data_type' => 'currency'],
+            ['id' => 'remaining_amount', 'label' => 'المبالغ المتبقية', 'data_type' => 'currency'],
         ];
     }
 

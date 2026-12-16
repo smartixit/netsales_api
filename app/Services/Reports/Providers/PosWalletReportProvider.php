@@ -68,10 +68,16 @@ final class PosWalletReportProvider extends AbstractOperationalReportProvider
             ['id' => 'log_id', 'label' => 'رقم الحركة', 'data_type' => 'integer'],
             ['id' => 'log_date', 'label' => 'التاريخ', 'data_type' => 'date'],
             ['id' => 'log_operation_type', 'label' => 'نوع الحركة', 'data_type' => 'text'],
-            ['id' => 'log_amount', 'label' => 'المبلغ', 'data_type' => 'decimal'],
-            ['id' => 'balance_before', 'label' => 'الرصيد وقت الترحيل قبل الحركة', 'data_type' => 'decimal'],
-            ['id' => 'balance_after', 'label' => 'الرصيد وقت الترحيل بعد الحركة', 'data_type' => 'decimal'],
+            ['id' => 'log_amount', 'label' => 'المبلغ', 'data_type' => 'currency'],
+            ['id' => 'balance_before', 'label' => 'الرصيد وقت الترحيل قبل الحركة', 'data_type' => 'currency'],
+            ['id' => 'balance_after', 'label' => 'الرصيد وقت الترحيل بعد الحركة', 'data_type' => 'currency'],
             ['id' => 'balance_snapshot_source', 'label' => 'مصدر لقطة الرصيد', 'data_type' => 'text'],
+            ['id' => 'transfer_uuid', 'label' => 'مرجع التحويل', 'data_type' => 'text'],
+            ['id' => 'transfer_direction', 'label' => 'اتجاه التحويل', 'data_type' => 'text'],
+            ['id' => 'transfer_status', 'label' => 'حالة التحويل', 'data_type' => 'text'],
+            ['id' => 'is_reversal', 'label' => 'قيد عكسي', 'data_type' => 'boolean'],
+            ['id' => 'original_transfer_uuid', 'label' => 'مرجع التحويل الأصلي', 'data_type' => 'text'],
+            ['id' => 'created_by_name', 'label' => 'نفذها', 'data_type' => 'text'],
             ['id' => 'created_at', 'label' => 'وقت الترحيل', 'data_type' => 'datetime'],
             ['id' => 'currency_code', 'label' => 'العملة', 'data_type' => 'text'],
             ['id' => 'is_voided', 'label' => 'قيد محذوف ناعماً', 'data_type' => 'boolean'],
@@ -79,15 +85,28 @@ final class PosWalletReportProvider extends AbstractOperationalReportProvider
         ];
     }
 
+    protected function sortableColumns(): array
+    {
+        return [
+            'log_id' => 'log_id',
+            'log_date' => 'log_date',
+            'log_operation_type' => 'log_operation_type',
+            'log_amount' => 'log_amount',
+            'balance_before' => 'balance_before',
+            'balance_after' => 'balance_after',
+            'created_at' => 'created_at',
+        ];
+    }
+
     protected function metricSlots(): array
     {
         return [
             ['id' => 'record_count', 'label' => 'عدد الحركات', 'data_type' => 'integer'],
-            ['id' => 'opening_balance', 'label' => 'الرصيد الافتتاحي للفترة', 'data_type' => 'decimal'],
-            ['id' => 'deposits', 'label' => 'إجمالي الإيداعات', 'data_type' => 'decimal'],
-            ['id' => 'withdrawals', 'label' => 'إجمالي السحوبات', 'data_type' => 'decimal'],
-            ['id' => 'closing_balance', 'label' => 'الرصيد الختامي للفترة', 'data_type' => 'decimal'],
-            ['id' => 'credit_limit', 'label' => 'السقف الائتماني', 'data_type' => 'decimal'],
+            ['id' => 'opening_balance', 'label' => 'الرصيد الافتتاحي للفترة', 'data_type' => 'currency'],
+            ['id' => 'deposits', 'label' => 'إجمالي الإيداعات', 'data_type' => 'currency'],
+            ['id' => 'withdrawals', 'label' => 'إجمالي السحوبات', 'data_type' => 'currency'],
+            ['id' => 'closing_balance', 'label' => 'الرصيد الختامي للفترة', 'data_type' => 'currency'],
+            ['id' => 'credit_limit', 'label' => 'السقف الائتماني', 'data_type' => 'currency'],
         ];
     }
 
@@ -108,7 +127,11 @@ final class PosWalletReportProvider extends AbstractOperationalReportProvider
     {
         $pattern = $this->pattern($filters);
         $wallet = $this->wallet($networkId, $posId);
-        $query = PosWalletLog::withTrashed()->with(['wallet' => fn ($relation) => $relation->withTrashed()->with('pos'), 'createdBy'])
+        $query = PosWalletLog::withTrashed()->with([
+            'wallet' => fn ($relation) => $relation->withTrashed()->with('pos'),
+            'createdBy',
+            'transfer.originalTransfer',
+        ])
             ->where('wallet_id', $wallet->wallet_id)
             ->when($filters['status'] ?? null, fn (Builder $q, string $value): Builder => $q->where('log_operation_type', $value))
             ->when($pattern !== null, fn (Builder $q): Builder => $q->where('log_statement', 'like', $pattern));
@@ -159,7 +182,13 @@ final class PosWalletReportProvider extends AbstractOperationalReportProvider
 
     public function build(User $user, int $networkId, ?int $posId, array $filters): CursorPaginator
     {
-        return $this->paginate($this->query($networkId, (int) $posId, $filters), $filters, 'created_at', 'log_id');
+        return $this->paginate(
+            $this->query($networkId, (int) $posId, $filters),
+            $filters,
+            'created_at',
+            'log_id',
+            'asc'
+        );
     }
 
     public function summary(User $user, int $networkId, ?int $posId, array $filters): array
@@ -181,6 +210,7 @@ final class PosWalletReportProvider extends AbstractOperationalReportProvider
             'closing_balance' => $this->amountValue($closing),
             'credit_limit' => $wallet->credit_limit === null ? null : $this->amountValue($wallet->credit_limit),
             'currency_code' => $wallet->currency_code,
+            'wallet_uuid' => $wallet->wallet_uuid,
             'charts' => [
                 'wallet_movements' => $groups->map(fn ($row): array => [
                     'operation' => $row->operation,
@@ -201,6 +231,12 @@ final class PosWalletReportProvider extends AbstractOperationalReportProvider
             'balance_after' => 'الرصيد بعد الحركة',
             'currency_code' => 'العملة',
             'balance_snapshot_source' => 'مصدر لقطة الرصيد',
+            'transfer_uuid' => 'مرجع التحويل',
+            'transfer_direction' => 'اتجاه التحويل',
+            'transfer_status' => 'حالة التحويل',
+            'is_reversal' => 'قيد عكسي',
+            'original_transfer_uuid' => 'مرجع التحويل الأصلي',
+            'created_by_name' => 'نفذها',
             'created_at' => 'وقت الترحيل',
             'is_voided' => 'قيد محذوف ناعماً',
             'log_statement' => 'البيان',
@@ -219,6 +255,20 @@ final class PosWalletReportProvider extends AbstractOperationalReportProvider
             'balance_before' => $this->amountValue($row->balance_before),
             'balance_after' => $this->amountValue($row->balance_after),
             'balance_snapshot_source' => $row->balance_snapshot_source,
+            'transfer_uuid' => $row->transfer?->transfer_uuid,
+            'transfer_direction' => match ($row->transfer?->direction) {
+                'NET_TO_POS' => 'من الشبكة إلى نقطة البيع',
+                'POS_TO_NET' => 'من نقطة البيع إلى الشبكة',
+                default => null,
+            },
+            'transfer_status' => match ($row->transfer?->status) {
+                'COMPLETED' => 'مكتمل',
+                'REVERSED' => 'معكوس',
+                default => $row->transfer?->status,
+            },
+            'is_reversal' => $row->transfer?->isReversal() ?? false,
+            'original_transfer_uuid' => $row->transfer?->originalTransfer?->transfer_uuid,
+            'created_by_name' => $row->createdBy?->user_full_name,
             'created_at' => $this->dateValue($row->created_at),
             'currency_code' => $row->currency_code,
             'is_voided' => $row->trashed(),

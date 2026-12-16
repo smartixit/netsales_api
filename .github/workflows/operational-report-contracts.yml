@@ -1,0 +1,81 @@
+name: Operational report contracts
+
+on:
+  pull_request:
+    branches: [main, master]
+    paths:
+      - 'app/Services/OperationalDocumentSnapshotService.php'
+      - 'app/Services/OperationalReportAuthorizationService.php'
+      - 'app/Services/Reports/**'
+      - 'app/Contracts/Reports/OperationalReportProvider.php'
+      - 'tests/Feature/OperationalDocumentSnapshotAuthorizationTest.php'
+      - 'tests/Feature/OperationalReportAuthorizationTest.php'
+      - 'tests/Unit/OperationalReportCurrencyMetadataTest.php'
+      - 'tests/Unit/OperationalReportSortingContractTest.php'
+      - '.github/workflows/operational-report-contracts.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: operational-report-contracts-\${{ github.workflow }}-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  report-contracts:
+    name: Report permissions, sorting, currency and document snapshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: netsales_test_db
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: netsales_test_db
+      DB_USERNAME: root
+      DB_PASSWORD: root
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      LOG_CHANNEL: stderr
+      COMPOSER_NO_AUDIT: 1
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up PHP 8.3
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, intl, zip
+          coverage: none
+      - name: Install locked Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress --optimize-autoloader
+      - name: Prepare test environment
+        run: |
+          cp .env.example .env
+          php artisan config:clear
+      - name: Migrate and seed isolated MySQL database
+        run: php artisan migrate:fresh --seed --force
+      - name: Run report contract integration tests
+        run: |
+          php artisan test tests/Feature/OperationalDocumentSnapshotAuthorizationTest.php --stop-on-failure
+          php artisan test tests/Feature/OperationalReportAuthorizationTest.php --stop-on-failure
+          php artisan test tests/Unit/OperationalReportCurrencyMetadataTest.php --stop-on-failure
+          php artisan test tests/Unit/OperationalReportSortingContractTest.php --stop-on-failure

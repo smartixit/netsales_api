@@ -75,18 +75,29 @@ final class OperationalReportAuthorizationService
             }
         }
 
-        $permission = $definition['permissions'][$forExport ? 'export' : 'view'] ?? null;
-        if (! is_string($permission) || $permission === '') {
-            throw new AuthorizationException('لم تُعرّف صلاحية هذا التقرير.');
+        $viewPermission = $definition['permissions']['view'] ?? null;
+        $exportPermission = $definition['permissions']['export'] ?? null;
+        if (! is_string($viewPermission) || $viewPermission === '') {
+            throw new AuthorizationException('لم تُعرّف صلاحية عرض هذا التقرير.');
+        }
+        if ($forExport && (! is_string($exportPermission) || $exportPermission === '')) {
+            throw new AuthorizationException('لم تُعرّف صلاحية تصدير هذا التقرير.');
         }
 
         $supportedScopes = $definition['supported_scopes'] ?? [];
-        $hasNetworkPermission = in_array('network', $supportedScopes, true)
+        $hasNetworkViewPermission = in_array('network', $supportedScopes, true)
             && $canUseNetworkScope
-            && $this->tenantPermissions->allowsNetwork($user, $networkId, $permission);
-        $hasPosPermission = in_array('pos', $supportedScopes, true)
+            && $this->tenantPermissions->allowsNetwork($user, $networkId, $viewPermission);
+        $hasNetworkExportPermission = ! $forExport
+            || $this->tenantPermissions->allowsNetwork($user, $networkId, (string) $exportPermission);
+        $hasNetworkPermission = $hasNetworkViewPermission && $hasNetworkExportPermission;
+
+        $hasPosViewPermission = in_array('pos', $supportedScopes, true)
             && $canUsePosScope
-            && $this->tenantPermissions->allowsPos($user, (int) $posId, $permission);
+            && $this->tenantPermissions->allowsPos($user, (int) $posId, $viewPermission);
+        $hasPosExportPermission = ! $forExport
+            || $this->tenantPermissions->allowsPos($user, (int) $posId, (string) $exportPermission);
+        $hasPosPermission = $hasPosViewPermission && $hasPosExportPermission;
 
         if (! $hasNetworkPermission && ! $hasPosPermission) {
             throw new AuthorizationException('لا تملك عضوية وصلاحية التقرير ضمن نطاق الشبكة أو نقطة البيع المحدد.');

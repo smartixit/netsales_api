@@ -3,6 +3,7 @@
 namespace App\Services\Reports;
 
 use App\Contracts\Reports\OperationalReportProvider;
+use App\Enums\OperationalReportType;
 use App\Models\NetworkWallet;
 use App\Support\DecimalAmount;
 use Illuminate\Pagination\CursorPaginator;
@@ -27,6 +28,22 @@ abstract class AbstractOperationalReportProvider implements OperationalReportPro
 
     /** @return list<array<string, mixed>> */
     abstract protected function columns(): array;
+
+    /**
+     * Public field IDs mapped to safe, direct query columns.
+     *
+     * @return array<string, string>
+     */
+    protected function sortableColumns(): array
+    {
+        return [];
+    }
+
+    public function resolveSortColumn(string $fieldId): ?string
+    {
+        return $this->sortableColumns()[$fieldId] ?? null;
+    }
+
 
     /** @return list<array<string, mixed>> */
     abstract protected function metricSlots(): array;
@@ -99,42 +116,23 @@ abstract class AbstractOperationalReportProvider implements OperationalReportPro
             ['id' => 'to_date', 'label' => 'إلى تاريخ', 'kind' => 'date', 'required' => false],
             ['id' => 'search', 'label' => 'بحث', 'kind' => 'text', 'required' => false, 'max_length' => 120],
         ];
-
         if ($statuses = $this->statusChoices()) {
-            $filters[] = [
-                'id' => 'status',
-                'label' => $this->statusFilterLabel(),
-                'kind' => 'single_choice',
-                'required' => false,
-                'choices' => array_map(
-                    fn (string $value): array => [
-                        'value' => $value,
-                        'label' => $this->choiceLabel('status', $value),
-                    ],
-                    $statuses
-                ),
-            ];
+            $filters[] = ['id' => 'status', 'label' => $this->statusFilterLabel(), 'kind' => 'single_choice', 'required' => false, 'choices' => array_map(fn (string $value): array => ['value' => $value, 'label' => $this->choiceLabel('status', $value)], $statuses)];
         }
-
         if ($saleTypes = $this->saleTypeChoices()) {
-            $filters[] = [
-                'id' => 'sale_type',
-                'label' => $this->saleTypeFilterLabel(),
-                'kind' => 'single_choice',
-                'required' => false,
-                'choices' => array_map(
-                    fn (string $value): array => [
-                        'value' => $value,
-                        'label' => $this->choiceLabel('sale_type', $value),
-                    ],
-                    $saleTypes
-                ),
-            ];
+            $filters[] = ['id' => 'sale_type', 'label' => $this->saleTypeFilterLabel(), 'kind' => 'single_choice', 'required' => false, 'choices' => array_map(fn (string $value): array => ['value' => $value, 'label' => $this->choiceLabel('sale_type', $value)], $saleTypes)];
         }
-
+        $charts = $this->summaryCharts();
         $columns = $this->columns();
         $metrics = $this->metricSlots();
-        $charts = $this->summaryCharts();
+        $category = match ($type) {
+            OperationalReportType::SALES => 'المبيعات والفواتير',
+            OperationalReportType::EXPENSES => 'المصروفات',
+            OperationalReportType::NETWORK_WALLET,
+            OperationalReportType::POS_WALLET => 'المحافظ وكشوف الحساب',
+            OperationalReportType::DEBT_AGING => 'الديون والتحصيل',
+            OperationalReportType::REQUESTS => 'الطلبات',
+        };
         $sections = [
             [
                 'id' => 'criteria',
@@ -177,16 +175,15 @@ abstract class AbstractOperationalReportProvider implements OperationalReportPro
         $sections[] = [
             'id' => 'notes',
             'label' => 'الملاحظات',
-            'description' => 'إضافة ملاحظات توضيحية إلى ملف PDF.',
+            'description' => 'تُضاف إلى ملف PDF الحالي فقط ولا تُحفظ على الخادم.',
             'visible_by_default' => false,
         ];
         $sections[] = [
             'id' => 'signatures',
             'label' => 'التوقيعات',
-            'description' => 'إضافة موضع اعتماد وتوقيع في نهاية التقرير.',
+            'description' => 'مساحة فارغة للتوقيع اليدوي ولا تمثل اعتماداً إلكترونياً.',
             'visible_by_default' => false,
         ];
-
         return [
             'id' => $type->value,
             'schema_version' => 1,
@@ -195,29 +192,35 @@ abstract class AbstractOperationalReportProvider implements OperationalReportPro
             'supported_locale_tags' => $this->supportedLocaleTags(),
             'label' => $this->label(),
             'description' => $this->description(),
-            'permissions' => [
-                'view' => $this->viewPermission(),
-                'export' => $this->exportPermission(),
-            ],
+            'category' => $category,
+            'permissions' => ['view' => $this->viewPermission(), 'export' => $this->exportPermission()],
             'supported_scopes' => $this->scopes(),
             'pos_selection' => $this->posSelection(),
             'filters' => $filters,
             'columns' => array_map(
-                static fn (array $column): array => array_merge([
-                    'visible_by_default' => true,
-                    'hideable' => true,
-                    'sortable' => false,
-                    'groupable' => false,
-                ], $column),
+                function (array $column): array {
+                    $columnId = (string) ($column['id'] ?? '');
+
+                    return array_merge([
+                        'visible_by_default' => true,
+                        'hideable' => true,
+                        'sortable' => false,
+                        'groupable' => false,
+                    ], $column, [
+                        // Sort capability is derived exclusively from the server allowlist.
+                        'sortable' => $columnId !== ''
+                            && array_key_exists($columnId, $this->sortableColumns()),
+                        // Grouping remains unavailable until providers expose a safe aggregate contract.
+                        'groupable' => false,
+                    ]);
+                },
                 $columns
             ),
             'metric_slots' => $metrics,
-            'chart_slots' => $charts,
             'sections' => $sections,
-            'templates' => [[
-                'id' => 'netsales.operational-report.'.$type->value.'.executive',
-                'version' => '1.0.0',
-            ]],
+            'max_page_size' => 100,
+            'chart_slots' => $charts,
+            'templates' => [['id' => 'netsales.operational-report.'.$type->value.'.executive', 'version' => '1.0.0']],
             'page_profile_ids' => $this->pageProfileIds(),
             'execution_policy' => 'server',
             'client_row_limit' => null,
@@ -245,12 +248,36 @@ abstract class AbstractOperationalReportProvider implements OperationalReportPro
      * @param array<string, mixed> $filters
      * @return CursorPaginator<int, TModel>
      */
-    protected function paginate(Builder $query, array $filters, string $dateColumn, string $key): CursorPaginator
-    {
-        return $query
-            ->orderByDesc($dateColumn)
-            ->orderByDesc($key)
-            ->cursorPaginate((int) ($filters['per_page'] ?? 25), ['*'], 'cursor', $filters['cursor'] ?? null);
+    protected function paginate(
+        Builder $query,
+        array $filters,
+        string $dateColumn,
+        string $key,
+        string $defaultDirection = 'desc'
+    ): CursorPaginator {
+        $sortFieldId = $filters['sort_by'] ?? null;
+        $sortColumn = is_string($sortFieldId)
+            ? $this->resolveSortColumn($sortFieldId)
+            : null;
+        $sortDirection = ($filters['sort_direction'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
+
+        if ($sortColumn !== null) {
+            $query->orderBy($sortColumn, $sortDirection);
+            if ($sortColumn !== $key) {
+                $query->orderBy($key, $sortDirection);
+            }
+        } else {
+            $query
+                ->orderBy($dateColumn, $defaultDirection)
+                ->orderBy($key, $defaultDirection);
+        }
+
+        return $query->cursorPaginate(
+            (int) ($filters['per_page'] ?? 25),
+            ['*'],
+            'cursor',
+            $filters['cursor'] ?? null
+        );
     }
 
     /** @param array<string, mixed> $filters */
