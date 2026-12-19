@@ -18,6 +18,7 @@ use App\Models\Request as RequestModel;
 use App\Models\SaleInvoice;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -37,10 +38,13 @@ final class OperationalDocumentSnapshotService
         string $templateId,
         string $templateVersion
     ): OperationalDocumentSnapshot {
+        // Version 1.1.0 introduces the unified A5 landscape document layout.
+        // Keep 1.0.0 valid for clients rendering historical snapshots, while the
+        // updated NetSales client requests 1.1.0 to force a new immutable artifact.
         $allowedTemplates = [
-            'sale_invoice' => ['netsales.invoice.executive' => ['1.0.0']],
-            'expense' => ['netsales.expense.voucher.executive' => ['1.0.0']],
-            'request' => ['netsales.request.procurement.executive' => ['1.0.0']],
+            'sale_invoice' => ['netsales.invoice.executive' => ['1.0.0', '1.1.0']],
+            'expense' => ['netsales.expense.voucher.executive' => ['1.0.0', '1.1.0']],
+            'request' => ['netsales.request.procurement.executive' => ['1.0.0', '1.1.0']],
         ];
         if (! in_array($templateVersion, $allowedTemplates[$documentType][$templateId] ?? [], true)) {
             throw ValidationException::withMessages([
@@ -187,6 +191,7 @@ final class OperationalDocumentSnapshotService
         );
     }
 
+    /** @return array<string, mixed> */
     private function resolveSource(string $type, int $id, int $networkId, ?int $posId): array
     {
         return match ($type) {
@@ -199,6 +204,7 @@ final class OperationalDocumentSnapshotService
         };
     }
 
+    /** @return array<string, mixed> */
     private function invoiceSource(int $id, int $networkId, ?int $posId): array
     {
         $invoice = SaleInvoice::query()
@@ -225,6 +231,7 @@ final class OperationalDocumentSnapshotService
         ];
     }
 
+    /** @return array<string, mixed> */
     private function expenseSource(int $id, int $networkId, ?int $posId): array
     {
         if ($posId !== null) {
@@ -254,6 +261,7 @@ final class OperationalDocumentSnapshotService
         ];
     }
 
+    /** @return array<string, mixed> */
     private function requestSource(int $id, int $networkId, ?int $posId): array
     {
         $request = RequestModel::query()
